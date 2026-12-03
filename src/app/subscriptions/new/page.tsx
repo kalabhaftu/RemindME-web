@@ -9,6 +9,8 @@ import { AppShell } from '@/components/AppShell'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
 import { NotificationPrefsForm, useDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
 
+type BrandSearchMatch = { name: string; domain: string; icon: string }
+
 export default function NewSubscriptionPage() {
   const router = useRouter()
   const defaultPrefs = useDefaultPrefs()
@@ -24,7 +26,8 @@ export default function NewSubscriptionPage() {
   const [notes, setNotes] = useState('')
   const [logoUrl, setLogoUrl] = useState('')
   const [logoDomain, setLogoDomain] = useState('')
-  const [colorAccent, setColorAccent] = useState('')
+  const [logoMatches, setLogoMatches] = useState<BrandSearchMatch[]>([])
+  const [logoSearchComplete, setLogoSearchComplete] = useState(false)
   const [resolvingLogo, setResolvingLogo] = useState(false)
   const [ends, setEnds] = useState<'never' | 'after_occurrences' | 'on_date'>('never')
   const [endsValue, setEndsValue] = useState('')
@@ -42,21 +45,31 @@ export default function NewSubscriptionPage() {
 
   const resolveLogo = async () => {
     if (!name.trim()) return
+    const clientId = process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID
+    if (!clientId) {
+      setLogoSearchComplete(true)
+      return
+    }
+    setLogoSearchComplete(false)
+    setLogoMatches([])
     setResolvingLogo(true)
     try {
-      const res = await fetch('/api/logo-resolve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: name.trim() }),
-      })
+      const res = await fetch(`https://api.brandfetch.io/v2/search/${encodeURIComponent(name.trim())}?c=${encodeURIComponent(clientId)}&limit=5`)
       if (res.ok) {
-        const data = await res.json()
-        if (data.logoUrl) setLogoUrl(data.logoUrl)
-        if (data.domain) setLogoDomain(data.domain)
-        if (data.colorAccent) setColorAccent(data.colorAccent)
+        const matches = await res.json() as BrandSearchMatch[]
+        setLogoMatches(Array.isArray(matches) ? matches.filter(match => match.name && match.domain) : [])
       }
     } catch { /* optional */ }
-    finally { setResolvingLogo(false) }
+    finally { setResolvingLogo(false); setLogoSearchComplete(true) }
+  }
+
+  const chooseLogo = (brand: BrandSearchMatch) => {
+    const clientId = process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID
+    if (!clientId) return
+    setLogoUrl(`https://cdn.brandfetch.io/domain/${brand.domain}/w/128/h/128/icon.webp/fallback/404?c=${encodeURIComponent(clientId)}`)
+    setLogoDomain(brand.domain)
+    setLogoMatches([])
+    setLogoSearchComplete(false)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -73,9 +86,7 @@ export default function NewSubscriptionPage() {
         name: name.trim(),
         category: 'subscription',
         notes: notes || undefined,
-        color_accent: colorAccent || undefined,
         subscription_details: {
-          logo_url: logoUrl || undefined,
           logo_domain: logoDomain || undefined,
           billing_amount: billingAmount ? parseFloat(billingAmount) : undefined,
           billing_currency: billingCurrency,
@@ -107,7 +118,7 @@ export default function NewSubscriptionPage() {
         </Link>
 
         <h2 className="text-[22px] font-semibold text-[rgba(255,255,255,0.92)] mb-1">Add a subscription</h2>
-        <p className="text-[13px] text-[rgba(255,255,255,0.45)] mb-8">Type the service name — we&apos;ll fetch the logo automatically.</p>
+        <p className="text-[13px] text-[rgba(255,255,255,0.45)] mb-8">Type the service name, then choose the matching brand for its logo.</p>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>}
@@ -121,12 +132,24 @@ export default function NewSubscriptionPage() {
                 type="text"
                 required
                 value={name}
-                onChange={e => setName(e.target.value)}
+                onChange={e => { setName(e.target.value); setLogoMatches([]); setLogoSearchComplete(false); setLogoUrl(''); setLogoDomain('') }}
                 onBlur={resolveLogo}
                 placeholder="e.g. Claude, Netflix, Spotify"
                 className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] placeholder-[rgba(255,255,255,0.38)] focus:outline-none focus:border-[#3B82F6]/60"
               />
               {resolvingLogo && <p className="text-xs text-[rgba(255,255,255,0.38)] mt-1">Fetching logo…</p>}
+              {!resolvingLogo && logoSearchComplete && logoMatches.length === 0 && (
+                <p className="text-xs text-[rgba(255,255,255,0.38)] mt-1">
+                  {process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID ? 'No matching brands found. Check the name and try again.' : 'Brand search is not configured yet.'}
+                </p>
+              )}
+              {logoMatches.map(match => (
+                <button key={match.domain} type="button" onClick={() => chooseLogo(match)}
+                  className="w-full flex items-center gap-3 mt-2 p-3 bg-[rgba(0,0,0,0.2)] rounded-lg text-left hover:bg-[rgba(255,255,255,0.08)]">
+                  <img src={match.icon} alt="" className="w-10 h-10 rounded-lg object-contain" />
+                  <span><span className="block text-sm">{match.name}</span><span className="block text-xs text-[rgba(255,255,255,0.55)]">{match.domain}</span></span>
+                </button>
+              ))}
               {logoUrl && !resolvingLogo && (
                 <div className="flex items-center gap-3 mt-3 p-3 bg-[rgba(0,0,0,0.2)] rounded-lg">
                   <ResilientBrandImage name={name} src={logoUrl} />
