@@ -1,25 +1,19 @@
-import Image from "next/image";
+import { CalendarClock, Files } from 'lucide-react'
 
 interface EmptyStateProps {
-  iconPath: string;
-  message: string;
+  kind?: 'templates' | 'notifications'
+  title?: string
+  message: string
 }
 
-export function EmptyState({ iconPath, message }: EmptyStateProps) {
+export function EmptyState({ kind = 'notifications', title, message }: EmptyStateProps) {
+  const Icon = kind === 'templates' ? Files : CalendarClock
+
   return (
-    <div className="flex flex-col items-center justify-center py-16 px-4 text-center h-full">
-      <div className="relative w-32 h-32 mb-6">
-        <Image
-          src={iconPath}
-          alt="Empty state icon"
-          fill
-          sizes="(max-width: 768px) 128px, 128px"
-          className="object-contain"
-        />
-      </div>
-      <p className="text-[rgba(255,255,255,0.38)] text-sm max-w-[240px]">
-        {message}
-      </p>
+    <div className="m3-empty-state" role="status">
+      <span className="m3-empty-state-icon" aria-hidden="true"><Icon size={30} strokeWidth={1.7} /></span>
+      {title && <h2>{title}</h2>}
+      <p>{message}</p>
     </div>
-  );
+  )
 }

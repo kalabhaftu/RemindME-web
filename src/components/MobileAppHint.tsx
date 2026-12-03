@@ -18,11 +18,11 @@ export function MobileAppHint() {
   if (!visible) return null
 
   return (
-    <aside className="rm-surface-elevated mb-5 flex items-start gap-3 rounded-2xl px-4 py-3 text-xs" role="status">
-      <Download size={16} className="mt-0.5 shrink-0 text-[var(--accent-400)]" />
-      <p className="flex-1 leading-5 text-[var(--text-secondary)]">
+    <aside className="m3-card mb-5 flex items-start gap-3 rounded-2xl px-4 py-3 text-sm" role="status">
+      <Download size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+      <p className="flex-1 leading-5 text-on-surface-variant">
         RemindME works best in the Android app. You can keep using the web or get the latest signed APK from GitHub.
-        <a href={releaseUrl} target="_blank" rel="noreferrer" className="ml-1 font-semibold text-[var(--accent-400)] hover:text-white">Get the app</a>
+        <a href={releaseUrl} target="_blank" rel="noreferrer" className="ml-1 font-semibold text-primary underline underline-offset-4">Get the app</a>
       </p>
       <button
         type="button"
@@ -31,7 +31,7 @@ export function MobileAppHint() {
           localStorage.setItem('remindme-mobile-hint-dismissed', String(Date.now()))
           setVisible(false)
         }}
-        className="shrink-0 rounded-lg p-1 text-[var(--text-tertiary)] hover:bg-[var(--surface-hover)] hover:text-white"
+        className="m3-icon-button h-9 w-9 shrink-0"
       >
         <X size={14} />
       </button>

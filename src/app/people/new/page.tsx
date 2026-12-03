@@ -75,33 +75,34 @@ export default function NewPersonPage() {
 
   return (
     <AppShell title="Add Person">
-      <div className="max-w-xl mx-auto">
-        <Link href="/people" className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.6)] hover:text-white text-sm mb-8 transition-colors">
+      <div className="mx-auto w-full max-w-3xl">
+        <Link href="/people" className="inline-flex items-center gap-2 text-on-surface-variant hover:text-on-surface text-sm mb-8 transition-colors">
           <ArrowLeft size={16} /> Back to People
         </Link>
 
-        <h2 className="text-[22px] font-semibold text-[rgba(255,255,255,0.92)] mb-1">Add a person</h2>
-        <p className="text-[13px] text-[rgba(255,255,255,0.45)] mb-8">We&apos;ll track their age, zodiac sign, and days until their next birthday automatically.</p>
+        <h1 className="m3-page-title mb-1">Add a person</h1>
+        <p className="text-sm text-on-surface-variant mb-8">We&apos;ll track their age, zodiac sign, and days until their next birthday automatically.</p>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && (
-            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>
+            <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>
           )}
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
-            <h3 className="text-[13px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Basic info</h3>
+          <section className="m3-card grid gap-5 p-5">
+            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Basic info</h3>
 
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-full bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center overflow-hidden shrink-0">
+              <div className="w-16 h-16 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center overflow-hidden shrink-0">
                 {avatarUrl ? (
                   <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
                 ) : (
-                  <span className="text-[rgba(255,255,255,0.2)] text-xs">No image</span>
+                  <span className="text-on-surface-variant text-xs">No image</span>
                 )}
               </div>
               <div className="flex-1">
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Avatar</label>
+                <label htmlFor="person-avatar" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Avatar</label>
                 <input
+                  id="person-avatar"
                   type="file"
                   accept="image/*"
                   disabled={uploadingAvatar}
@@ -128,84 +129,89 @@ export default function NewPersonPage() {
                       setUploadingAvatar(false);
                     }
                   }}
-                  className="block w-full text-sm text-[rgba(255,255,255,0.6)] file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-medium file:bg-[rgba(255,255,255,0.05)] file:text-white hover:file:bg-[rgba(255,255,255,0.1)] transition-colors"
+                  className="block w-full text-sm text-on-surface-variant file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-medium file:bg-surface-container-low file:text-on-surface hover:file:bg-surface-container-high transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Full name *</label>
+              <label htmlFor="person-name" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Full name *</label>
               <input
+                id="person-name"
                 type="text"
                 required
                 value={name}
                 onChange={e => setName(e.target.value)}
-                placeholder="e.g. Nafi"
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] placeholder-[rgba(255,255,255,0.38)] focus:outline-none focus:border-[#3B82F6]/60"
+                placeholder="Full name"
+                className="m3-field w-full rounded-lg px-4 py-3 text-on-surface placeholder:text-on-surface-variant placeholder:opacity-70"
               />
             </div>
 
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Birthdate & time *</label>
-              <input type="datetime-local" required value={birthdate} onChange={e => setBirthdate(e.target.value)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] focus:outline-none focus:border-[#3B82F6]/60" style={{ colorScheme: 'dark' }} />
+              <label htmlFor="person-birthdate" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Birthdate & time *</label>
+              <input id="person-birthdate" type="datetime-local" required value={birthdate} onChange={e => setBirthdate(e.target.value)}
+                className="m3-field w-full rounded-lg px-4 py-3 text-on-surface" />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Gender</label>
+                <label htmlFor="person-gender" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Gender</label>
                 <CustomSelect
+                  id="person-gender"
                   value={gender}
                   onChange={setGender}
                   options={GENDER_OPTIONS.map(({ value, label }) => ({ value, label }))}
                 />
               </div>
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Relationship</label>
+                <label htmlFor="person-relationship" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Relationship</label>
                 <CustomSelect
+                  id="person-relationship"
                   value={relationship}
                   onChange={setRelationship}
-                  options={Object.entries(RELATIONSHIP_LABELS).map(([value, { label, emoji }]) => ({ value, label: `${emoji} ${label}` }))}
+                  options={Object.entries(RELATIONSHIP_LABELS).map(([value, { label }]) => ({ value, label }))}
                 />
               </div>
             </div>
 
             {relationship === 'other' && (
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Custom Relationship</label>
+                <label htmlFor="person-custom-relationship" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Custom Relationship</label>
                 <input
+                  id="person-custom-relationship"
                   type="text"
                   required
                   value={customRelationship}
                   onChange={e => setCustomRelationship(e.target.value)}
-                  placeholder="e.g. Neighbor, Mentor"
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] placeholder-[rgba(255,255,255,0.38)] focus:outline-none focus:border-[#3B82F6]/60"
+                  placeholder="Relationship"
+                  className="m3-field w-full rounded-lg px-4 py-3 text-on-surface placeholder:text-on-surface-variant placeholder:opacity-70"
                 />
               </div>
             )}
 
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Notes</label>
+              <label htmlFor="person-notes" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Notes</label>
               <textarea
+                id="person-notes"
                 value={notes}
                 onChange={e => setNotes(e.target.value)}
                 rows={3}
                 placeholder="Gift ideas, preferences..."
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] placeholder-[rgba(255,255,255,0.38)] focus:outline-none focus:border-[#3B82F6]/60 resize-none"
+                className="m3-field w-full resize-none rounded-lg px-4 py-3 text-on-surface placeholder:text-on-surface-variant placeholder:opacity-70"
               />
             </div>
           </section>
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
-            <h3 className="text-[13px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Notification preferences</h3>
-            <p className="text-[12px] text-[rgba(255,255,255,0.38)]">Saved per person — not shared across your list.</p>
+          <section className="m3-card grid gap-5 p-5">
+            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Notification preferences</h3>
+            <p className="text-sm text-on-surface-variant">Saved per person — not shared across your list.</p>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#3B82F6] hover:bg-[#5B9CFF] text-white font-medium py-4 rounded-[8px] transition-colors disabled:opacity-50"
+            className="m3-button w-full disabled:opacity-50"
           >
             {loading ? 'Saving...' : 'Add Person'}
           </button>

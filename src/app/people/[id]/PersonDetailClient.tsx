@@ -35,65 +35,65 @@ export function PersonDetailClient({ item }: { item: ReminderItemWithDetails }) 
   const age = birthdate ? getAge(birthdate) : null
   const days = birthdate ? getDaysUntilBirthday(birthdate) : null
   const zodiac = birthdate ? getZodiacSign(birthdate) : null
-  const defaultGender = { label: '—', color: 'rgba(255,255,255,0.06)' }
+  const defaultGender = { label: '—', color: 'var(--m3-surface-container-high)' }
   const gender = (p?.gender && GENDER_LABELS[p.gender]) ? GENDER_LABELS[p.gender] : defaultGender
   const rel = RELATIONSHIP_LABELS[p?.relationship ?? 'other']
   const zodiacMeta = zodiac ? ZODIAC_META[zodiac] : null
 
   return (
     <AppShell title={item.name}>
-      <div className="max-w-2xl mx-auto">
-        <Link href="/people" className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.6)] hover:text-white text-sm mb-8 transition-colors">
+      <div className="mx-auto grid w-full max-w-3xl gap-5">
+        <Link href="/people" className="inline-flex min-h-11 items-center gap-2 text-sm text-on-surface-variant hover:text-on-surface transition-colors">
           <ArrowLeft size={16} /> Back to People
         </Link>
 
-        <div className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-6 space-y-6">
-          <div className="flex items-start justify-between">
+        <section className="m3-card grid gap-6 p-4 sm:p-6" aria-labelledby="person-detail-heading">
+          <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-[rgba(59,130,246,0.15)] flex items-center justify-center">
-                <User size={24} className="text-[#3B82F6]" />
+              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-primary-container text-on-primary-container">
+                <User size={24} aria-hidden="true" />
               </div>
               <div>
-                <h2 className="text-[22px] font-semibold">{item.name}</h2>
+                <h1 id="person-detail-heading" className="m3-page-title">{item.name}</h1>
                 {birthdate && (
-                  <p className="text-[13px] font-mono text-[rgba(255,255,255,0.45)] mt-1">
+                  <p className="mt-1 text-sm text-on-surface-variant">
                     {format(parseISO(birthdate), 'MMMM d, yyyy')}
                   </p>
                 )}
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <Link href={`/people/${item.id}/edit`} className="px-4 py-2 bg-[rgba(255,255,255,0.06)] hover:bg-[rgba(255,255,255,0.1)] border border-[rgba(255,255,255,0.08)] rounded-lg text-sm font-medium transition-colors">
+            <div className="flex items-center gap-2 self-end sm:self-auto">
+              <Link href={`/people/${item.id}/edit`} className="m3-button m3-button-outlined">
                 Edit
               </Link>
-              <button onClick={() => setIsDeleting(true)} className="p-2 text-red-400 hover:bg-red-400/10 rounded-lg transition-colors" title="Delete">
+              <button type="button" onClick={() => setIsDeleting(true)} className="m3-icon-button text-error" aria-label={`Delete ${item.name}`} title="Delete">
                 <Trash2 size={18} />
               </button>
             </div>
-          </div>
+          </header>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {age !== null && (
-              <div className="p-3 bg-[rgba(0,0,0,0.2)] rounded-lg">
-                <div className="text-[11px] uppercase tracking-[0.04em] text-[rgba(255,255,255,0.38)]">Age</div>
-                <div className="text-[20px] font-mono font-semibold mt-1">{age}</div>
+              <div className="rounded-2xl bg-surface-container-low p-4">
+                <div className="m3-overline">Age</div>
+                <div className="mt-1 text-2xl font-semibold text-on-surface">{age}</div>
               </div>
             )}
             {days !== null && (
-              <div className="p-3 bg-[rgba(0,0,0,0.2)] rounded-lg">
-                <div className="text-[11px] uppercase tracking-[0.04em] text-[rgba(255,255,255,0.38)]">Days to birthday</div>
-                <div className="text-[20px] font-mono font-semibold mt-1 text-[#3B82F6]">{days}</div>
+              <div className="rounded-2xl bg-surface-container-low p-4">
+                <div className="m3-overline">Days to birthday</div>
+                <div className="mt-1 text-2xl font-semibold text-primary">{days}</div>
               </div>
             )}
             {zodiac && zodiacMeta && (
-              <div className="p-3 bg-[rgba(0,0,0,0.2)] rounded-lg">
-                <div className="text-[11px] uppercase tracking-[0.04em] text-[rgba(255,255,255,0.38)]">Zodiac</div>
+              <div className="rounded-2xl bg-surface-container-low p-4">
+                <div className="m3-overline">Zodiac</div>
                 <TagPill color={zodiacMeta.color} className="mt-2">{zodiacMeta.glyph} {zodiac}</TagPill>
               </div>
             )}
-            <div className="p-3 bg-[rgba(0,0,0,0.2)] rounded-lg">
-              <div className="text-[11px] uppercase tracking-[0.04em] text-[rgba(255,255,255,0.38)]">Relationship</div>
-              <div className="text-[14px] mt-2">{rel.emoji} {rel.label}</div>
+            <div className="rounded-2xl bg-surface-container-low p-4">
+              <div className="m3-overline">Relationship</div>
+              <div className="mt-2 text-sm text-on-surface">{rel.emoji} {rel.label}</div>
             </div>
           </div>
 
@@ -105,46 +105,48 @@ export function PersonDetailClient({ item }: { item: ReminderItemWithDetails }) 
 
           {item.notes && (
             <div>
-              <div className="text-[11px] uppercase tracking-[0.04em] text-[rgba(255,255,255,0.38)] mb-2">Notes</div>
-              <p className="text-[14px] text-[rgba(255,255,255,0.7)]">{item.notes}</p>
+              <h2 className="m3-overline mb-2">Notes</h2>
+              <p className="text-sm leading-relaxed text-on-surface-variant">{item.notes}</p>
             </div>
           )}
 
           {item.notification_preferences && item.notification_preferences.length > 0 && (
             <div>
-              <div className="text-[11px] uppercase tracking-[0.04em] text-[rgba(255,255,255,0.38)] mb-2">Notifications</div>
+              <h2 className="m3-overline mb-2">Notifications</h2>
               <div className="flex flex-wrap gap-2">
                 {item.notification_preferences.filter(p => p.enabled).map(p => (
-                  <TagPill key={p.channel} color="rgba(59,130,246,0.15)">
+                  <TagPill key={p.channel} color="var(--m3-primary-container)">
                     {p.channel.replace('_', ' ')} · {p.lead_time.replace('_', ' ')}
                   </TagPill>
                 ))}
               </div>
             </div>
           )}
-        </div>
+        </section>
       </div>
 
       <Modal isOpen={isDeleting} onClose={() => setIsDeleting(false)} title="Confirm Delete">
         <div className="flex flex-col items-center text-center space-y-4">
-          <div className="w-12 h-12 bg-red-500/10 rounded-full flex items-center justify-center text-red-500">
+          <div className="grid h-12 w-12 place-items-center rounded-full bg-error-container text-on-error-container">
             <AlertTriangle size={24} />
           </div>
           <div>
-            <p className="text-[var(--text-secondary)]">Are you sure you want to delete <span className="text-white font-medium">{item.name}</span>?</p>
-            <p className="text-sm text-[var(--text-tertiary)] mt-1">This action cannot be undone.</p>
+            <p className="text-on-surface">Are you sure you want to delete <span className="font-semibold">{item.name}</span>?</p>
+            <p className="mt-1 text-sm text-on-surface-variant">This action cannot be undone.</p>
           </div>
           <div className="flex gap-3 w-full mt-4">
             <button 
+              type="button"
               onClick={() => setIsDeleting(false)}
-              className="flex-1 px-4 py-2 bg-[var(--bg-surface1)] hover:bg-[var(--bg-surface2)] border border-[var(--glass-border)] rounded-lg text-sm font-medium transition-colors"
+              className="m3-button m3-button-outlined flex-1"
             >
               Cancel
             </button>
             <button 
+              type="button"
               disabled={isPending}
               onClick={handleDelete}
-              className="flex-1 px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/20 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+              className="m3-button m3-button-danger flex-1"
             >
               {isPending ? 'Deleting...' : 'Delete'}
             </button>

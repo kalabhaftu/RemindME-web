@@ -12,10 +12,10 @@ export function TagPill({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[12px] font-medium whitespace-nowrap',
+        'm3-tag-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap',
         className
       )}
-      style={{ backgroundColor: color ?? 'rgba(255,255,255,0.06)' }}
+      style={{ '--tag-color': color ?? 'var(--m3-secondary-container)' } as React.CSSProperties}
     >
       {children}
     </span>

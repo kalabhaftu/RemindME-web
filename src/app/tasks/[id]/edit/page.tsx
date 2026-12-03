@@ -90,7 +90,7 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
     return (
       <AppShell title="Edit Task">
         <div className="flex justify-center py-20">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#3B82F6]" />
+          <div role="status" aria-label="Loading task" className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
         </div>
       </AppShell>
     )
@@ -98,50 +98,50 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
 
   return (
     <AppShell title="Edit Task">
-      <div className="max-w-xl mx-auto">
-        <Link href="/tasks" className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.6)] hover:text-white text-sm mb-8 transition-colors">
+      <div className="mx-auto w-full max-w-3xl">
+        <Link href="/tasks" className="inline-flex items-center gap-2 text-on-surface-variant hover:text-on-surface text-sm mb-8 transition-colors">
           <ArrowLeft size={16} /> Back
         </Link>
 
-        <h2 className="text-[22px] font-semibold mb-8">Edit {item.name}</h2>
+        <h1 className="m3-page-title mb-8">Edit {item.name}</h1>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {error && <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>}
+          {error && <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>}
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
+          <section className="m3-card grid gap-5 p-5">
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Task name *</label>
-              <input type="text" required value={name} onChange={e => setName(e.target.value)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60" />
+              <label htmlFor="task-name" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Task name *</label>
+              <input id="task-name" type="text" required value={name} onChange={e => setName(e.target.value)}
+                className="m3-field w-full rounded-lg px-4 py-3" />
             </div>
 
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-3">Icon</label>
-              <div className="grid grid-cols-5 gap-2">
+              <label id="task-icon-label" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-3">Icon</label>
+              <div role="group" aria-labelledby="task-icon-label" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {TASK_ICONS.map(({ key, label, Icon }) => (
-                  <button key={key} type="button" onClick={() => setIconKey(key)}
+                  <button key={key} type="button" aria-pressed={iconKey === key} onClick={() => setIconKey(key)}
                     className={cn(
                       'flex flex-col items-center gap-1 p-3 rounded-lg border transition-colors',
-                      iconKey === key ? 'border-[#3B82F6] bg-[rgba(59,130,246,0.15)]' : 'border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.04)]'
+                      iconKey === key ? 'border-primary bg-primary-container' : 'border-outline-variant hover:bg-surface-container-high'
                     )}>
-                    <Icon size={20} weight="fill" className="text-[#3B82F6]" />
-                    <span className="text-[10px] text-[rgba(255,255,255,0.45)]">{label}</span>
+                    <Icon size={20} strokeWidth={1.8} className="text-primary" />
+                    <span className="text-xs text-on-surface-variant">{label}</span>
                   </button>
                 ))}
               </div>
             </div>
 
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Due date & time *</label>
-              <input type="datetime-local" required value={dueAt} onChange={e => setDueAt(e.target.value)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60" style={{ colorScheme: 'dark' }} />
-              <p className="mt-2 text-[11px] text-[rgba(255,255,255,0.42)]">Uses your device time zone: {localTimeZone()}</p>
+              <label htmlFor="task-due-at" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Due date & time *</label>
+              <input id="task-due-at" type="datetime-local" required value={dueAt} onChange={e => setDueAt(e.target.value)}
+                className="m3-field w-full rounded-lg px-4 py-3" />
+              <p className="mt-2 text-xs text-on-surface-variant">Uses your device time zone: {localTimeZone()}</p>
             </div>
 
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Repeat</label>
-              <select value={frequency} onChange={e => setFrequency(e.target.value as typeof frequency)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-sm focus:outline-none focus:border-[#3B82F6]/60">
+              <label htmlFor="task-frequency" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Repeat</label>
+              <select id="task-frequency" value={frequency} onChange={e => setFrequency(e.target.value as typeof frequency)}
+                className="m3-field w-full rounded-lg px-4 py-3 text-sm">
                 <option value="none">Once</option>
                 <option value="daily">Daily</option>
                 <option value="weekly">Weekly</option>
@@ -150,19 +150,19 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
             </div>
 
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Notes</label>
-              <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 resize-none focus:outline-none focus:border-[#3B82F6]/60" />
+              <label htmlFor="task-notes" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Notes</label>
+              <textarea id="task-notes" value={notes} onChange={e => setNotes(e.target.value)} rows={2}
+                className="m3-field w-full resize-none rounded-lg px-4 py-3" />
             </div>
           </section>
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
-            <h3 className="text-[13px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Notification preferences</h3>
+          <section className="m3-card grid gap-5 p-5">
+            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Notification preferences</h3>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
           <button type="submit" disabled={loading}
-            className="w-full bg-[#3B82F6] hover:bg-[#5B9CFF] text-white font-medium py-4 rounded-[8px] disabled:opacity-50">
+            className="m3-button w-full disabled:opacity-50">
             {loading ? 'Saving...' : 'Save Changes'}
           </button>
         </form>

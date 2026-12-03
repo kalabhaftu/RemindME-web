@@ -4,8 +4,9 @@ import { useState, useEffect, useRef } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { AppShell } from '@/components/AppShell'
 import { EmptyState } from '@/components/EmptyState'
-import { Plus, Trash2, CheckSquare, User, RefreshCw, Gift, Copy } from 'lucide-react'
+import { Plus, Trash2, CheckSquare, User, RefreshCw, Gift, Copy, FileQuestion } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import { Modal } from '@/components/ui/Modal'
 
 type Template = {
   id: string
@@ -29,6 +30,11 @@ export default function TemplatesPage() {
   const [newName, setNewName] = useState('')
   const [newCategory, setNewCategory] = useState('task')
   const [newNotes, setNewNotes] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [createError, setCreateError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<Template | null>(null)
+  const [feedback, setFeedback] = useState('')
 
   const supabase = useRef(createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -40,39 +46,67 @@ export default function TemplatesPage() {
   }, [])
 
   const loadTemplates = async () => {
-    const { data: { user } } = await supabase.current.auth.getUser()
-    if (!user) return
-    const { data } = await supabase.current
-      .from('reminder_templates')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-    if (data) setTemplates(data)
-    setLoading(false)
+    setLoading(true)
+    setLoadError('')
+    try {
+      const { data: { user }, error: authError } = await supabase.current.auth.getUser()
+      if (authError) throw authError
+      if (!user) throw new Error('Your session has expired. Sign in again to view templates.')
+      const { data, error } = await supabase.current
+        .from('reminder_templates')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      setTemplates(data ?? [])
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Templates could not be loaded.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   const createTemplate = async (e: React.FormEvent) => {
     e.preventDefault()
-    const { data: { user } } = await supabase.current.auth.getUser()
-    if (!user || !newName.trim()) return
-
-    await supabase.current.from('reminder_templates').insert({
-      user_id: user.id,
-      name: newName.trim(),
-      category: newCategory,
-      notes_template: newNotes || null,
-      default_channels: ['in_app'],
-    })
-
-    setShowCreate(false)
-    setNewName('')
-    setNewNotes('')
-    loadTemplates()
+    setBusy(true)
+    setCreateError('')
+    try {
+      const { data: { user }, error: authError } = await supabase.current.auth.getUser()
+      if (authError) throw authError
+      if (!user) throw new Error('Your session has expired. Sign in again to create a template.')
+      const { error } = await supabase.current.from('reminder_templates').insert({
+        user_id: user.id,
+        name: newName.trim(),
+        category: newCategory,
+        notes_template: newNotes || null,
+        default_channels: ['in_app'],
+      })
+      if (error) throw error
+      setShowCreate(false)
+      setNewName('')
+      setNewNotes('')
+      setFeedback('Template created.')
+      await loadTemplates()
+    } catch (error) {
+      setCreateError(error instanceof Error ? error.message : 'Template could not be created.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   const deleteTemplate = async (id: string) => {
-    await supabase.current.from('reminder_templates').delete().eq('id', id)
-    setTemplates(prev => prev.filter(t => t.id !== id))
+    setBusy(true)
+    try {
+      const { error } = await supabase.current.from('reminder_templates').delete().eq('id', id)
+      if (error) throw error
+      setTemplates(prev => prev.filter(t => t.id !== id))
+      setDeleteTarget(null)
+      setFeedback('Template deleted.')
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : 'Template could not be deleted.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   const applyTemplate = (template: Template) => {
@@ -89,7 +123,7 @@ export default function TemplatesPage() {
         router.push(`/subscriptions/new${qs}`)
         break
       case 'custom_holiday':
-        router.push(`/holidays`)
+        router.push(`/holidays/new${qs}`)
         break
       case 'task':
       default:
@@ -108,85 +142,103 @@ export default function TemplatesPage() {
     }
   }
 
+  useEffect(() => {
+    if (!feedback) return
+    const timeout = window.setTimeout(() => setFeedback(''), 3200)
+    return () => window.clearTimeout(timeout)
+  }, [feedback])
+
   return (
     <AppShell
       title="Templates"
       action={
         <button
           onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 bg-[#3B82F6] hover:bg-[#5B9CFF] text-white px-4 py-2 rounded-[8px] text-sm font-medium transition-colors"
+          type="button"
+          className="m3-button m3-add-button m3-template-add"
+          aria-label="New template"
         >
-          <Plus size={16} /> New
+          <Plus size={18} aria-hidden="true" /> <span>New</span>
         </button>
       }
     >
-      <div className="max-w-2xl mx-auto space-y-3">
+      <div className="m3-page-stack m3-template-page">
+        <div>
+          <p className="m3-overline">Reuse your setup</p>
+          <h1 className="m3-page-title">Templates</h1>
+        </div>
+        {feedback && <p className="m3-inline-feedback" role="status" aria-live="polite">{feedback}</p>}
         {loading ? (
-          <div className="flex justify-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#3B82F6]" />
+          <div className="m3-loading-state" role="status" aria-live="polite">
+            <span className="m3-progress-indicator" aria-hidden="true" />
+            <span>Loading templates…</span>
+          </div>
+        ) : loadError ? (
+          <div className="m3-state-panel" role="alert">
+            <FileQuestion size={24} aria-hidden="true" />
+            <p>{loadError}</p>
+            <button type="button" className="m3-button m3-button-outlined" onClick={loadTemplates}>Try again</button>
           </div>
         ) : templates.length === 0 ? (
-          <div className="col-span-full border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] rounded-[12px]">
-            <EmptyState iconPath="/icons/3d/empty_templates.png" message="No templates yet. Create one to quickly add reminders." />
+          <div className="m3-card">
+            <EmptyState kind="templates" message="No templates yet. Create one to quickly add reminders." />
           </div>
         ) : (
           templates.map(t => (
-            <div key={t.id} className="p-4 bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] flex items-center gap-3 group">
-              <div className="text-[#3B82F6]">{categoryIcon(t.category)}</div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-[rgba(255,255,255,0.92)] truncate">{t.name}</div>
-                <div className="text-xs text-[rgba(255,255,255,0.45)] mt-0.5">
+            <article key={t.id} className="m3-card m3-template-row">
+              <span className="m3-template-icon" aria-hidden="true">{categoryIcon(t.category)}</span>
+              <div className="m3-template-copy">
+                <h2>{t.name}</h2>
+                <p>
                   {t.category} &middot; {t.recurrence_frequency}
-                </div>
+                </p>
+                {t.notes_template && <p className="m3-template-notes">{t.notes_template}</p>}
               </div>
-              <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="m3-template-actions">
                 <button
+                  type="button"
                   onClick={() => applyTemplate(t)}
-                  className="p-2 text-[rgba(255,255,255,0.38)] hover:text-[#34D399] transition-colors"
-                  title="Use template"
+                  className="m3-button m3-button-tonal"
+                  aria-label={`Use ${t.name} template`}
                 >
-                  <Copy size={16} />
+                  <Copy size={17} aria-hidden="true" /> Use
                 </button>
                 <button
-                  onClick={() => deleteTemplate(t.id)}
-                  className="p-2 text-[rgba(255,255,255,0.38)] hover:text-red-400 transition-colors"
-                  title="Delete template"
+                  type="button"
+                  onClick={() => setDeleteTarget(t)}
+                  className="m3-icon-button m3-template-delete"
+                  aria-label={`Delete ${t.name} template`}
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={18} aria-hidden="true" />
                 </button>
               </div>
-            </div>
+            </article>
           ))
         )}
       </div>
 
       {showCreate && (
-        <div 
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0a0c14]/55 backdrop-blur-[18px] p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowCreate(false)
-          }}
-        >
-          <div className="bg-[rgba(255,255,255,0.06)] w-full max-w-sm rounded-[20px] border border-[rgba(255,255,255,0.08)] p-6 shadow-2xl">
-            <h2 className="text-lg font-semibold text-[rgba(255,255,255,0.92)] mb-4">New Template</h2>
+        <Modal isOpen={showCreate} onClose={() => { setShowCreate(false); setCreateError('') }} title="New template">
             <form onSubmit={createTemplate} className="space-y-4">
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Name</label>
+                <label htmlFor="template-name" className="m3-form-label">Name</label>
                 <input
+                  id="template-name"
                   type="text"
                   required
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-sm focus:outline-none focus:border-[#3B82F6]/60"
+                  className="m3-field w-full px-4 py-3 text-sm"
                   placeholder="e.g., Monthly Bills"
                 />
               </div>
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Category</label>
+                <label htmlFor="template-category" className="m3-form-label">Category</label>
                 <select
+                  id="template-category"
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-sm focus:outline-none focus:border-[#3B82F6]/60"
+                  className="m3-field w-full px-4 py-3 text-sm"
                 >
                   <option value="task">Task</option>
                   <option value="person">Person</option>
@@ -195,22 +247,31 @@ export default function TemplatesPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Default Notes</label>
+                <label htmlFor="template-notes" className="m3-form-label">Default notes</label>
                 <textarea
+                  id="template-notes"
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
                   rows={2}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-sm focus:outline-none focus:border-[#3B82F6]/60 resize-none"
+                  className="m3-field w-full resize-y px-4 py-3 text-sm"
                 />
               </div>
-              <div className="flex gap-3">
-                <button type="button" onClick={() => setShowCreate(false)} className="flex-1 py-3 rounded-[8px] text-sm text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.06)] transition-colors">Cancel</button>
-                <button type="submit" className="flex-1 bg-[#3B82F6] hover:bg-[#5B9CFF] text-white py-3 rounded-[8px] text-sm font-medium transition-colors">Create</button>
+              {createError && <p className="m3-form-error" role="alert">{createError}</p>}
+              <div className="m3-dialog-actions">
+                <button type="button" onClick={() => setShowCreate(false)} className="m3-button m3-button-text">Cancel</button>
+                <button type="submit" disabled={busy} className="m3-button">{busy ? 'Creating…' : 'Create template'}</button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
+
+      <Modal isOpen={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} title="Delete template?">
+        <p className="m3-dialog-description">Delete “{deleteTarget?.name}”? This only removes the template; reminders already created from it stay in your account.</p>
+        <div className="m3-dialog-actions">
+          <button type="button" className="m3-button m3-button-text" onClick={() => setDeleteTarget(null)}>Cancel</button>
+          <button type="button" className="m3-button m3-button-danger" disabled={busy || !deleteTarget} onClick={() => deleteTarget && deleteTemplate(deleteTarget.id)}>{busy ? 'Deleting…' : 'Delete template'}</button>
+        </div>
+      </Modal>
     </AppShell>
   )
 }
