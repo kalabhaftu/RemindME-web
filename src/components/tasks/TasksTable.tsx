@@ -2,25 +2,11 @@
 
 import { useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
-import { CheckSquare, Circle, CheckCircle2 } from 'lucide-react'
+import { CheckSquare, Circle, Search } from 'lucide-react'
 import Link from 'next/link'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
-import { EmptyState } from '@/components/EmptyState'
-import * as Phosphor from '@phosphor-icons/react'
 import { formatLocalDateTime } from '@/lib/local-time'
-
-const ICON_MAP: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
-  trash: Phosphor.Trash,
-  drop: Phosphor.Drop,
-  barbell: Phosphor.Barbell,
-  book: Phosphor.BookOpen,
-  car: Phosphor.Car,
-  pill: Phosphor.Pill,
-  broom: Phosphor.Broom,
-  money: Phosphor.Money,
-  bed: Phosphor.Bed,
-  coffee: Phosphor.Coffee,
-}
+import { DEFAULT_TASK_ICON, TASK_ICONS, TASK_ICON_MAP } from '@/lib/task-icons'
 
 export function TasksTable({
   items,
@@ -30,87 +16,94 @@ export function TasksTable({
   onMarkDone?: (id: string, date: string) => void
 }) {
   const [search, setSearch] = useState('')
-
+  const tasks = useMemo(() => items.filter((item) => item.category === 'task'), [items])
   const rows = useMemo(() => {
-    return items
-      .filter(i => i.category === 'task')
-      .filter(i => !search || i.name.toLowerCase().includes(search.toLowerCase()))
+    return tasks
+      .filter((item) => !search.trim() || item.name.toLowerCase().includes(search.trim().toLowerCase()))
       .sort((a, b) => {
-        const da = a.task_details?.due_at
-        const db = b.task_details?.due_at
-        if (!da || !db) return 0
-        return new Date(da).getTime() - new Date(db).getTime()
+        const dateA = a.task_details?.due_at
+        const dateB = b.task_details?.due_at
+        if (!dateA || !dateB) return 0
+        return new Date(dateA).getTime() - new Date(dateB).getTime()
       })
-  }, [items, search])
+  }, [tasks, search])
 
-  if (items.filter(i => i.category === 'task').length === 0) {
+  if (tasks.length === 0) {
     return (
-      <EmptyState
-        iconPath="/icons/3d/empty_tasks.png"
-        message="No tasks yet. Create a task to get started."
-      />
+      <section className="m3-card m3-empty-state" aria-labelledby="tasks-empty-title">
+        <CheckSquare size={32} strokeWidth={1.8} aria-hidden="true" />
+        <h2 id="tasks-empty-title">No tasks yet</h2>
+        <p>Create a reminder for something you want to get done.</p>
+      </section>
     )
   }
 
   return (
-    <div className="space-y-6">
-      <input 
-        type="text" 
-        value={search} 
-        onChange={e => setSearch(e.target.value)} 
-        placeholder="Search tasks..."
-        className="w-full max-w-sm px-5 py-2.5 bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full text-xs text-[rgba(255,255,255,0.92)] focus:outline-none focus:border-[#3B82F6]/60 transition-all font-medium" 
-      />
+    <section className="space-y-5" aria-label="Task reminders">
+      <label className="m3-card grid max-w-xl gap-1.5 p-4 text-sm font-medium text-on-surface-variant">
+        <span>Search tasks</span>
+        <span className="relative block">
+          <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Task name"
+            className="m3-field w-full pl-10 pr-3"
+          />
+        </span>
+      </label>
 
-      <div className="space-y-3">
-        {rows.map(item => {
-          const t = item.task_details
-          const Icon = (item.icon_key && ICON_MAP[item.icon_key]) ? ICON_MAP[item.icon_key] : CheckSquare
-          const dueStr = t?.due_at ? formatLocalDateTime(t.due_at) : 'No due date'
-          const freq = item.recurrence_rules?.frequency
-          return (
-            <div 
-              key={item.id} 
-              className="p-4 bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[20px] backdrop-blur-[20px] flex items-center gap-4 hover:bg-[rgba(255,255,255,0.08)] transition-all group shadow-[0_4px_12px_rgba(0,0,0,0.1)]"
-              style={{
-                boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08)'
-              }}
-            >
-              <Link href={`/tasks/${item.id}`} className="flex items-center gap-4 flex-1 min-w-0 group-hover:text-[#5B9CFF] transition-colors">
-                <div className="w-9 h-9 rounded-xl bg-[rgba(59,130,246,0.15)] flex items-center justify-center shrink-0">
-                  <Icon size={18} className="text-[#3B82F6]" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-[14px] font-bold truncate text-white">{item.name}</div>
-                  <div className="text-[11px] font-mono text-[rgba(255,255,255,0.45)] mt-0.5">{dueStr}{freq && freq !== 'none' ? ` · ${freq}` : ''}</div>
-                </div>
-              </Link>
-              {onMarkDone && t?.due_at && (
-                <button
-                  onClick={() => onMarkDone(item.id, format(parseISO(t.due_at!), 'yyyy-MM-dd'))}
-                  className="w-8 h-8 rounded-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] hover:bg-emerald-500/20 hover:text-emerald-400 hover:border-emerald-500/30 text-[rgba(255,255,255,0.6)] flex items-center justify-center transition-all cursor-pointer"
-                  title="Mark done"
-                >
-                  <Circle size={14} />
-                </button>
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </div>
+      {rows.length === 0 ? (
+        <div className="m3-card m3-empty-state" role="status">
+          <Search size={28} strokeWidth={1.8} aria-hidden="true" />
+          <h2>No matching tasks</h2>
+          <p>Try another task name.</p>
+          <button type="button" className="m3-button m3-button-tonal" onClick={() => setSearch('')}>Clear search</button>
+        </div>
+      ) : (
+        <>
+          <p className="text-sm text-on-surface-variant" aria-live="polite">
+            {rows.length} {rows.length === 1 ? 'task' : 'tasks'}
+          </p>
+          <ul className="grid gap-3" aria-label="Tasks">
+            {rows.map((item) => {
+              const task = item.task_details
+              const Icon = item.icon_key ? TASK_ICON_MAP[item.icon_key] ?? DEFAULT_TASK_ICON : CheckSquare
+              const dueLabel = task?.due_at ? formatLocalDateTime(task.due_at) : 'No due date'
+              const frequency = item.recurrence_rules?.frequency
+              const isRepeating = Boolean(frequency && frequency !== 'none')
+              return (
+                <li key={item.id} className="m3-card flex min-h-24 items-center gap-3 p-3 sm:gap-4 sm:p-4">
+                  <Link href={`/tasks/${item.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md no-underline sm:gap-4">
+                    <span className="grid h-11 w-11 flex-none place-items-center rounded-2xl bg-primary-container text-on-primary-container">
+                    <Icon size={21} aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold text-on-surface">{item.name}</span>
+                      <span className="mt-1 block text-sm text-on-surface-variant">{dueLabel}</span>
+                      {isRepeating && <span className="mt-2 inline-flex rounded-full bg-secondary-container px-2.5 py-1 text-xs font-medium capitalize text-on-secondary-container">Repeats {frequency}</span>}
+                    </span>
+                  </Link>
+                  {onMarkDone && task?.due_at && (
+                    <button
+                      type="button"
+                      onClick={() => onMarkDone(item.id, format(parseISO(task.due_at!), 'yyyy-MM-dd'))}
+                      className="m3-icon-button border border-outline-variant"
+                      aria-label={`Mark ${item.name} complete`}
+                      title="Mark done"
+                    >
+                      <Circle size={21} strokeWidth={1.8} aria-hidden="true" />
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+    </section>
   )
 }
 
-export const TASK_ICONS = [
-  { key: 'trash', label: 'Trash', Icon: Phosphor.Trash },
-  { key: 'drop', label: 'Water', Icon: Phosphor.Drop },
-  { key: 'barbell', label: 'Exercise', Icon: Phosphor.Barbell },
-  { key: 'book', label: 'Study', Icon: Phosphor.BookOpen },
-  { key: 'car', label: 'Car', Icon: Phosphor.Car },
-  { key: 'pill', label: 'Medicine', Icon: Phosphor.Pill },
-  { key: 'broom', label: 'Clean', Icon: Phosphor.Broom },
-  { key: 'money', label: 'Bills', Icon: Phosphor.Money },
-  { key: 'bed', label: 'Sleep', Icon: Phosphor.Bed },
-  { key: 'coffee', label: 'Break', Icon: Phosphor.Coffee },
-] as const
+export { TASK_ICONS }

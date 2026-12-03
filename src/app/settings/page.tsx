@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
-import { ArrowLeft, Save, Send, Trash2, ShieldAlert, Mail, Bell, LogOut, Download, CalendarDays, Copy, ExternalLink, Upload, Share2, MessageSquare, ShieldCheck, Users, RefreshCw } from 'lucide-react'
+import { Save, Send, Trash2, ShieldAlert, Mail, Bell, LogOut, Download, CalendarDays, Copy, ExternalLink, Upload, Share2, MessageSquare, ShieldCheck, Users, RefreshCw, Palette, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Modal } from '@/components/ui/Modal'
@@ -489,41 +489,50 @@ export default function SettingsPage() {
 
   return (
     <AppShell title="Settings">
-      <main className="max-w-2xl mx-auto space-y-8">
-        
+      <div className="mx-auto grid w-full max-w-3xl gap-5">
+        <header className="grid gap-2">
+          <h1 className="m3-page-title">Settings</h1>
+          <p className="m3-page-description">Manage reminders, notification channels, calendar connections, and your account.</p>
+        </header>
+        <Link className="m3-card m3-appearance-entry" href="/settings/appearance">
+          <span className="m3-appearance-entry-icon"><Palette size={21} aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-on-surface">Appearance</span>
+            <span className="mt-1 block text-sm text-on-surface-variant">Theme, color, density, motion, and navigation</span>
+          </span>
+          <ChevronRight size={20} aria-hidden="true" />
+        </Link>
+
         {/* Telegram Bot Setup */}
-        <section 
-          className="bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[28px] p-6 backdrop-blur-[20px]"
-          style={{
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-          }}
-        >
-          <h2 className="text-lg font-bold text-white mb-2">Telegram Bot Setup</h2>
-          <p className="text-xs text-[rgba(255,255,255,0.5)] mb-6 leading-relaxed">
-            1. Message <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="text-[#3B82F6] hover:underline font-bold">@BotFather</a> on Telegram.<br/>
-            2. Send <code>/newbot</code> and follow the instructions to create your own bot.<br/>
-            3. Copy the HTTP API Token and paste it below. You own this bot completely.
-          </p>
+        <section aria-labelledby="telegram-heading" className="m3-card grid gap-5 p-4 sm:p-6">
+          <h2 id="telegram-heading" className="m3-section-title">Telegram Bot Setup</h2>
+          <ol className="m3-section-supporting list-decimal space-y-1 pl-5">
+            <li>Message <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="font-semibold text-primary underline-offset-4 hover:underline">@BotFather</a> on Telegram.</li>
+            <li>Send <code className="rounded bg-surface-container-high px-1.5 py-0.5">/newbot</code> and follow the instructions to create your own bot.</li>
+            <li>Copy the HTTP API token and paste it below. You own this bot completely.</li>
+          </ol>
           
           {loadingTelegram ? (
-            <div className="flex justify-center items-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#3B82F6]"></div>
+            <div className="flex min-h-24 items-center justify-center gap-3 text-sm text-on-surface-variant" role="status" aria-live="polite">
+              <span className="size-7 animate-spin rounded-full border-2 border-outline border-t-primary motion-reduce:animate-none" aria-hidden="true" />
+              Loading Telegram connection status…
             </div>
           ) : hasTelegramToken ? (
             <div className="space-y-4">
-              <div className="flex items-center justify-between p-4 bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.08)] rounded-[20px]">
-                <div className="space-y-1">
-                  <div className="text-[10px] uppercase tracking-wider font-bold text-gray-400">Saved Token</div>
-                  <div className="font-mono text-xs text-[rgba(255,255,255,0.92)]">{maskedTelegramToken}</div>
+              <div className="grid min-w-0 gap-4 rounded-2xl border border-outline-variant bg-surface-container p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+                <div className="grid min-w-0 gap-1">
+                  <div className="text-sm font-semibold text-on-surface-variant">Saved token</div>
+                  <div className="font-mono text-sm text-on-surface">{maskedTelegramToken}</div>
                   {botUsername && (
                     <a
                       href={`https://t.me/${botUsername}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center gap-1 text-[#3B82F6] hover:underline text-xs font-bold mt-1"
+                      className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline"
                     >
                       <span>@{botUsername}</span>
-                      <span className="text-[rgba(255,255,255,0.38)] text-[10px]">↗</span>
+                      <ExternalLink size={15} aria-hidden="true" />
+                      <span className="sr-only"> (opens in a new tab)</span>
                     </a>
                   )}
                 </div>
@@ -531,28 +540,27 @@ export default function SettingsPage() {
                   type="button"
                   onClick={deleteTelegramToken}
                   disabled={loading}
-                  className="p-2 text-red-400 hover:bg-red-400/10 rounded-full transition-colors cursor-pointer"
-                  title="Delete Token"
+                  className="m3-button m3-button-danger w-full sm:w-auto"
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={18} aria-hidden="true" /> Delete token
                 </button>
               </div>
-              <p className="text-[10px] text-[rgba(255,255,255,0.4)]">To update your token, delete the existing one first.</p>
+              <p className="text-sm text-on-surface-variant">To update your token, delete the existing one first.</p>
 
-              <div className="pt-4 border-t border-[rgba(255,255,255,0.06)] space-y-4">
-                <h3 className="text-xs uppercase tracking-wider font-bold text-gray-400">Chat ID</h3>
-                <p className="text-[11px] text-[rgba(255,255,255,0.5)]">
+              <div className="grid gap-4 border-t border-outline-variant pt-5">
+                <h3 className="text-base font-semibold text-on-surface">Chat ID</h3>
+                <p className="text-sm leading-relaxed text-on-surface-variant">
                   4. Open your bot in Telegram and send <code>/start</code>.<br/>
                   5. Click Detect below, or paste your Chat ID manually.
                 </p>
                 {hasChatId ? (
-                  <div className="flex items-center justify-between p-3 bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.08)] rounded-[20px]">
-                    <div>
-                      <div className="text-[10px] uppercase tracking-wider font-bold text-gray-400">Saved Chat ID</div>
-                      <div className="font-mono text-xs mt-1">{maskedChatId}</div>
+                  <div className="grid gap-3 rounded-2xl border border-outline-variant bg-surface-container p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+                    <div className="grid gap-1">
+                      <div className="text-sm font-semibold text-on-surface-variant">Saved Chat ID</div>
+                      <div className="mt-1 font-mono text-sm text-on-surface">{maskedChatId}</div>
                     </div>
                     <button type="button" onClick={detectChatId} disabled={detectingChatId}
-                      className="text-xs font-bold text-[#3B82F6] hover:underline disabled:opacity-50 cursor-pointer">
+                      className="m3-button m3-button-outlined w-full sm:w-auto">
                       {detectingChatId ? 'Detecting…' : 'Re-detect'}
                     </button>
                   </div>
@@ -562,23 +570,24 @@ export default function SettingsPage() {
                       type="button" 
                       onClick={detectChatId} 
                       disabled={detectingChatId}
-                      className="w-full bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] text-white px-4 py-2.5 rounded-full text-xs font-bold transition-all disabled:opacity-50 cursor-pointer border border-[rgba(255,255,255,0.08)]"
+                      className="m3-button m3-button-outlined w-full"
                     >
                       {detectingChatId ? 'Detecting Chat ID…' : 'Detect Chat ID from /start message'}
                     </button>
-                    <div className="flex gap-2">
+                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                       <input
                         type="text"
                         value={chatIdInput}
                         onChange={e => setChatIdInput(e.target.value)}
                         placeholder="Or paste Chat ID manually"
-                        className="flex-1 bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2 text-xs font-mono focus:outline-none focus:border-[#3B82F6]/60 text-white"
+                        aria-label="Telegram Chat ID"
+                        className="m3-field min-w-0 w-full px-4 font-mono text-sm"
                       />
                       <button 
                         type="button" 
                         onClick={saveChatId} 
                         disabled={loading || !chatIdInput.trim()}
-                        className="bg-[#3B82F6] hover:bg-[#5B9CFF] text-white px-5 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50 active:scale-95 border-t border-[rgba(255,255,255,0.25)] shadow-md cursor-pointer"
+                        className="m3-button w-full sm:w-auto"
                       >
                         Save
                       </button>
@@ -590,20 +599,21 @@ export default function SettingsPage() {
           ) : (
             <form onSubmit={handleSave} className="space-y-6">
               <div>
-                <label className="block text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-2 ml-1">Telegram Bot Token</label>
+                <label htmlFor="telegram-token" className="text-sm font-medium text-on-surface">Telegram Bot Token</label>
                 <input
+                  id="telegram-token"
                   type="text"
                   value={telegramToken}
                   onChange={(e) => setTelegramToken(e.target.value)}
                   placeholder="123456789:ABCdefGHIjklmNOPqrstUVwxyZ"
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2.5 text-[rgba(255,255,255,0.92)] focus:outline-none focus:border-[#3B82F6]/60 transition-all font-mono text-xs"
+                  className="m3-field w-full px-4 font-mono text-sm"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading || !telegramToken}
-                className="bg-[#3B82F6] hover:bg-[#5B9CFF] text-white px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all border-t border-[rgba(255,255,255,0.25)] active:scale-95 cursor-pointer shadow-md disabled:opacity-50 flex items-center gap-2"
+                className="m3-button w-full sm:w-fit"
               >
                 <Save size={14} />
                 {loading ? 'Saving...' : 'Save Token'}
@@ -613,73 +623,69 @@ export default function SettingsPage() {
         </section>
 
         {/* Timezone */}
-        <section 
-          className="bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[28px] p-6 backdrop-blur-[20px]"
-          style={{
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-          }}
-        >
-          <h2 className="text-lg font-bold text-white mb-2">Timezone</h2>
-          <p className="text-xs text-[rgba(255,255,255,0.5)] mb-4">
+        <section aria-labelledby="timezone-heading" className="m3-card grid gap-4 p-4 sm:p-6">
+          <h2 id="timezone-heading" className="m3-section-title">Timezone</h2>
+          <p className="m3-section-supporting">
             Used to resolve reminder times. Auto-detected from your browser.
           </p>
-          <div className="relative">
+          <label htmlFor="settings-timezone" className="grid gap-2 text-sm font-medium text-on-surface">
+            Timezone
             <select
+              id="settings-timezone"
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
-              className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#3B82F6]/60 transition-all appearance-none pr-8 cursor-pointer font-semibold"
+              className="m3-field w-full px-4 text-sm"
             >
               {Intl.supportedValuesOf('timeZone').map(tz => (
                 <option key={tz} value={tz}>{tz}</option>
               ))}
             </select>
-          </div>
+          </label>
           <button
             onClick={handleSave}
             disabled={loading}
-            className="mt-4 bg-[#3B82F6] hover:bg-[#5B9CFF] text-white px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all border-t border-[rgba(255,255,255,0.25)] active:scale-95 cursor-pointer shadow-md disabled:opacity-50"
+            type="button"
+            className="m3-button mt-2 w-full sm:w-fit"
           >
             {loading ? 'Saving...' : 'Save Timezone'}
           </button>
         </section>
 
         {/* Global Notification Defaults */}
-        <section 
-          className="bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[28px] p-6 backdrop-blur-[20px]"
-          style={{
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-          }}
-        >
-          <h2 className="text-lg font-bold text-white mb-2">Global Notification Defaults</h2>
-          <p className="text-xs text-[rgba(255,255,255,0.5)] mb-6">
+        <section aria-labelledby="defaults-heading" className="m3-card grid gap-5 p-4 sm:p-6">
+          <h2 id="defaults-heading" className="m3-section-title">Global Notification Defaults</h2>
+          <p className="m3-section-supporting">
             These settings will be inherited by new reminders unless you override them per-item.
           </p>
           
           <div className="space-y-6">
             <div>
-              <label className="block text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-3 ml-1">Default Channels</label>
-              <div className="flex gap-4 flex-wrap">
+              <fieldset className="grid gap-3 border-0 p-0">
+                <legend className="text-sm font-semibold text-on-surface">Default channels</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
                 {['email', 'push', 'telegram', 'in_app'].map(ch => (
-                  <label key={ch} className="flex items-center gap-2 text-xs text-[rgba(255,255,255,0.8)] cursor-pointer select-none">
+                  <label key={ch} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-2 text-sm text-on-surface">
                     <input 
                       type="checkbox" 
                       checked={defaultChannels[ch] || false}
                       onChange={(e) => setDefaultChannels({...defaultChannels, [ch]: e.target.checked})}
-                      className="rounded bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] text-[#3B82F6] focus:ring-[#3B82F6]"
+                      className="size-5 accent-primary"
                     />
                     <span className="capitalize">{ch.replace('_', '-')}</span>
                   </label>
                 ))}
-              </div>
+                </div>
+              </fieldset>
             </div>
 
             <div>
-              <label className="block text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-3 ml-1">Default Timing</label>
-              <div className="relative">
+              <label htmlFor="default-lead-time" className="grid gap-2 text-sm font-semibold text-on-surface">
+                Default timing
                 <select
+                  id="default-lead-time"
                   value={defaultLeadTime}
                   onChange={(e) => setDefaultLeadTime(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#3B82F6]/60 transition-all appearance-none pr-8 cursor-pointer font-semibold"
+                  className="m3-field w-full px-4 text-sm"
                 >
                   <option value="at_time">At time of event</option>
                   <option value="morning_of">Morning of</option>
@@ -687,34 +693,34 @@ export default function SettingsPage() {
                   <option value="evening_of">Evening of</option>
                   <option value="custom">Custom Time</option>
                 </select>
-              </div>
+              </label>
               {defaultLeadTime === 'custom' && (
-                <input
-                  type="time"
-                  value={defaultCustomTime}
-                  onChange={(e) => setDefaultCustomTime(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#3B82F6]/60 transition-all mt-3 font-semibold"
-                />
+                <label htmlFor="default-custom-time" className="grid gap-2 text-sm font-medium text-on-surface">
+                  Custom reminder time
+                  <input id="default-custom-time" type="time" value={defaultCustomTime} onChange={(e) => setDefaultCustomTime(e.target.value)} className="m3-field w-full px-4 text-sm" />
+                </label>
               )}
             </div>
 
             <div>
-              <label className="block text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-3 ml-1">Escalation Nudge Delay (Hours)</label>
+              <label htmlFor="settings-nudge-delay" className="text-sm font-semibold text-on-surface">Escalation nudge delay (hours)</label>
               <input
+                id="settings-nudge-delay"
                 type="number"
                 min="1"
                 max="72"
                 value={nudgeDelayHours}
                 onChange={(e) => setNudgeDelayHours(parseInt(e.target.value) || 4)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#3B82F6]/60 transition-all font-semibold"
+                className="m3-field w-full px-4 text-sm sm:max-w-xs"
               />
-              <p className="text-[10px] text-[rgba(255,255,255,0.4)] mt-2">Time to wait before sending a follow-up nudge if a task is not marked done.</p>
+              <p className="text-sm text-on-surface-variant">Time to wait before sending a follow-up nudge if a task is not marked done.</p>
             </div>
             
             <button
               onClick={handleSave}
               disabled={loading}
-              className="bg-[#3B82F6] hover:bg-[#5B9CFF] text-white px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all border-t border-[rgba(255,255,255,0.25)] active:scale-95 cursor-pointer shadow-md disabled:opacity-50"
+              type="button"
+              className="m3-button w-full sm:w-fit"
             >
               {loading ? 'Saving...' : 'Save Defaults'}
             </button>
@@ -722,55 +728,48 @@ export default function SettingsPage() {
         </section>
 
         {/* Testing & Diagnostics */}
-        <section 
-          className="bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[28px] p-6 backdrop-blur-[20px]"
-          style={{
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-          }}
-        >
-          <h2 className="text-lg font-bold text-white mb-6">Test Notifications</h2>
-          <div className="flex gap-4 flex-wrap">
+        <section aria-labelledby="test-notifications-heading" className="m3-card grid gap-4 p-4 sm:p-6">
+          <h2 id="test-notifications-heading" className="m3-section-title">Test Notifications</h2>
+          <div className="grid gap-3 sm:grid-cols-3">
             <button
+              type="button"
               onClick={() => testChannel('email')}
-              className="bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)] text-white px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
+              className="m3-button m3-button-outlined w-full"
             >
-              <Mail size={14} className="text-[#3B82F6]" /> Email
+              <Mail size={18} aria-hidden="true" /> Email
             </button>
             <button
+              type="button"
               onClick={() => testChannel('push')}
-              className="bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)] text-white px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
+              className="m3-button m3-button-outlined w-full"
             >
-              <Bell size={14} className="text-[#3B82F6]" /> Push
+              <Bell size={18} aria-hidden="true" /> Push
             </button>
             <button
+              type="button"
               onClick={() => testChannel('telegram')}
-              className="bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)] text-white px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
+              className="m3-button m3-button-outlined w-full"
             >
-              <Send size={14} className="text-[#3B82F6]" /> Telegram
+              <Send size={18} aria-hidden="true" /> Telegram
             </button>
           </div>
         </section>
 
         {/* Delivery Logs */}
-        <section 
-          className="bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[28px] p-6 backdrop-blur-[20px]"
-          style={{
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-          }}
-        >
-          <h2 className="text-lg font-bold text-white mb-4">Recent Delivery Logs</h2>
+        <section aria-labelledby="delivery-logs-heading" className="m3-card grid gap-4 p-4 sm:p-6">
+          <h2 id="delivery-logs-heading" className="m3-section-title">Recent Delivery Logs</h2>
           {logs.length === 0 ? (
-            <p className="text-xs text-[rgba(255,255,255,0.4)]">No logs available.</p>
+            <p className="rounded-2xl bg-surface-container p-4 text-sm text-on-surface-variant" role="status">No logs available.</p>
           ) : (
             <div className="space-y-3">
               {logs.map((log, i) => (
-                <div key={i} className="flex justify-between items-center text-xs p-3 bg-[rgba(255,255,255,0.02)] rounded-[20px] border border-[rgba(255,255,255,0.04)]">
-                  <div>
-                    <span className="text-[rgba(255,255,255,0.92)] capitalize font-semibold">{log.channel}</span>
-                    <span className="mx-2 text-[rgba(255,255,255,0.38)]">•</span>
-                    <span className={log.status === 'sent' ? 'text-emerald-400 font-semibold' : 'text-red-400 font-semibold'}>{log.status}</span>
+                <div key={i} className="grid gap-2 rounded-2xl border border-outline-variant bg-surface-container p-4 text-sm sm:grid-cols-[1fr_auto] sm:items-center">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-on-surface capitalize font-semibold">{log.channel}</span>
+                    <span className="mx-2 text-on-surface-variant">•</span>
+                    <span className={log.status === 'sent' ? 'text-success font-semibold' : 'text-error font-semibold'}>{log.status}</span>
                   </div>
-                  <div className="text-[rgba(255,255,255,0.38)] font-mono text-[10px]">
+                  <div className="text-xs text-on-surface-variant">
                     {new Date(log.created_at || log.scheduled_for).toLocaleString()}
                   </div>
                 </div>
@@ -779,26 +778,26 @@ export default function SettingsPage() {
           )}
         </section>
 
-        <section className="rm-surface rounded-[28px] p-6">
-          <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2"><CalendarDays size={20} className="text-[#A78BFA]" /> Calendar subscription</h2>
-          <p className="text-xs text-[var(--text-secondary)] mb-5 leading-relaxed">Subscribe once; calendar apps refresh this read-only feed with your reminder dates.</p>
-          <div className="flex gap-3 flex-wrap">
-            <button type="button" onClick={copyCalendarUrl} disabled={!calendarUrl} className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 disabled:opacity-40"><Copy size={14} /> Copy webcal link</button>
-            {calendarUrl && <a href={calendarUrl} className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2"><ExternalLink size={14} /> Open calendar app</a>}
-            <button type="button" onClick={rotateCalendarUrl} disabled={loadingCalendar} className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 disabled:opacity-40"><RefreshCw size={14} /> {loadingCalendar ? 'Regenerating…' : 'Regenerate link'}</button>
+        <section aria-labelledby="calendar-heading" className="m3-card grid gap-4 p-4 sm:p-6">
+          <h2 id="calendar-heading" className="m3-section-title flex items-center gap-2"><CalendarDays size={20} aria-hidden="true" /> Calendar subscription</h2>
+          <p className="m3-section-supporting">Subscribe once; calendar apps refresh this read-only feed with your reminder dates.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button type="button" onClick={copyCalendarUrl} disabled={!calendarUrl} className="m3-button m3-button-outlined w-full"><Copy size={18} aria-hidden="true" /> Copy webcal link</button>
+            {calendarUrl && <a href={calendarUrl} className="m3-button m3-button-outlined w-full"><ExternalLink size={18} aria-hidden="true" /> Open calendar app</a>}
+            <button type="button" onClick={rotateCalendarUrl} disabled={loadingCalendar} className="m3-button m3-button-tonal w-full"><RefreshCw size={18} aria-hidden="true" /> {loadingCalendar ? 'Regenerating…' : 'Regenerate link'}</button>
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <details className="rm-control rounded-2xl p-4">
-              <summary className="cursor-pointer text-sm font-semibold text-white">Google Calendar</summary>
-              <ol className="mt-3 list-decimal pl-5 text-xs leading-6 text-[var(--text-secondary)]">
+            <details className="rounded-2xl border border-outline bg-surface-container-high p-4">
+              <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-on-surface">Google Calendar setup</summary>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-on-surface-variant">
                 <li>Open Google Calendar.</li>
                 <li>Open Other calendars and choose Add by URL.</li>
                 <li>Paste the copied webcal link and add the calendar.</li>
               </ol>
             </details>
-            <details className="rm-control rounded-2xl p-4">
-              <summary className="cursor-pointer text-sm font-semibold text-white">Outlook Calendar</summary>
-              <ol className="mt-3 list-decimal pl-5 text-xs leading-6 text-[var(--text-secondary)]">
+            <details className="rounded-2xl border border-outline bg-surface-container-high p-4">
+              <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-on-surface">Outlook Calendar setup</summary>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-on-surface-variant">
                 <li>Open Outlook Calendar.</li>
                 <li>Choose Add calendar and Subscribe from web.</li>
                 <li>Paste the copied webcal link and subscribe.</li>
@@ -807,77 +806,63 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="rm-surface rounded-[28px] p-6">
-          <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2"><Users size={20} className="text-[#A78BFA]" /> Import all contacts</h2>
-          <p className="text-xs text-[var(--text-secondary)] mb-5 leading-relaxed">Export your contacts once as a vCard file, then import the whole file here. RemindME checks every contact for a birthday, creates people with or without birthday data, and skips duplicate names.</p>
+        <section aria-labelledby="contact-import-heading" className="m3-card grid gap-4 p-4 sm:p-6">
+          <h2 id="contact-import-heading" className="m3-section-title flex items-center gap-2"><Users size={20} aria-hidden="true" /> Import all contacts</h2>
+          <p className="m3-section-supporting">Export your contacts once as a vCard file, then import the whole file here. RemindME checks every contact for a birthday, creates people with or without birthday data, and skips duplicate names.</p>
           <input ref={contactInputRef} type="file" accept=".vcf,.vcard,text/vcard" className="hidden" onChange={e => e.target.files?.[0] && importContacts(e.target.files[0])} />
-          <button type="button" disabled={importingContacts} onClick={() => contactInputRef.current?.click()} className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 disabled:opacity-40">
-            <Upload size={14} /> {importingContacts ? 'Importing contacts…' : 'Choose contact export'}
+          <button type="button" disabled={importingContacts} onClick={() => contactInputRef.current?.click()} className="m3-button m3-button-outlined w-full sm:w-fit">
+            <Upload size={18} aria-hidden="true" /> {importingContacts ? 'Importing contacts…' : 'Choose contact export'}
           </button>
-          <p className="text-[11px] text-[var(--text-tertiary)] mt-3">The web app accepts vCard files so your browser never grants RemindME access to your full address book.</p>
+          <p className="text-sm leading-relaxed text-on-surface-variant">The web app accepts vCard files so your browser never grants RemindME access to your full address book.</p>
         </section>
 
-        <section className="rm-surface rounded-[28px] p-6">
-          <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2"><ShieldCheck size={20} className="text-[#A78BFA]" /> About & support</h2>
-          <p className="text-xs text-[var(--text-secondary)] mb-5 leading-relaxed">RemindME keeps important dates close without making them noisy.</p>
-          <p className="text-[11px] text-[rgba(255,255,255,0.42)] mb-4">Version {process.env.NEXT_PUBLIC_APP_VERSION || 'web'}</p>
-          <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={shareApp} className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2"><Share2 size={14} /> Share RemindME</button>
-            <a href="mailto:kalabhaftu1@gmail.com?subject=RemindME%20feedback" className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2"><MessageSquare size={14} /> Send feedback</a>
-            <a href="/terms" className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2">Terms</a>
-            <a href="/privacy" className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2">Privacy</a>
+        <section aria-labelledby="support-heading" className="m3-card grid gap-4 p-4 sm:p-6">
+          <h2 id="support-heading" className="m3-section-title flex items-center gap-2"><ShieldCheck size={20} aria-hidden="true" /> About &amp; support</h2>
+          <p className="m3-section-supporting">RemindME keeps important dates close without making them noisy.</p>
+          <p className="text-sm text-on-surface-variant">Version {process.env.NEXT_PUBLIC_APP_VERSION || 'web'}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button type="button" onClick={shareApp} className="m3-button m3-button-outlined w-full"><Share2 size={18} aria-hidden="true" /> Share RemindME</button>
+            <a href="mailto:kalabhaftu1@gmail.com?subject=RemindME%20feedback" className="m3-button m3-button-outlined w-full"><MessageSquare size={18} aria-hidden="true" /> Send feedback</a>
+            <a href="/terms" className="m3-button m3-button-outlined w-full">Terms</a>
+            <a href="/privacy" className="m3-button m3-button-outlined w-full">Privacy</a>
           </div>
         </section>
 
         {/* Account & Sessions */}
-        <section 
-          className="bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[28px] p-6 backdrop-blur-[20px]"
-          style={{
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-          }}
-        >
-          <h2 className="text-lg font-bold text-white mb-2">Account & Sessions</h2>
-          <p className="text-xs text-[rgba(255,255,255,0.5)] mb-6">
+        <section aria-labelledby="account-heading" className="m3-card grid gap-5 p-4 sm:p-6">
+          <h2 id="account-heading" className="m3-section-title">Account &amp; Sessions</h2>
+          <p className="m3-section-supporting">
             Manage your account data and active sessions.
           </p>
 
           <div className="space-y-6">
             {currentUser && (
-              <div className="flex items-center justify-between p-4 bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.08)] rounded-[20px]">
-                <div>
-                  <div className="text-[10px] uppercase tracking-wider font-bold text-gray-400">Current Session</div>
-                  <div className="font-bold text-sm mt-1">{currentUser.email}</div>
-                  <div className="text-[10px] text-[rgba(255,255,255,0.45)] mt-1">
+              <div className="grid gap-3 rounded-2xl border border-outline-variant bg-surface-container p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+                <div className="grid min-w-0 gap-1">
+                  <div className="text-sm font-semibold text-on-surface">Current session</div>
+                  <div className="break-all text-sm text-on-surface">{currentUser.email}</div>
+                  <div className="text-sm text-on-surface-variant">
                     Last signed in: {currentUser.last_sign_in_at ? new Date(currentUser.last_sign_in_at).toLocaleString() : 'Unknown'}
                   </div>
                 </div>
-                <div className="px-3 py-1 bg-[rgba(16,185,129,0.15)] text-emerald-400 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                <div className="inline-flex min-h-8 w-fit items-center rounded-full bg-secondary-container px-3 text-xs font-semibold text-on-secondary-container" role="status">
                   Active now
                 </div>
               </div>
             )}
 
-            <div className="flex gap-4 flex-wrap">
-                <button
-                  onClick={exportData}
-                className="bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)] text-white px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
-              >
-                <Download size={14} className="text-[#3B82F6]" /> Export Data
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button type="button" onClick={exportData} className="m3-button m3-button-outlined w-full">
+                <Download size={18} aria-hidden="true" /> Export Data
               </button>
               <input ref={importInputRef} type="file" accept="application/json,.json" className="hidden" onChange={e => e.target.files?.[0] && importData(e.target.files[0])} />
-              <button
-                onClick={() => importInputRef.current?.click()}
-                className="bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)] text-white px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
-              >
-                <Upload size={14} className="text-[#3B82F6]" /> Import JSON
+              <button type="button" onClick={() => importInputRef.current?.click()} className="m3-button m3-button-outlined w-full">
+                <Upload size={18} aria-hidden="true" /> Import JSON
               </button>
-              <button
-                onClick={logoutAllDevices}
-                className="bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)] text-white px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
-              >
-                <LogOut size={14} className="text-[#3B82F6]" /> Sign Out All Devices
+              <button type="button" onClick={logoutAllDevices} className="m3-button m3-button-tonal w-full">
+                <LogOut size={18} aria-hidden="true" /> Sign Out All Devices
               </button>
-              <button
+              <button type="button"
                 onClick={async () => {
                   try {
                     localStorage.removeItem('defaultPrefsMatrix')
@@ -889,36 +874,36 @@ export default function SettingsPage() {
                   router.refresh()
                   window.location.href = '/login'
                 }}
-                className="bg-[rgba(239,68,68,0.1)] hover:bg-[rgba(239,68,68,0.15)] border border-red-500/20 text-red-400 px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
-              >
-                <LogOut size={14} /> Sign Out Current
+                className="m3-button m3-button-outlined w-full">
+                <LogOut size={18} aria-hidden="true" /> Sign Out Current
               </button>
             </div>
           </div>
         </section>
 
         {/* Danger Zone */}
-        <section className="bg-[rgba(239,68,68,0.06)] border border-red-500/20 rounded-[28px] p-6 mt-12">
-          <h2 className="text-lg font-bold text-red-400 mb-2 flex items-center gap-2">
-            <ShieldAlert size={20} /> Danger Zone
+        <section aria-labelledby="danger-zone-heading" className="grid gap-4 rounded-3xl border border-error bg-error-container p-4 sm:p-6">
+          <h2 id="danger-zone-heading" className="flex items-center gap-2 text-lg font-semibold text-on-error-container">
+            <ShieldAlert size={20} aria-hidden="true" /> Danger Zone
           </h2>
-          <p className="text-xs text-red-400/80 mb-6 leading-relaxed">
+          <p className="text-sm leading-relaxed text-on-error-container">
             Permanently delete your account, all reminders, and revoke all external tokens. This action cannot be undone.
           </p>
           <button
             onClick={deleteAccount}
-            className="bg-red-500/20 hover:bg-red-500/30 text-red-400 px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all border border-red-500/30 active:scale-95 cursor-pointer flex items-center gap-2 shadow-md"
+            type="button"
+            className="m3-button m3-button-danger w-full sm:w-fit"
           >
-            <Trash2 size={14} />
+            <Trash2 size={18} aria-hidden="true" />
             Delete Account
           </button>
         </section>
 
-      </main>
+      </div>
 
       {toast && (
-        <div className={`fixed bottom-6 right-6 z-[70] px-4 py-3 rounded-full shadow-lg text-xs font-bold transition-all ${
-          toast.type === 'error' ? 'bg-red-500/10 border border-red-500/20 text-red-400' : 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400'
+        <div role={toast.type === 'error' ? 'alert' : 'status'} aria-live={toast.type === 'error' ? 'assertive' : 'polite'} className={`fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[70] mx-auto w-fit max-w-[min(100%,32rem)] rounded-2xl border px-4 py-3 text-sm font-semibold shadow-lg sm:bottom-6 sm:right-6 sm:left-auto ${
+          toast.type === 'error' ? 'border-error bg-error-container text-on-error-container' : 'border-outline bg-secondary-container text-on-secondary-container'
         }`}>
           {toast.message}
         </div>
@@ -929,20 +914,22 @@ export default function SettingsPage() {
         onClose={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))} 
         title={confirmModal.title}
       >
-        <p className="text-[rgba(255,255,255,0.8)] text-sm mb-6">{confirmModal.message}</p>
-        <div className="flex justify-end gap-3">
+        <p className="mb-6 text-sm text-on-surface-variant">{confirmModal.message}</p>
+        <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
           <button
             onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-[rgba(255,255,255,0.6)] hover:text-white transition-colors cursor-pointer"
+            type="button"
+            className="m3-button m3-button-text w-full sm:w-auto"
           >
             Cancel
           </button>
           <button
             onClick={confirmModal.onConfirm}
-            className={`px-5 py-2.5 text-xs font-bold uppercase tracking-wider rounded-full text-white transition-all active:scale-95 cursor-pointer ${
+            type="button"
+            className={`m3-button w-full sm:w-auto ${
               confirmModal.isDestructive 
-                ? 'bg-red-500 hover:bg-red-600 border-t border-[rgba(255,255,255,0.2)] shadow-md' 
-                : 'bg-[#3B82F6] hover:bg-[#5B9CFF] border-t border-[rgba(255,255,255,0.25)] shadow-md'
+                ? 'm3-button-danger'
+                : ''
             }`}
           >
             Confirm

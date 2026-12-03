@@ -83,7 +83,7 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
     return (
       <AppShell title="Edit Person">
         <div className="flex justify-center py-20">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#3B82F6]" />
+          <div role="status" aria-label="Loading person" className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
         </div>
       </AppShell>
     )
@@ -91,28 +91,29 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
 
   return (
     <AppShell title="Edit Person">
-      <div className="max-w-xl mx-auto">
-        <Link href={`/people/${item.id}`} className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.6)] hover:text-white text-sm mb-8 transition-colors">
+      <div className="mx-auto w-full max-w-3xl">
+        <Link href={`/people/${item.id}`} className="inline-flex items-center gap-2 text-on-surface-variant hover:text-on-surface text-sm mb-8 transition-colors">
           <ArrowLeft size={16} /> Back
         </Link>
 
-        <h2 className="text-[22px] font-semibold mb-8">Edit {item.name}</h2>
+        <h1 className="m3-page-title mb-8">Edit {item.name}</h1>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {error && <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>}
+          {error && <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>}
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
+          <section className="m3-card grid gap-5 p-5">
             <div className="flex items-center gap-4 mb-4">
-              <div className="w-16 h-16 rounded-full bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center overflow-hidden shrink-0">
+              <div className="w-16 h-16 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center overflow-hidden shrink-0">
                 {avatarUrl ? (
                   <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
                 ) : (
-                  <span className="text-[rgba(255,255,255,0.2)] text-xs">No image</span>
+                  <span className="text-on-surface-variant text-xs">No image</span>
                 )}
               </div>
               <div className="flex-1">
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Avatar</label>
+                <label htmlFor="person-avatar" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Avatar</label>
                 <input
+                  id="person-avatar"
                   type="file"
                   accept="image/*"
                   disabled={uploadingAvatar}
@@ -139,37 +140,37 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
                       setUploadingAvatar(false);
                     }
                   }}
-                  className="block w-full text-sm text-[rgba(255,255,255,0.6)] file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-medium file:bg-[rgba(255,255,255,0.05)] file:text-white hover:file:bg-[rgba(255,255,255,0.1)] transition-colors"
+                  className="block w-full text-sm text-on-surface-variant file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-medium file:bg-surface-container-low file:text-on-surface hover:file:bg-surface-container-high transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Full name *</label>
-              <input type="text" required value={name} onChange={e => setName(e.target.value)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60" />
+              <label htmlFor="person-name" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Full name *</label>
+              <input id="person-name" type="text" required value={name} onChange={e => setName(e.target.value)}
+                className="m3-field w-full rounded-lg px-4 py-3" />
             </div>
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Birthdate & time *</label>
-              <input type="datetime-local" required value={birthdate} onChange={e => setBirthdate(e.target.value)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60" style={{ colorScheme: 'dark' }} />
+              <label htmlFor="person-birthdate" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Birthdate & time *</label>
+              <input id="person-birthdate" type="datetime-local" required value={birthdate} onChange={e => setBirthdate(e.target.value)}
+                className="m3-field w-full rounded-lg px-4 py-3" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Gender</label>
-                <select value={gender} onChange={e => setGender(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60">
+                <label htmlFor="person-gender" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Gender</label>
+                <select id="person-gender" value={gender} onChange={e => setGender(e.target.value)}
+                  className="m3-field w-full rounded-lg px-4 py-3">
                   {GENDER_OPTIONS.map(({ value, label }) => (
                     <option key={value} value={value}>{label}</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Relationship</label>
-                <select value={relationship} onChange={e => setRelationship(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60">
-                  {Object.entries(RELATIONSHIP_LABELS).map(([key, { label, emoji }]) => (
-                    <option key={key} value={key}>{emoji} {label}</option>
+                <label htmlFor="person-relationship" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Relationship</label>
+                <select id="person-relationship" value={relationship} onChange={e => setRelationship(e.target.value)}
+                  className="m3-field w-full rounded-lg px-4 py-3">
+                  {Object.entries(RELATIONSHIP_LABELS).map(([key, { label }]) => (
+                    <option key={key} value={key}>{label}</option>
                   ))}
                 </select>
               </div>
@@ -177,31 +178,32 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
 
             {relationship === 'other' && (
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Custom Relationship</label>
+                <label htmlFor="person-custom-relationship" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Custom Relationship</label>
                 <input
+                  id="person-custom-relationship"
                   type="text"
                   required
                   value={customRelationship}
                   onChange={e => setCustomRelationship(e.target.value)}
-                  placeholder="e.g. Neighbor, Mentor"
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] placeholder-[rgba(255,255,255,0.38)] focus:outline-none focus:border-[#3B82F6]/60"
+                  placeholder="Relationship"
+                  className="m3-field w-full rounded-lg px-4 py-3 text-on-surface placeholder:text-on-surface-variant placeholder:opacity-70"
                 />
               </div>
             )}
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Notes</label>
-              <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 resize-none focus:outline-none focus:border-[#3B82F6]/60" />
+              <label htmlFor="person-notes" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Notes</label>
+              <textarea id="person-notes" value={notes} onChange={e => setNotes(e.target.value)} rows={3}
+                className="m3-field w-full resize-none rounded-lg px-4 py-3" />
             </div>
           </section>
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
-            <h3 className="text-[13px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Notification preferences</h3>
+          <section className="m3-card grid gap-5 p-5">
+            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Notification preferences</h3>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
           <button type="submit" disabled={loading}
-            className="w-full bg-[#3B82F6] hover:bg-[#5B9CFF] text-white font-medium py-4 rounded-[8px] disabled:opacity-50">
+            className="m3-button w-full disabled:opacity-50">
             {loading ? 'Saving...' : 'Save Changes'}
           </button>
         </form>

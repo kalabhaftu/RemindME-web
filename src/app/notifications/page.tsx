@@ -1,6 +1,7 @@
 import { getReminders } from '@/app/actions/reminders'
 import { createClient } from '@/utils/supabase/server'
 import { NotificationsClient } from './NotificationsClient'
+import { AlertCircle } from 'lucide-react'
 
 export default async function NotificationsPage() {
   try {
@@ -32,8 +33,12 @@ export default async function NotificationsPage() {
     return <NotificationsClient reminders={reminders} initialNotifications={notifications} />
   } catch {
     return (
-      <main className="min-h-screen flex items-center justify-center p-6 text-[rgba(255,255,255,0.6)] text-center">
-        Database Error: Please run <code>npx supabase db push</code> to create your database tables.
+      <main className="m3-system-state">
+        <section className="m3-card m3-system-state-card" role="alert" aria-labelledby="notifications-error-heading">
+          <div className="m3-system-state-icon m3-system-state-icon-error" aria-hidden="true"><AlertCircle size={28} /></div>
+          <h1 id="notifications-error-heading" className="m3-section-heading">Notifications are unavailable</h1>
+          <p className="m3-system-state-description">The database could not load this view. Check the database setup and try again.</p>
+        </section>
       </main>
     )
   }

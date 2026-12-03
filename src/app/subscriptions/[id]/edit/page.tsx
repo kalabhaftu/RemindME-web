@@ -101,7 +101,7 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
     return (
       <AppShell title="Edit Subscription">
         <div className="flex justify-center py-20">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#3B82F6]" />
+          <div role="status" aria-label="Loading subscription" className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
         </div>
       </AppShell>
     )
@@ -109,51 +109,51 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
 
   return (
     <AppShell title="Edit Subscription">
-      <div className="max-w-xl mx-auto">
-        <Link href="/subscriptions" className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.6)] hover:text-white text-sm mb-8 transition-colors">
+      <div className="mx-auto w-full max-w-3xl">
+        <Link href="/subscriptions" className="inline-flex items-center gap-2 text-on-surface-variant hover:text-on-surface text-sm mb-8 transition-colors">
           <ArrowLeft size={16} /> Back
         </Link>
 
-        <h2 className="text-[22px] font-semibold mb-8">Edit {item.name}</h2>
+        <h1 className="m3-page-title mb-8">Edit {item.name}</h1>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {error && <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>}
+          {error && <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>}
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
+          <section className="m3-card grid gap-5 p-5">
             {logoUrl && (
-              <div className="flex items-center gap-3 p-3 bg-[rgba(0,0,0,0.2)] rounded-lg">
+              <div className="flex items-center gap-3 p-3 bg-surface-container-lowest rounded-lg">
                 <img src={logoUrl} alt="" className="w-10 h-10 rounded-lg object-contain" />
               </div>
             )}
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Name *</label>
-              <input type="text" required value={name} onChange={e => setName(e.target.value)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60" />
+              <label htmlFor="subscription-name" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Name *</label>
+              <input id="subscription-name" type="text" required value={name} onChange={e => setName(e.target.value)}
+                className="m3-field w-full rounded-lg px-4 py-3" />
             </div>
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Renewal date & time *</label>
-              <input type="date" required value={renewalDate} onChange={e => setRenewalDate(e.target.value)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60" style={{ colorScheme: 'dark' }} />
+              <label htmlFor="subscription-renewal" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Renewal date & time *</label>
+              <input id="subscription-renewal" type="date" required value={renewalDate} onChange={e => setRenewalDate(e.target.value)}
+                className="m3-field w-full rounded-lg px-4 py-3" />
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Amount</label>
-                <input type="number" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60" />
+                <label htmlFor="subscription-amount" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Amount</label>
+                <input id="subscription-amount" type="number" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)}
+                  className="m3-field w-full rounded-lg px-4 py-3" />
               </div>
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Currency</label>
-                <select value={billingCurrency} onChange={e => setBillingCurrency(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60">
+                <label htmlFor="subscription-currency" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Currency</label>
+                <select id="subscription-currency" value={billingCurrency} onChange={e => setBillingCurrency(e.target.value)}
+                  className="m3-field w-full rounded-lg px-4 py-3">
                   <option value="USD">USD</option>
                   <option value="EUR">EUR</option>
                   <option value="GBP">GBP</option>
                 </select>
               </div>
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Cycle</label>
-                <select value={cycle} onChange={e => setCycle(e.target.value as typeof cycle)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60">
+                <label htmlFor="subscription-cycle" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Cycle</label>
+                <select id="subscription-cycle" value={cycle} onChange={e => setCycle(e.target.value as typeof cycle)}
+                  className="m3-field w-full rounded-lg px-4 py-3">
                   <option value="weekly">Weekly</option>
                   <option value="monthly">Monthly</option>
                   <option value="yearly">Yearly</option>
@@ -161,19 +161,19 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
               </div>
             </div>
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Notes</label>
-              <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 resize-none focus:outline-none focus:border-[#3B82F6]/60" />
+              <label htmlFor="subscription-notes" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Notes</label>
+              <textarea id="subscription-notes" value={notes} onChange={e => setNotes(e.target.value)} rows={2}
+                className="m3-field w-full resize-none rounded-lg px-4 py-3" />
             </div>
           </section>
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
-            <h3 className="text-[13px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Notification preferences</h3>
+          <section className="m3-card grid gap-5 p-5">
+            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Notification preferences</h3>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
           <button type="submit" disabled={loading}
-            className="w-full bg-[#3B82F6] hover:bg-[#5B9CFF] text-white font-medium py-4 rounded-[8px] disabled:opacity-50">
+            className="m3-button w-full disabled:opacity-50">
             {loading ? 'Saving...' : 'Save Changes'}
           </button>
         </form>

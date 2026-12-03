@@ -9,11 +9,11 @@ export function ResilientBrandImage({ name, src, size = 'md', fallback = 'icon' 
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'R'
 
   return (
-    <span className={`${dimensions} inline-flex shrink-0 items-center justify-center overflow-hidden bg-[rgba(59,130,246,0.16)] text-xs font-bold text-[#8DB8FF]`}>
+    <span className={`${dimensions} inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[var(--m3-shape-small)] bg-surface-container-high text-on-surface-variant`} aria-hidden="true" title={name}>
       {src && !failed ? (
         <img src={src} alt="" className="h-full w-full object-contain" onError={() => setFailed(true)} />
       ) : (
-        <>{fallback === 'initials' || src ? initials : <CreditCard size={size === 'sm' ? 14 : 17} />}</>
+        <>{fallback === 'initials' && !src ? <span className="text-xs font-semibold">{initials}</span> : <CreditCard size={size === 'sm' ? 14 : 17} />}</>
       )}
     </span>
   )

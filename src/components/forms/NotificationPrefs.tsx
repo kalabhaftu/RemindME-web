@@ -82,72 +82,84 @@ export function NotificationPrefsForm({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-4 text-[11px] uppercase tracking-[0.04em] text-[rgba(255,255,255,0.45)] font-medium px-2">
-        <div>Channel</div>
-        <div>When</div>
-        <div>Advance notice</div>
-      </div>
-      {CHANNELS.map(channel => (
-        <div key={channel} className={`grid grid-cols-3 gap-4 items-start rounded-xl p-2 transition-colors ${matrix[channel]?.enabled ? 'bg-[rgba(255,255,255,0.02)]' : ''}`}>
-          <div className="pt-3">
-            <CustomCheckbox
-              checked={matrix[channel]?.enabled ?? false}
-              onChange={checked => handleChange({
-                ...matrix,
-                [channel]: { ...matrix[channel], enabled: checked },
-              })}
-              label={channel.replace('_', ' ')}
-              className="capitalize"
-            />
-          </div>
-          
-          <div className="space-y-2">
-            <div className={!matrix[channel]?.enabled ? 'opacity-30 pointer-events-none' : ''}>
-              <CustomSelect
-                value={matrix[channel]?.lead_time ?? 'at_time'}
-              onChange={val => handleChange({
-                ...matrix,
-                [channel]: {
-                  ...matrix[channel],
-                  lead_time: val,
-                  offset_days: val === 'at_time' || val === 'custom' ? 0 : matrix[channel].offset_days ?? 0,
-                },
-              })}
-                options={LEAD_TIME_OPTIONS as unknown as { value: string; label: string }[]}
-              />
-            </div>
-            
-            {matrix[channel]?.enabled && matrix[channel]?.lead_time === 'custom' && (
-              <div className="flex items-center bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-2.5 text-sm">
-                <input
-                  type="time"
-                  value={matrix[channel]?.custom_time || '09:00'}
-                  onChange={e => handleChange({
-                    ...matrix,
-                    [channel]: { ...matrix[channel], custom_time: e.target.value },
-                  })}
-                  className="w-full bg-transparent text-[rgba(255,255,255,0.92)] focus:outline-none focus:border-none"
-                  style={{ colorScheme: 'dark' }}
-                />
-              </div>
-            )}
-          </div>
-          
-          {matrix[channel]?.lead_time !== 'at_time' && matrix[channel]?.lead_time !== 'custom' ? (
-            <div className={!matrix[channel]?.enabled ? 'opacity-30 pointer-events-none' : ''}>
-              <CustomSelect
-                value={String(matrix[channel]?.offset_days ?? 0)}
-                onChange={val => handleChange({
+    <div className="grid gap-3">
+      {CHANNELS.map((channel) => {
+        const enabled = matrix[channel]?.enabled ?? false
+        const leadTime = matrix[channel]?.lead_time ?? 'at_time'
+        const channelLabel = channel.replace('_', ' ')
+        const whenId = `notification-${channel}-when`
+        const timeId = `notification-${channel}-time`
+        const offsetId = `notification-${channel}-offset`
+
+        return (
+          <section key={channel} className="m3-card grid gap-4 p-4 sm:p-5" aria-labelledby={`notification-${channel}-heading`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 id={`notification-${channel}-heading`} className="m3-section-title capitalize">{channelLabel}</h3>
+              <CustomCheckbox
+                id={`notification-${channel}-enabled`}
+                checked={enabled}
+                onChange={(checked) => handleChange({
                   ...matrix,
-                  [channel]: { ...matrix[channel], offset_days: parseInt(val, 10) },
+                  [channel]: { ...matrix[channel], enabled: checked },
                 })}
-                options={OFFSET_DAY_OPTIONS}
+                label={`Enable ${channelLabel}`}
               />
             </div>
-          ) : <div aria-hidden="true" />}
-        </div>
-      ))}
+
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <label htmlFor={whenId} className="grid min-w-0 gap-2 text-sm font-medium text-on-surface-variant">
+                <span>When</span>
+                <CustomSelect
+                  id={whenId}
+                  disabled={!enabled}
+                  value={leadTime}
+                  onChange={(val) => handleChange({
+                    ...matrix,
+                    [channel]: {
+                      ...matrix[channel],
+                      lead_time: val,
+                      offset_days: val === 'at_time' || val === 'custom' ? 0 : matrix[channel].offset_days ?? 0,
+                    },
+                  })}
+                  options={LEAD_TIME_OPTIONS as unknown as { value: string; label: string }[]}
+                />
+              </label>
+
+              {enabled && leadTime === 'custom' && (
+                <label htmlFor={timeId} className="grid min-w-0 gap-2 text-sm font-medium text-on-surface-variant">
+                  <span>Custom time</span>
+                  <input
+                    id={timeId}
+                    type="time"
+                    value={matrix[channel]?.custom_time || '09:00'}
+                    onChange={(event) => handleChange({
+                      ...matrix,
+                      [channel]: { ...matrix[channel], custom_time: event.target.value },
+                    })}
+                    className="m3-field w-full px-3"
+                  />
+                </label>
+              )}
+
+              {leadTime !== 'at_time' && leadTime !== 'custom' && (
+                <label htmlFor={offsetId} className="grid min-w-0 gap-2 text-sm font-medium text-on-surface-variant">
+                  <span>Advance notice</span>
+                  <CustomSelect
+                    id={offsetId}
+                    disabled={!enabled}
+                    value={String(matrix[channel]?.offset_days ?? 0)}
+                    onChange={(val) => handleChange({
+                      ...matrix,
+                      [channel]: { ...matrix[channel], offset_days: parseInt(val, 10) },
+                    })}
+                    options={OFFSET_DAY_OPTIONS}
+                  />
+                </label>
+              )}
+            </div>
+          </section>
+        )
+      })}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Check } from 'lucide-react'
 
 type CustomCheckboxProps = {
@@ -5,31 +6,31 @@ type CustomCheckboxProps = {
   onChange: (checked: boolean) => void
   label?: string
   className?: string
+  id?: string
+  disabled?: boolean
 }
 
-export function CustomCheckbox({ checked, onChange, label, className = '' }: CustomCheckboxProps) {
+export function CustomCheckbox({ checked, onChange, label, className = '', id, disabled = false }: CustomCheckboxProps) {
+  const generatedId = useId()
+  const controlId = id ?? generatedId
+
   return (
-    <label 
-      onClick={(e) => {
-        e.preventDefault()
-        onChange(!checked)
-      }}
-      className={`flex items-center gap-3 cursor-pointer group ${className}`}
-    >
-      <input 
-        type="checkbox" 
-        checked={checked} 
-        onChange={() => {}} 
-        className="sr-only" 
+    <label htmlFor={controlId} className={`inline-flex min-h-11 items-center gap-3 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} ${className}`}>
+      <input
+        id={controlId}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+        className="peer sr-only"
       />
-      <div className={`w-5 h-5 rounded-[6px] border flex items-center justify-center transition-colors ${
-        checked 
-          ? 'bg-[#3B82F6] border-[#3B82F6]' 
-          : 'bg-[rgba(255,255,255,0.03)] border-[rgba(255,255,255,0.15)] group-hover:border-[rgba(255,255,255,0.3)]'
-      }`}>
-        {checked && <Check size={14} className="text-white" strokeWidth={3} />}
-      </div>
-      {label && <span className="text-sm text-[rgba(255,255,255,0.92)] select-none">{label}</span>}
+      <span
+        aria-hidden="true"
+        className="grid h-5 w-5 flex-none place-items-center rounded-md border border-outline bg-surface-container-lowest text-on-primary transition-colors peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
+      >
+        {checked && <Check size={14} strokeWidth={2.7} />}
+      </span>
+      {label && <span className="select-none text-sm text-on-surface">{label}</span>}
     </label>
   )
 }

@@ -110,42 +110,50 @@ export default function DashboardClient({ initialReminders }: { initialReminders
   }), [reminders])
 
   return (
-    <AppShell>
+    <AppShell title="Home">
+      <div className="m3-dashboard-intro">
+        <div>
+          <p className="m3-overline">Your reminders</p>
+          <h1 className="m3-page-title">Stay close to what matters</h1>
+        </div>
+      </div>
 
-      <div className="grid grid-cols-3 gap-4 mb-8">
+      <section className="m3-stat-grid" aria-label="Reminder totals">
         {[
-          { href: '/people', label: 'People', count: stats.people },
-          { href: '/subscriptions', label: 'Subscriptions', count: stats.subs },
-          { href: '/tasks', label: 'Tasks', count: stats.tasks },
-        ].map(s => (
-          <Link key={s.href} href={s.href}
-            className="p-5 bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[24px] hover:bg-[rgba(255,255,255,0.08)] transition-all hover:scale-[1.02] shadow-[0_8px_32px_rgba(0,0,0,0.15)] flex flex-col justify-between"
-            style={{
-              boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-            }}
-          >
-            <div className="text-[28px] font-extrabold font-mono text-[#3B82F6]">{s.count}</div>
-            <div className="text-[12px] font-semibold text-[rgba(255,255,255,0.6)] uppercase tracking-wider mt-1">{s.label}</div>
+          { href: '/people', label: 'People', count: stats.people, icon: Users, tone: 'primary' },
+          { href: '/subscriptions', label: 'Subscriptions', count: stats.subs, icon: CreditCard, tone: 'secondary' },
+          { href: '/tasks', label: 'Tasks', count: stats.tasks, icon: CheckSquare, tone: 'tertiary' },
+        ].map(({ href, label, count, icon: Icon, tone }) => (
+          <Link key={href} href={href} className={`m3-stat-card m3-stat-card-${tone}`}>
+            <span className="m3-stat-icon"><Icon size={20} strokeWidth={1.9} aria-hidden="true" /></span>
+            <span className="m3-stat-copy">
+              <span className="m3-stat-count">{count}</span>
+              <span className="m3-stat-label">{label}</span>
+            </span>
           </Link>
         ))}
-      </div>
+      </section>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
-        {QUICK_ADD.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href}
-            className="flex items-center justify-center gap-2 px-4 py-3 bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full text-xs font-semibold text-[rgba(255,255,255,0.8)] hover:bg-[rgba(255,255,255,0.08)] hover:text-white transition-all active:scale-95 text-center shadow-sm"
-            style={{
-              boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08)'
-            }}
-          >
-            <Icon size={14} className="text-[#3B82F6] shrink-0" />
-            <span>Add {label}</span>
-          </Link>
-        ))}
-      </div>
+      <section className="m3-quick-actions" aria-label="Create a reminder">
+        <h2 className="m3-section-kicker">Quick add</h2>
+        <div className="m3-quick-action-list">
+          {QUICK_ADD.map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} className="m3-button m3-button-outlined m3-quick-action">
+              <Icon size={19} strokeWidth={1.9} aria-hidden="true" />
+              <span>Add {label}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2">
+      <div className="m3-dashboard-grid">
+        <section className="m3-dashboard-upcoming" aria-labelledby="upcoming-heading">
+          <div className="m3-section-heading-row">
+            <div>
+              <p className="m3-overline">What’s next</p>
+              <h2 id="upcoming-heading" className="m3-section-heading">Upcoming reminders</h2>
+            </div>
+          </div>
           <UpcomingPanel
             filter={filter}
             setFilter={setFilter}
@@ -153,45 +161,35 @@ export default function DashboardClient({ initialReminders }: { initialReminders
             onMarkDone={markDone}
             onSnoozed={() => router.refresh()}
           />
-        </div>
-        <div className="lg:col-span-1 flex flex-col gap-6">
-          <div className="sticky top-28">
-            <Calendar
-              currentDate={calendarMonth}
-              onMonthChange={setCalendarMonth}
-              occurrences={calendarOccurrences}
-              selectedDate={selectedDate}
-              view={calendarView}
-              onViewChange={setCalendarView}
-              onSelectDate={(date) => {
-                if (selectedDate && isSameDay(selectedDate, date)) setSelectedDate(undefined)
-                else setSelectedDate(date)
-              }}
+        </section>
+
+        <aside className="m3-dashboard-calendar" aria-label="Calendar and selected day">
+          <Calendar
+            currentDate={calendarMonth}
+            onMonthChange={setCalendarMonth}
+            occurrences={calendarOccurrences}
+            selectedDate={selectedDate}
+            view={calendarView}
+            onViewChange={setCalendarView}
+            onSelectDate={(date) => {
+              if (selectedDate && isSameDay(selectedDate, date)) setSelectedDate(undefined)
+              else setSelectedDate(date)
+            }}
+          />
+          {selectedDate && (
+            <SelectedDayPanel
+              date={selectedDate}
+              occurrences={selectedDayOccurrences}
+              onClose={() => setSelectedDate(undefined)}
+              onMarkDone={markDone}
             />
-            {selectedDate && (
-              <SelectedDayPanel
-                date={selectedDate}
-                occurrences={selectedDayOccurrences}
-                onClose={() => setSelectedDate(undefined)}
-                onMarkDone={markDone}
-              />
-            )}
-          </div>
-        </div>
+          )}
+        </aside>
       </div>
 
       {toast && (
-        <div 
-          className={`fixed bottom-6 right-6 px-5 py-3 rounded-full border shadow-[0_12px_40px_rgba(0,0,0,0.5)] flex items-center gap-2.5 text-xs font-semibold pointer-events-auto transition-all duration-300 z-[70]`}
-          style={{
-            backdropFilter: 'blur(20px)',
-            backgroundColor: toast.type === 'error' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(16, 185, 129, 0.2)',
-            borderColor: toast.type === 'error' ? 'rgba(239, 68, 68, 0.3)' : 'rgba(16, 185, 129, 0.3)',
-            color: toast.type === 'error' ? '#fca5a5' : '#a7f3d0',
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.1), 0 12px 40px rgba(0,0,0,0.5)'
-          }}
-        >
-          <span>{toast.message}</span>
+        <div className={`m3-toast${toast.type === 'error' ? ' m3-toast-error' : ' m3-toast-success'}`} role={toast.type === 'error' ? 'alert' : 'status'} aria-live={toast.type === 'error' ? 'assertive' : 'polite'}>
+          {toast.message}
         </div>
       )}
     </AppShell>

@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from 'react'
 import { format, parseISO, differenceInDays, startOfDay } from 'date-fns'
+import { CreditCard, Search } from 'lucide-react'
 import Link from 'next/link'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
-import { EmptyState } from '@/components/EmptyState'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
 
 function daysUntilRenewal(dateStr: string): number {
@@ -17,88 +17,140 @@ function daysUntilRenewal(dateStr: string): number {
   return differenceInDays(next, today)
 }
 
+function RenewalStatus({ days }: { days: number | null }) {
+  if (days === null) return <span className="text-on-surface-variant">No date</span>
+  const label = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `${days} days`
+  return <span className="m3-chip">{label}</span>
+}
+
 export function SubscriptionsTable({ items }: { items: ReminderItemWithDetails[] }) {
   const [search, setSearch] = useState('')
-
+  const subscriptions = useMemo(() => items.filter((item) => item.category === 'subscription'), [items])
   const rows = useMemo(() => {
-    return items
-      .filter(i => i.category === 'subscription')
-      .filter(i => !search || i.name.toLowerCase().includes(search.toLowerCase()))
+    return subscriptions
+      .filter((item) => !search.trim() || item.name.toLowerCase().includes(search.trim().toLowerCase()))
       .sort((a, b) => {
-        const da = a.subscription_details?.renewal_date
-        const db = b.subscription_details?.renewal_date
-        if (!da || !db) return 0
-        return daysUntilRenewal(da) - daysUntilRenewal(db)
+        const dateA = a.subscription_details?.renewal_date
+        const dateB = b.subscription_details?.renewal_date
+        if (!dateA || !dateB) return 0
+        return daysUntilRenewal(dateA) - daysUntilRenewal(dateB)
       })
-  }, [items, search])
+  }, [subscriptions, search])
 
-  if (items.filter(i => i.category === 'subscription').length === 0) {
+  if (subscriptions.length === 0) {
     return (
-      <EmptyState
-        iconPath="/icons/3d/empty_subscriptions.png"
-        message="No subscriptions yet. Track renewals for Netflix, Claude, Spotify, and more."
-      />
+      <section className="m3-card m3-empty-state" aria-labelledby="subscriptions-empty-title">
+        <CreditCard size={32} strokeWidth={1.8} aria-hidden="true" />
+        <h2 id="subscriptions-empty-title">No subscriptions yet</h2>
+        <p>Track renewal dates, billing cycles, and notification preferences for the services you use.</p>
+      </section>
     )
   }
 
   return (
-    <div className="space-y-6">
-      <input
-        type="text"
-        value={search}
-        onChange={e => setSearch(e.target.value)}
-        placeholder="Search subscriptions..."
-        className="w-full max-w-sm px-5 py-2.5 bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full text-xs text-[rgba(255,255,255,0.92)] focus:outline-none focus:border-[#3B82F6]/60 transition-all font-medium"
-      />
+    <section className="space-y-5" aria-label="Subscriptions list">
+      <label className="m3-card grid max-w-xl gap-1.5 p-4 text-sm font-medium text-on-surface-variant">
+        <span>Search subscriptions</span>
+        <span className="relative block">
+          <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Service name"
+            className="m3-field w-full pl-10 pr-3"
+          />
+        </span>
+      </label>
 
-      <div 
-        className="overflow-x-auto rounded-[28px] border border-[rgba(255,255,255,0.06)] bg-[rgba(15,18,28,0.45)] backdrop-blur-[20px] shadow-[0_8px_32px_rgba(0,0,0,0.15)] no-scrollbar"
-        style={{
-          boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-        }}
-      >
-        <table className="w-full min-w-0 text-left border-collapse">
-          <thead>
-            <tr className="border-b border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)]">
-              <th className="px-4 py-3 text-[11px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Service</th>
-              <th className="px-4 py-3 text-[11px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)] hidden sm:table-cell">Renewal</th>
-              <th className="px-4 py-3 text-[11px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Amount</th>
-              <th className="px-4 py-3 text-[11px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Days left</th>
-              <th className="px-4 py-3 text-[11px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)] hidden md:table-cell">Cycle</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(item => {
-              const s = item.subscription_details
-              const days = s?.renewal_date ? daysUntilRenewal(s.renewal_date) : null
-              return (
-                <tr key={item.id} className="border-b border-[rgba(255,255,255,0.05)] hover:bg-[rgba(255,255,255,0.04)] transition-colors">
-                  <td className="px-4 py-3">
-                    <Link href={`/subscriptions/${item.id}`} className="flex items-center gap-3 group-hover:text-[#5B9CFF] transition-colors">
-                      <ResilientBrandImage name={item.name} src={s?.logo_url} size="sm" />
-                      <span className="text-[14px] font-medium text-[rgba(255,255,255,0.92)]">{item.name}</span>
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[13px] text-[rgba(255,255,255,0.6)] hidden sm:table-cell">
-                    {s?.renewal_date ? format(parseISO(s.renewal_date), 'MMM d, yyyy') : '—'}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[13px] text-[rgba(255,255,255,0.6)]">
-                    {s?.billing_amount ? `${s.billing_currency ?? 'USD'} ${s.billing_amount}` : '—'}
-                  </td>
-                  <td className="px-4 py-3">
-                    {days !== null ? (
-                      <span className="px-1.5 py-0.5 bg-[rgba(255,255,255,0.08)] rounded font-mono text-[13px]">{days} days</span>
-                    ) : (
-                      <span className="text-[13px] text-[rgba(255,255,255,0.45)]">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-[13px] capitalize text-[rgba(255,255,255,0.6)] hidden md:table-cell">{s?.cycle ?? 'monthly'}</td>
+      {rows.length === 0 ? (
+        <div className="m3-card m3-empty-state" role="status">
+          <Search size={28} strokeWidth={1.8} aria-hidden="true" />
+          <h2>No matching subscriptions</h2>
+          <p>Try another service name.</p>
+          <button type="button" className="m3-button m3-button-tonal" onClick={() => setSearch('')}>Clear search</button>
+        </div>
+      ) : (
+        <>
+          <p className="text-sm text-on-surface-variant" aria-live="polite">
+            {rows.length} {rows.length === 1 ? 'subscription' : 'subscriptions'}
+          </p>
+
+          <div className="m3-card hidden overflow-x-auto md:block">
+            <table className="w-full border-collapse text-left">
+              <caption className="sr-only">Subscription renewals and billing amounts</caption>
+              <thead className="bg-surface-container">
+                <tr className="border-b border-outline-variant text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                  <th scope="col" className="px-4 py-3">Service</th>
+                  <th scope="col" className="px-4 py-3">Renewal date</th>
+                  <th scope="col" className="px-4 py-3">Amount</th>
+                  <th scope="col" className="px-4 py-3">Days left</th>
+                  <th scope="col" className="px-4 py-3">Billing cycle</th>
                 </tr>
+              </thead>
+              <tbody>
+                {rows.map((item) => {
+                  const subscription = item.subscription_details
+                  const days = subscription?.renewal_date ? daysUntilRenewal(subscription.renewal_date) : null
+                  const amount = subscription?.billing_amount
+                  return (
+                    <tr key={item.id} className="border-b border-outline-variant last:border-0 hover:bg-surface-container-high">
+                      <th scope="row" className="px-4 py-3 font-medium">
+                        <Link href={`/subscriptions/${item.id}`} className="flex min-w-44 items-center gap-3 rounded-md text-primary hover:underline">
+                          <ResilientBrandImage name={item.name} src={subscription?.logo_url} size="sm" />
+                          <span>{item.name}</span>
+                        </Link>
+                      </th>
+                      <td className="px-4 py-3 text-sm text-on-surface-variant">
+                        {subscription?.renewal_date ? format(parseISO(subscription.renewal_date), 'MMM d, yyyy') : '—'}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums">
+                        {amount != null ? `${subscription?.billing_currency ?? 'USD'} ${amount}` : '—'}
+                      </td>
+                      <td className="px-4 py-3"><RenewalStatus days={days} /></td>
+                      <td className="px-4 py-3 capitalize text-on-surface-variant">{subscription?.cycle ?? 'monthly'}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <ul className="grid gap-3 md:hidden" aria-label="Subscriptions">
+            {rows.map((item) => {
+              const subscription = item.subscription_details
+              const days = subscription?.renewal_date ? daysUntilRenewal(subscription.renewal_date) : null
+              const amount = subscription?.billing_amount
+              return (
+                <li key={item.id}>
+                  <Link href={`/subscriptions/${item.id}`} className="m3-card block space-y-3 p-4 no-underline transition-colors hover:bg-surface-container-high">
+                    <span className="flex items-center gap-3">
+                      <ResilientBrandImage name={item.name} src={subscription?.logo_url} size="md" />
+                      <span className="min-w-0 flex-1 truncate font-semibold text-on-surface">{item.name}</span>
+                      <RenewalStatus days={days} />
+                    </span>
+                    <span className="grid grid-cols-2 gap-3 border-t border-outline-variant pt-3 text-sm">
+                      <span>
+                        <span className="block text-xs text-on-surface-variant">Amount</span>
+                        <span className="mt-1 block font-medium tabular-nums text-on-surface">
+                          {amount != null ? `${subscription?.billing_currency ?? 'USD'} ${amount}` : 'Not set'}
+                        </span>
+                      </span>
+                      <span>
+                        <span className="block text-xs text-on-surface-variant">Renewal</span>
+                        <span className="mt-1 block font-medium text-on-surface">
+                          {subscription?.renewal_date ? format(parseISO(subscription.renewal_date), 'MMM d, yyyy') : 'Not set'}
+                        </span>
+                      </span>
+                      <span className="col-span-2 text-xs capitalize text-on-surface-variant">{subscription?.cycle ?? 'monthly'} billing</span>
+                    </span>
+                  </Link>
+                </li>
               )
             })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+          </ul>
+        </>
+      )}
+    </section>
   )
 }

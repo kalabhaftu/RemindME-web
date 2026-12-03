@@ -1,23 +1,25 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { createReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { NotificationPrefsForm, useDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
 
-export default function NewCustomHolidayPage() {
+function NewCustomHolidayForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const defaultPrefs = useDefaultPrefs()
   const [prefsMatrix, setPrefsMatrix] = useState(defaultPrefs)
 
   useEffect(() => { setPrefsMatrix(defaultPrefs) }, [defaultPrefs])
 
-  const [name, setName] = useState('')
+  const [name, setName] = useState(() => searchParams.get('name') ?? '')
   const [date, setDate] = useState('')
-  const [notes, setNotes] = useState('')
+  const [notes, setNotes] = useState(() => searchParams.get('notes') ?? '')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -58,69 +60,80 @@ export default function NewCustomHolidayPage() {
 
   return (
     <AppShell title="Add Custom Event">
-      <div className="max-w-xl mx-auto">
-        <Link href="/holidays" className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.6)] hover:text-white text-sm mb-8 transition-colors">
+      <div className="mx-auto w-full max-w-3xl">
+        <Link href="/holidays" className="inline-flex items-center gap-2 text-on-surface-variant hover:text-on-surface text-sm mb-8 transition-colors">
           <ArrowLeft size={16} /> Back to Holidays
         </Link>
 
-        <h2 className="text-[22px] font-semibold text-[rgba(255,255,255,0.92)] mb-1">Add a custom event</h2>
-        <p className="text-[13px] text-[rgba(255,255,255,0.45)] mb-8">Create your own repeating events like Anniversaries or Graduations.</p>
+        <h1 className="m3-page-title mb-1">Add a custom event</h1>
+        <p className="text-sm text-on-surface-variant mb-8">Create your own repeating events like Anniversaries or Graduations.</p>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && (
-            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>
+            <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>
           )}
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
+          <section className="m3-card grid gap-5 p-5">
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Event name *</label>
+              <label htmlFor="holiday-name" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Event name *</label>
               <input
+                id="holiday-name"
                 type="text"
                 required
                 value={name}
                 onChange={e => setName(e.target.value)}
-                placeholder="e.g. Wedding Anniversary"
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] placeholder-[rgba(255,255,255,0.38)] focus:outline-none focus:border-[#3B82F6]/60"
+                placeholder="Event name"
+                className="m3-field w-full rounded-lg px-4 py-3 text-on-surface placeholder:text-on-surface-variant placeholder:opacity-70"
               />
             </div>
 
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Date *</label>
+              <label htmlFor="holiday-date" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Date *</label>
               <input
+                id="holiday-date"
                 type="date"
                 required
                 value={date}
                 onChange={e => setDate(e.target.value)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] focus:outline-none focus:border-[#3B82F6]/60"
+                className="m3-field w-full rounded-lg px-4 py-3 text-on-surface"
               />
             </div>
 
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Notes</label>
+              <label htmlFor="holiday-notes" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Notes</label>
               <textarea
+                id="holiday-notes"
                 value={notes}
                 onChange={e => setNotes(e.target.value)}
                 rows={3}
                 placeholder="Gift ideas, plans..."
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] placeholder-[rgba(255,255,255,0.38)] focus:outline-none focus:border-[#3B82F6]/60 resize-none"
+                className="m3-field w-full resize-none rounded-lg px-4 py-3 text-on-surface placeholder:text-on-surface-variant placeholder:opacity-70"
               />
             </div>
           </section>
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
-            <h3 className="text-[13px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Notification preferences</h3>
+          <section className="m3-card grid gap-5 p-5">
+            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Notification preferences</h3>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#3B82F6] hover:bg-[#5B9CFF] text-white font-medium py-4 rounded-[8px] transition-colors disabled:opacity-50"
+            className="m3-button w-full disabled:opacity-50"
           >
             {loading ? 'Saving...' : 'Add Event'}
           </button>
         </form>
       </div>
     </AppShell>
+  )
+}
+
+export default function NewCustomHolidayPage() {
+  return (
+    <Suspense fallback={<AppShell title="Add Custom Event"><div className="m3-loading-state" role="status">Loading form…</div></AppShell>}>
+      <NewCustomHolidayForm />
+    </Suspense>
   )
 }

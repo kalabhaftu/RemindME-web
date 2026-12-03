@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { format, parseISO } from 'date-fns'
-import { Gift, Check } from 'lucide-react'
+import { Gift, Check, XCircle } from 'lucide-react'
 import { AppShell, AddButton } from '@/components/AppShell'
 import { createReminder, deleteReminder } from '@/app/actions/reminders'
 import { useRouter } from 'next/navigation'
@@ -41,6 +41,8 @@ export default function HolidaysPage() {
   const [loading, setLoading] = useState(true)
   const [loadingHolidays, setLoadingHolidays] = useState(false)
   const [toggling, setToggling] = useState<string | null>(null)
+  const [holidayError, setHolidayError] = useState('')
+  const [actionError, setActionError] = useState('')
 
   const supabaseRef = useRef<ReturnType<typeof createBrowserClient> | null>(null)
   if (!supabaseRef.current) {
@@ -82,14 +84,17 @@ export default function HolidaysPage() {
 
   const loadHolidays = useCallback(async (code: string) => {
     setLoadingHolidays(true)
+    setHolidayError('')
     try {
       const year = new Date().getFullYear()
       const res = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/${code}`)
-      if (res.ok) {
-        const data = await res.json()
-        setHolidays(data)
-      }
-    } catch { /* silent */ }
+      if (!res.ok) throw new Error('Public holidays could not be loaded. Try again in a moment.')
+      const data = await res.json()
+      setHolidays(data)
+    } catch (error) {
+      setHolidays([])
+      setHolidayError(error instanceof Error ? error.message : 'Public holidays could not be loaded.')
+    }
     finally { setLoadingHolidays(false) }
   }, [])
 
@@ -99,7 +104,7 @@ export default function HolidaysPage() {
       .then((data: Country[]) => {
         setCountries(data.sort((a, b) => a.name.localeCompare(b.name)))
       })
-      .catch(() => {})
+      .catch(() => setHolidayError('Country choices could not be loaded. Check your connection and try again.'))
     loadSubscribed()
   }, [loadSubscribed])
 
@@ -112,6 +117,7 @@ export default function HolidaysPage() {
   const toggleHoliday = async (h: NagerHoliday) => {
     const key = holidayKey(h)
     setToggling(key)
+    setActionError('')
     try {
       if (isSubscribed(key)) {
         const sub = subscribed.find(s => s.holiday_key === key)
@@ -139,7 +145,7 @@ export default function HolidaysPage() {
       }
       router.refresh()
     } catch (err) {
-      console.error(err)
+      setActionError(err instanceof Error ? err.message : 'This holiday reminder could not be updated.')
     } finally {
       setToggling(null)
     }
@@ -149,88 +155,107 @@ export default function HolidaysPage() {
 
   return (
     <AppShell title="Holidays" action={<AddButton href="/holidays/new" label="Custom" />}>
+      <div className="m3-page-stack">
+        <header>
+          <h1 className="m3-page-title">Holidays</h1>
+          <p className="m3-page-description">Choose public holidays to add them to your reminders, or create a custom event.</p>
+        </header>
+
       {subscribed.length > 0 && (
-        <div className="mb-8">
-          <h3 className="text-[12px] uppercase tracking-[0.04em] text-[rgba(255,255,255,0.45)] mb-3">
+        <section className="grid gap-3" aria-labelledby="active-holidays-heading">
+          <h2 id="active-holidays-heading" className="m3-section-title">
             Active reminders ({subscribed.length})
-          </h3>
+          </h2>
           <div className="flex flex-wrap gap-2">
             {subscribed.map(s => (
-              <span key={s.id} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[rgba(59,130,246,0.15)] border border-[rgba(59,130,246,0.25)] rounded-lg text-[13px]">
-                <Gift size={12} className="text-[#3B82F6]" />
-                {s.name}
-                <span className="text-[rgba(255,255,255,0.38)] font-mono text-[11px]">
+              <span key={s.id} className="m3-chip inline-flex max-w-full items-center gap-2 rounded-full bg-primary-container px-3 py-2 text-sm text-on-primary-container">
+                <Gift size={15} aria-hidden="true" />
+                <span className="truncate">{s.name}</span>
+                <span className="shrink-0 text-xs opacity-80">
                   {format(parseISO(s.holiday_date), 'MMM d')}
                 </span>
                 <button
+                  type="button"
+                  aria-label={`Remove ${s.name} holiday reminder`}
                   onClick={async () => {
                     setToggling(s.holiday_key)
+                    setActionError('')
                     try {
                       await deleteReminder(s.id)
                       setSubscribed(prev => prev.filter(x => x.id !== s.id))
                       router.refresh()
+                    } catch (error) {
+                      setActionError(error instanceof Error ? error.message : 'This holiday reminder could not be removed.')
                     } finally { setToggling(null) }
                   }}
                   disabled={toggling === s.holiday_key}
-                  className="ml-1 text-[rgba(255,255,255,0.35)] hover:text-[#EF4444] transition-colors"
+                  className="m3-icon-button h-8 w-8 rounded-full"
                 >
-                  ×
+                  <XCircle size={17} aria-hidden="true" />
                 </button>
               </span>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      <div className="mb-6">
-        <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Country</label>
+      <label htmlFor="holiday-country" className="grid w-full max-w-sm gap-2 text-sm font-medium text-on-surface-variant">
+        <span>Country</span>
         <select
+          id="holiday-country"
           value={country}
           onChange={e => setCountry(e.target.value)}
-          className="w-full max-w-sm bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-sm focus:outline-none focus:border-[#3B82F6]/60"
+          className="m3-field w-full px-4 py-3 text-on-surface"
         >
           {countries.map(c => (
             <option key={c.countryCode} value={c.countryCode}>{c.name}</option>
           ))}
         </select>
-      </div>
+      </label>
+
+      {actionError && <p className="m3-form-error" role="alert">{actionError}</p>}
 
       {loading || loadingHolidays ? (
-        <div className="flex justify-center py-16">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#3B82F6]" />
+        <div className="m3-loading-state" role="status" aria-live="polite">
+          <span className="m3-progress-indicator" aria-hidden="true" />
+          <span>Loading holidays…</span>
         </div>
+      ) : holidayError ? (
+        <section className="m3-card m3-empty-state" role="alert">
+          <p>{holidayError}</p>
+          <button type="button" className="m3-button m3-button-outlined" onClick={() => country && loadHolidays(country)}>Try again</button>
+        </section>
       ) : (
-        <div className="space-y-2">
+        <div className="grid gap-2">
           {Array.from(new Map(holidays.map(h => [holidayKey(h), h])).values()).map(h => {
             const key = holidayKey(h)
             const active = subscribedKeys.has(key)
             return (
               <button
                 key={key}
+                type="button"
                 onClick={() => toggleHoliday(h)}
                 disabled={toggling === key}
-                className={`rm-control w-full p-4 rounded-[14px] border flex items-center justify-between text-left transition-colors ${
-                  active
-                    ? 'bg-[rgba(59,130,246,0.1)] border-[rgba(59,130,246,0.3)]'
-                    : 'bg-[rgba(255,255,255,0.03)] border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.06)]'
-                }`}
+                aria-pressed={active}
+                aria-label={`${active ? 'Remove' : 'Add'} ${h.localName || h.name} reminder`}
+                className={`m3-card flex w-full items-center justify-between gap-4 p-4 text-left transition-colors hover:bg-surface-container-high disabled:opacity-60${active ? ' border-primary/50 bg-primary-container/30' : ''}`}
               >
-                <div>
-                  <div className="text-[14px] font-medium">{h.localName}</div>
-                  <div className="text-[12px] font-mono text-[rgba(255,255,255,0.45)] mt-0.5">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold text-on-surface">{h.localName || h.name}</span>
+                  <span className="mt-1 block text-sm text-on-surface-variant">
                     {format(parseISO(h.date), 'EEEE, MMMM d, yyyy')}
-                  </div>
-                </div>
-                <div className={`w-6 h-6 rounded-full border flex items-center justify-center ${
-                  active ? 'bg-[#3B82F6] border-[#3B82F6]' : 'border-[rgba(255,255,255,0.2)]'
-                }`}>
-                  {active && <Check size={14} className="text-white" />}
-                </div>
+                  </span>
+                </span>
+                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${active ? 'bg-primary text-on-primary' : 'border border-outline text-transparent'}`} aria-hidden="true">
+                  <Check size={17} />
+                </span>
               </button>
             )
           })}
+          {holidays.length === 0 && <div className="m3-card"><p className="p-5 text-on-surface-variant">No public holidays found for this country and year.</p></div>}
         </div>
       )}
+      </div>
     </AppShell>
   )
 }

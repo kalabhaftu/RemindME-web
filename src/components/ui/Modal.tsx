@@ -1,4 +1,4 @@
-import { ReactNode, useEffect } from 'react'
+import { ReactNode, useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 
 interface ModalProps {
@@ -9,17 +9,42 @@ interface ModalProps {
 }
 
 export function Modal({ isOpen, onClose, title, children }: ModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
     if (isOpen) {
-      document.addEventListener('keydown', handleEscape)
+      const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      const dialog = dialogRef.current
+      const focusable = () => dialog?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+      const handleKeydown = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          onClose()
+          return
+        }
+        if (event.key !== 'Tab') return
+        const items = focusable()
+        if (!items?.length) {
+          event.preventDefault()
+          dialog?.focus()
+          return
+        }
+        const first = items[0]
+        const last = items[items.length - 1]
+        if (event.shiftKey && (document.activeElement === first || !dialog?.contains(document.activeElement))) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && (document.activeElement === last || !dialog?.contains(document.activeElement))) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
+      document.addEventListener('keydown', handleKeydown)
       document.body.style.overflow = 'hidden'
-    }
-    return () => {
-      document.removeEventListener('keydown', handleEscape)
-      document.body.style.overflow = ''
+      requestAnimationFrame(() => focusable()?.[0]?.focus())
+      return () => {
+        document.removeEventListener('keydown', handleKeydown)
+        document.body.style.overflow = ''
+        previousFocus?.focus()
+      }
     }
   }, [isOpen, onClose])
 
@@ -30,18 +55,23 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      className="m3-dialog-backdrop"
     >
       <div 
-        className="rm-surface-elevated w-full max-w-md rounded-2xl overflow-hidden shadow-2xl border border-[var(--glass-border)]"
+        ref={dialogRef}
+        className="m3-dialog"
         role="dialog"
         aria-modal="true"
+        aria-labelledby="m3-dialog-title"
+        tabIndex={-1}
       >
         <div className="flex items-center justify-between p-4 border-b border-[var(--glass-border)]">
-          <h2 className="text-lg font-medium text-[var(--text-primary)]">{title}</h2>
+          <h2 className="text-lg font-medium text-on-surface" id="m3-dialog-title">{title}</h2>
           <button 
             onClick={onClose}
-            className="p-1 rounded-md text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface1)] transition-colors"
+            className="m3-icon-button"
+            type="button"
+            aria-label="Close dialog"
           >
             <X size={20} />
           </button>
