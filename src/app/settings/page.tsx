@@ -506,7 +506,7 @@ export default function SettingsPage() {
         {/* Telegram Bot Setup */}
         <section aria-labelledby="telegram-heading" className="m3-card grid gap-5 p-4 sm:p-6">
           <h2 id="telegram-heading" className="m3-section-title">Telegram Bot Setup</h2>
-          <ol className="m3-section-supporting list-decimal space-y-1 pl-5">
+          <ol className="m3-section-supporting list-decimal space-y-1 ps-5">
             <li>Message <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="font-semibold text-primary underline-offset-4 hover:underline">@BotFather</a> on Telegram.</li>
             <li>Send <code className="rounded bg-surface-container-high px-1.5 py-0.5">/newbot</code> and follow the instructions to create your own bot.</li>
             <li>Copy the HTTP API token and paste it below. You own this bot completely.</li>
@@ -789,7 +789,7 @@ export default function SettingsPage() {
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <details className="rounded-2xl border border-outline bg-surface-container-high p-4">
               <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-on-surface">Google Calendar setup</summary>
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-on-surface-variant">
+              <ol className="mt-2 list-decimal space-y-1 ps-5 text-sm leading-relaxed text-on-surface-variant">
                 <li>Open Google Calendar.</li>
                 <li>Open Other calendars and choose Add by URL.</li>
                 <li>Paste the copied webcal link and add the calendar.</li>
@@ -797,7 +797,7 @@ export default function SettingsPage() {
             </details>
             <details className="rounded-2xl border border-outline bg-surface-container-high p-4">
               <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-on-surface">Outlook Calendar setup</summary>
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-on-surface-variant">
+              <ol className="mt-2 list-decimal space-y-1 ps-5 text-sm leading-relaxed text-on-surface-variant">
                 <li>Open Outlook Calendar.</li>
                 <li>Choose Add calendar and Subscribe from web.</li>
                 <li>Paste the copied webcal link and subscribe.</li>
@@ -913,8 +913,9 @@ export default function SettingsPage() {
         isOpen={confirmModal.isOpen} 
         onClose={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))} 
         title={confirmModal.title}
+        descriptionId="settings-confirm-description"
       >
-        <p className="mb-6 text-sm text-on-surface-variant">{confirmModal.message}</p>
+        <p id="settings-confirm-description" className="mb-6 text-sm text-on-surface-variant">{confirmModal.message}</p>
         <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
           <button
             onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}

@@ -1,45 +1,46 @@
 import { getReminders } from '@/app/actions/reminders'
 import { createClient } from '@/utils/supabase/server'
 import { NotificationsClient } from './NotificationsClient'
-import { AlertCircle } from 'lucide-react'
+import { RouteLoadError } from '@/components/ui/RouteLoadError'
+import { redirect } from 'next/navigation'
 
 export default async function NotificationsPage() {
+  let reminders: Awaited<ReturnType<typeof getReminders>> = []
+  let notifications: Array<{
+    id: string
+    title: string
+    body: string | null
+    read_at: string | null
+    created_at: string
+    reminder_item_id: string | null
+  }> = []
+  let loadErrorMessage: string | null = null
+
   try {
-    const [reminders, supabase] = await Promise.all([
+    const [loadedReminders, supabase] = await Promise.all([
       getReminders(),
       createClient(),
     ])
+    reminders = loadedReminders
 
-    const { data: { user } } = await supabase.auth.getUser()
-    let notifications: Array<{
-      id: string
-      title: string
-      body: string | null
-      read_at: string | null
-      created_at: string
-      reminder_item_id: string | null
-    }> = []
+    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    if (authError) throw authError
 
     if (user) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('in_app_notifications')
         .select('*')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(50)
+      if (error) throw error
       if (data) notifications = data
     }
-
-    return <NotificationsClient reminders={reminders} initialNotifications={notifications} />
-  } catch {
-    return (
-      <main className="m3-system-state">
-        <section className="m3-card m3-system-state-card" role="alert" aria-labelledby="notifications-error-heading">
-          <div className="m3-system-state-icon m3-system-state-icon-error" aria-hidden="true"><AlertCircle size={28} /></div>
-          <h1 id="notifications-error-heading" className="m3-section-heading">Notifications are unavailable</h1>
-          <p className="m3-system-state-description">The database could not load this view. Check the database setup and try again.</p>
-        </section>
-      </main>
-    )
+  } catch (error) {
+    loadErrorMessage = error instanceof Error ? error.message : 'Notifications could not be loaded.'
+    if (loadErrorMessage === 'Unauthorized' || loadErrorMessage.toLowerCase().includes('log in')) redirect('/login')
   }
+
+  if (loadErrorMessage !== null) return <RouteLoadError title="Notifications are unavailable" message={loadErrorMessage} />
+  return <NotificationsClient reminders={reminders} initialNotifications={notifications} />
 }

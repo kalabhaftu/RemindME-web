@@ -3,36 +3,23 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import {
-  Bell,
-  BellRing,
-  CreditCard,
-  Gift,
-  Home,
-  Layout,
-  MoreVertical,
-  Palette,
-  Plus,
-  Search,
-  Settings,
-  Users,
-  CheckSquare,
-} from 'lucide-react'
 import { MobileAppHint } from '@/components/MobileAppHint'
+import { ExpressiveShape } from '@/components/ui/ExpressiveShape'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 
 const BASE_NAV_ITEMS = [
-  { href: '/', label: 'Home', icon: Home },
-  { href: '/people', label: 'People', icon: Users },
-  { href: '/subscriptions', label: 'Subscriptions', icon: CreditCard },
-  { href: '/tasks', label: 'Tasks', icon: CheckSquare },
-  { href: '/holidays', label: 'Holidays', icon: Gift },
+  { href: '/', label: 'Home', icon: 'home' },
+  { href: '/people', label: 'People', icon: 'group' },
+  { href: '/subscriptions', label: 'Subscriptions', icon: 'credit_card' },
+  { href: '/tasks', label: 'Tasks', icon: 'task_alt' },
+  { href: '/holidays', label: 'Holidays', icon: 'redeem' },
 ]
 
 const UTILITY_ITEMS = [
-  { href: '/search', label: 'Search', icon: Search },
-  { href: '/templates', label: 'Templates', icon: Layout },
-  { href: '/settings/appearance', label: 'Appearance', icon: Palette },
-  { href: '/settings', label: 'Settings', icon: Settings },
+  { href: '/search', label: 'Search', icon: 'search' },
+  { href: '/templates', label: 'Templates', icon: 'dashboard_customize' },
+  { href: '/settings/appearance', label: 'Appearance', icon: 'palette' },
+  { href: '/settings', label: 'Settings', icon: 'settings' },
 ]
 
 function routeIsActive(pathname: string, href: string) {
@@ -42,17 +29,17 @@ function routeIsActive(pathname: string, href: string) {
 function NavigationLink({
   href,
   label,
-  icon: Icon,
+  icon,
   active,
 }: {
   href: string
   label: string
-  icon: React.ComponentType<{ size?: number; strokeWidth?: number; 'aria-hidden'?: React.AriaAttributes['aria-hidden'] }>
+  icon: string
   active: boolean
 }) {
   return (
     <Link href={href} aria-current={active ? 'page' : undefined} className={`m3-nav-link${active ? ' m3-nav-link-active' : ''}`}>
-      <span className="m3-nav-icon"><Icon size={21} strokeWidth={1.9} aria-hidden="true" /></span>
+      <span className="m3-nav-icon"><MaterialSymbol name={icon} size={24} weight={500} /></span>
       <span className="m3-nav-label">{label}</span>
     </Link>
   )
@@ -104,8 +91,6 @@ export function AppShell({
           ? items.length - 1
           : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
       items[nextIndex]?.focus()
-    } else if (event.key === 'Tab') {
-      setMenuOpen(false)
     }
   }
 
@@ -115,7 +100,9 @@ export function AppShell({
 
       <aside className="m3-nav-rail" aria-label="Main navigation">
         <Link className="m3-brand" href="/" aria-label="RemindME home">
-          <span className="m3-brand-mark"><BellRing size={21} strokeWidth={2} aria-hidden="true" /></span>
+          <ExpressiveShape name="square" morphTo="clover4Leaf" className="m3-brand-mark">
+            <MaterialSymbol name="notifications_active" size={24} weight={500} />
+          </ExpressiveShape>
           <span className="m3-brand-name">RemindME</span>
         </Link>
         {BASE_NAV_ITEMS.map(({ href, label, icon }) => (
@@ -126,7 +113,7 @@ export function AppShell({
           <NavigationLink key={href} href={href} label={label} icon={icon} active={routeIsActive(pathname, href)} />
         ))}
         <Link className="m3-nav-link" href="/notifications" aria-current={routeIsActive(pathname, '/notifications') ? 'page' : undefined}>
-          <span className="m3-nav-icon"><Bell size={21} strokeWidth={1.9} aria-hidden="true" /></span>
+          <span className="m3-nav-icon"><MaterialSymbol name="notifications" size={24} weight={500} /></span>
           <span className="m3-nav-label">Notifications</span>
         </Link>
       </aside>
@@ -135,7 +122,9 @@ export function AppShell({
         <header className="m3-top-app-bar">
           <div className="m3-top-brand-row">
             <Link className="m3-brand" href="/" aria-label="RemindME home">
-              <span className="m3-brand-mark"><BellRing size={19} strokeWidth={2} aria-hidden="true" /></span>
+              <ExpressiveShape name="square" morphTo="clover4Leaf" className="m3-brand-mark">
+                <MaterialSymbol name="notifications_active" size={24} weight={500} />
+              </ExpressiveShape>
               <span className="m3-brand-name">RemindME</span>
             </Link>
             {title && <span className="m3-page-context" aria-current="page">{title}</span>}
@@ -143,10 +132,10 @@ export function AppShell({
 
           <div className="m3-top-actions">
             <Link className="m3-icon-button m3-search-action" href="/search" aria-label="Search reminders" title="Search">
-              <Search size={21} strokeWidth={1.9} aria-hidden="true" />
+              <MaterialSymbol name="search" size={24} />
             </Link>
             <Link className="m3-icon-button m3-desktop-utility" href="/notifications" aria-label="Notifications" title="Notifications">
-              <Bell size={21} strokeWidth={1.9} aria-hidden="true" />
+              <MaterialSymbol name="notifications" size={24} />
             </Link>
             <div className="m3-action-slot">{action}</div>
             <div className="m3-overflow-anchor" ref={menuRef}>
@@ -160,18 +149,27 @@ export function AppShell({
                 aria-controls="app-overflow-menu"
                 onClick={() => setMenuOpen((open) => !open)}
               >
-                <MoreVertical size={21} strokeWidth={1.9} aria-hidden="true" />
+                <MaterialSymbol name="more_vert" size={24} />
               </button>
               {menuOpen && (
-                <nav className="m3-overflow-menu" id="app-overflow-menu" aria-label="More navigation" role="menu" onKeyDown={handleMenuKeyDown}>
-                  {UTILITY_ITEMS.map(({ href, label, icon: Icon }) => (
+                <nav
+                  className="m3-overflow-menu"
+                  id="app-overflow-menu"
+                  aria-label="More navigation"
+                  role="menu"
+                  onKeyDown={handleMenuKeyDown}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMenuOpen(false)
+                  }}
+                >
+                  {UTILITY_ITEMS.map(({ href, label, icon }) => (
                   <Link key={href} href={href} role="menuitem" aria-current={routeIsActive(pathname, href) ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
-                      <Icon size={19} strokeWidth={1.9} aria-hidden="true" />
+                      <MaterialSymbol name={icon} size={20} />
                       <span>{label}</span>
                     </Link>
                   ))}
                   <Link href="/notifications" role="menuitem" aria-current={routeIsActive(pathname, '/notifications') ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
-                    <Bell size={19} strokeWidth={1.9} aria-hidden="true" />
+                    <MaterialSymbol name="notifications" size={20} />
                     <span>Notifications</span>
                   </Link>
                 </nav>
@@ -198,7 +196,7 @@ export function AppShell({
 export function AddButton({ href, label }: { href: string; label: string }) {
   return (
     <Link href={href} className="m3-button m3-add-button" aria-label={label}>
-      <Plus size={19} strokeWidth={2} aria-hidden="true" />
+      <MaterialSymbol name="add" size={24} weight={500} />
       <span>{label}</span>
     </Link>
   )

@@ -1,9 +1,9 @@
-import { argbFromHex, hexFromArgb, Hct, SchemeTonalSpot } from '@material/material-color-utilities'
+import { argbFromHex, hexFromArgb, Hct, SchemeExpressive } from '@material/material-color-utilities'
 
 export type ThemeMode = 'system' | 'light' | 'dark' | 'amoled'
-export type ContrastMode = 'standard' | 'high'
+export type ContrastMode = 'standard' | 'medium' | 'high'
 export type DensityMode = 'comfortable' | 'compact'
-export type MotionMode = 'system' | 'full' | 'reduced'
+export type MotionMode = 'system' | 'expressive' | 'standard' | 'reduced'
 export type NavigationMode = 'system' | 'rail' | 'expanded'
 
 export type AppearancePreferences = {
@@ -15,7 +15,8 @@ export type AppearancePreferences = {
   navigation: NavigationMode
 }
 
-export const APPEARANCE_STORAGE_KEY = 'remindme-appearance-v1'
+export const APPEARANCE_STORAGE_KEY = 'remindme-appearance-v2'
+export const LEGACY_APPEARANCE_STORAGE_KEY = 'remindme-appearance-v1'
 
 export const DEFAULT_APPEARANCE: AppearancePreferences = {
   mode: 'system',
@@ -39,18 +40,34 @@ const cssRoleNames = {
   onPrimary: 'on-primary',
   primaryContainer: 'primary-container',
   onPrimaryContainer: 'on-primary-container',
+  primaryFixed: 'primary-fixed',
+  primaryFixedDim: 'primary-fixed-dim',
+  onPrimaryFixed: 'on-primary-fixed',
+  onPrimaryFixedVariant: 'on-primary-fixed-variant',
+  primaryDim: 'primary-dim',
   secondary: 'secondary',
   onSecondary: 'on-secondary',
   secondaryContainer: 'secondary-container',
   onSecondaryContainer: 'on-secondary-container',
+  secondaryFixed: 'secondary-fixed',
+  secondaryFixedDim: 'secondary-fixed-dim',
+  onSecondaryFixed: 'on-secondary-fixed',
+  onSecondaryFixedVariant: 'on-secondary-fixed-variant',
+  secondaryDim: 'secondary-dim',
   tertiary: 'tertiary',
   onTertiary: 'on-tertiary',
   tertiaryContainer: 'tertiary-container',
   onTertiaryContainer: 'on-tertiary-container',
+  tertiaryFixed: 'tertiary-fixed',
+  tertiaryFixedDim: 'tertiary-fixed-dim',
+  onTertiaryFixed: 'on-tertiary-fixed',
+  onTertiaryFixedVariant: 'on-tertiary-fixed-variant',
+  tertiaryDim: 'tertiary-dim',
   error: 'error',
   onError: 'on-error',
   errorContainer: 'error-container',
   onErrorContainer: 'on-error-container',
+  errorDim: 'error-dim',
   background: 'background',
   onBackground: 'on-background',
   surface: 'surface',
@@ -62,6 +79,9 @@ const cssRoleNames = {
   inverseSurface: 'inverse-surface',
   inverseOnSurface: 'inverse-on-surface',
   inversePrimary: 'inverse-primary',
+  shadow: 'shadow',
+  scrim: 'scrim',
+  surfaceTint: 'surface-tint',
   surfaceDim: 'surface-dim',
   surfaceBright: 'surface-bright',
   surfaceContainerLowest: 'surface-container-lowest',
@@ -81,18 +101,29 @@ export function normalizeAppearance(value: unknown): AppearancePreferences {
   return {
     mode: ['system', 'light', 'dark', 'amoled'].includes(candidate.mode ?? '') ? candidate.mode! : DEFAULT_APPEARANCE.mode,
     seed: normalizeSeed(candidate.seed ?? DEFAULT_APPEARANCE.seed),
-    contrast: ['standard', 'high'].includes(candidate.contrast ?? '') ? candidate.contrast! : DEFAULT_APPEARANCE.contrast,
+    contrast: ['standard', 'medium', 'high'].includes(candidate.contrast ?? '') ? candidate.contrast! : DEFAULT_APPEARANCE.contrast,
     density: ['comfortable', 'compact'].includes(candidate.density ?? '') ? candidate.density! : DEFAULT_APPEARANCE.density,
-    motion: ['system', 'full', 'reduced'].includes(candidate.motion ?? '') ? candidate.motion! : DEFAULT_APPEARANCE.motion,
+    motion: (candidate.motion as string | undefined) === 'full' ? 'expressive' : ['system', 'expressive', 'standard', 'reduced'].includes(candidate.motion ?? '') ? candidate.motion! : DEFAULT_APPEARANCE.motion,
     navigation: ['system', 'rail', 'expanded'].includes(candidate.navigation ?? '') ? candidate.navigation! : DEFAULT_APPEARANCE.navigation,
   }
 }
 
+/** Migrate v1's former `high` (0.5 contrast) choice to v2's `medium`. */
+export function migrateLegacyAppearance(value: unknown): AppearancePreferences {
+  if (!value || typeof value !== 'object') return DEFAULT_APPEARANCE
+  const candidate = value as Partial<AppearancePreferences>
+  return normalizeAppearance({
+    ...candidate,
+    contrast: candidate.contrast === 'high' ? 'medium' : candidate.contrast,
+  })
+}
+
 export function createMaterialTheme(seed: string, isDark: boolean, contrast: ContrastMode, amoled = false): Record<string, string> {
-  const scheme = new SchemeTonalSpot(
+  const contrastLevel = contrast === 'high' ? 1 : contrast === 'medium' ? 0.5 : 0
+  const scheme = new SchemeExpressive(
     Hct.fromInt(argbFromHex(normalizeSeed(seed))),
     isDark,
-    contrast === 'high' ? 0.5 : 0,
+    contrastLevel,
     '2025',
   )
 
@@ -102,18 +133,34 @@ export function createMaterialTheme(seed: string, isDark: boolean, contrast: Con
     onPrimary: colors.onPrimary(),
     primaryContainer: colors.primaryContainer(),
     onPrimaryContainer: colors.onPrimaryContainer(),
+    primaryFixed: colors.primaryFixed(),
+    primaryFixedDim: colors.primaryFixedDim(),
+    onPrimaryFixed: colors.onPrimaryFixed(),
+    onPrimaryFixedVariant: colors.onPrimaryFixedVariant(),
+    primaryDim: colors.primaryDim() ?? colors.primary(),
     secondary: colors.secondary(),
     onSecondary: colors.onSecondary(),
     secondaryContainer: colors.secondaryContainer(),
     onSecondaryContainer: colors.onSecondaryContainer(),
+    secondaryFixed: colors.secondaryFixed(),
+    secondaryFixedDim: colors.secondaryFixedDim(),
+    onSecondaryFixed: colors.onSecondaryFixed(),
+    onSecondaryFixedVariant: colors.onSecondaryFixedVariant(),
+    secondaryDim: colors.secondaryDim() ?? colors.secondary(),
     tertiary: colors.tertiary(),
     onTertiary: colors.onTertiary(),
     tertiaryContainer: colors.tertiaryContainer(),
     onTertiaryContainer: colors.onTertiaryContainer(),
+    tertiaryFixed: colors.tertiaryFixed(),
+    tertiaryFixedDim: colors.tertiaryFixedDim(),
+    onTertiaryFixed: colors.onTertiaryFixed(),
+    onTertiaryFixedVariant: colors.onTertiaryFixedVariant(),
+    tertiaryDim: colors.tertiaryDim() ?? colors.tertiary(),
     error: colors.error(),
     onError: colors.onError(),
     errorContainer: colors.errorContainer(),
     onErrorContainer: colors.onErrorContainer(),
+    errorDim: colors.errorDim() ?? colors.error(),
     background: colors.background(),
     onBackground: colors.onBackground(),
     surface: colors.surface(),
@@ -125,6 +172,9 @@ export function createMaterialTheme(seed: string, isDark: boolean, contrast: Con
     inverseSurface: colors.inverseSurface(),
     inverseOnSurface: colors.inverseOnSurface(),
     inversePrimary: colors.inversePrimary(),
+    shadow: colors.shadow(),
+    scrim: colors.scrim(),
+    surfaceTint: colors.surfaceTint(),
     surfaceDim: colors.surfaceDim(),
     surfaceBright: colors.surfaceBright(),
     surfaceContainerLowest: colors.surfaceContainerLowest(),

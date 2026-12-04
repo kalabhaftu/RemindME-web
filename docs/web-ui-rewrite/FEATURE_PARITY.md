@@ -1,101 +1,66 @@
-# Web Feature Parity Audit
+# Web Feature Parity and Wiring Matrix
 
-## M3 rewrite coverage matrix
+## Scope and evidence rules
 
-This matrix compares the shipped web behavior on `preview` with the current Material 3 Expressive presentation branch. “Source preserved” means the UI continues to call the same frontend action, Supabase table/query, or API route; it does not mean the interaction has been exercised against a live account. Runtime verification is tracked separately below.
+Baseline: branch preview at d3530cc8f8353f411e6fe2953344ac0d891a6d71. Current: dirty M3 Expressive worktree, inspected 2026-12-04. This is a route/source audit, not a completion claim.
 
-| Area | Existing behavior to preserve | Rewrite destination | Current source status | Runtime status |
-|---|---|---|---|---|
-| Authentication and session | Password sign-in/sign-up, Google OAuth, magic link, callback, SSR session refresh, protected-route redirects | `/login`, auth callback, Supabase middleware | UI updated; auth handlers, callback, and session middleware unchanged; no separate inactivity-only timer was found in the web source | Login controls rendered; protected appearance route redirected to sign-in; provider submit not exercised |
-| Dashboard and calendar | Counts, quick-add links, upcoming filters, month/week/agenda, day selection, task completion, snooze | `/`, dashboard and calendar panels | UI updated; reminder actions and Supabase subscriptions retained | Not yet exercised |
-| People | Create/read/edit/delete, photo upload, search/filter/sort, birthday details, notification preferences | `/people/**` and people table | UI updated; existing action/API/Supabase calls retained | Not yet exercised |
-| Subscriptions | Create/read/edit/delete, Brandfetch search and explicit brand choice, renewal amount/currency/cycle, notification preferences | `/subscriptions/**` and subscriptions table | UI updated; uses live Brandfetch search and logo CDN with explicit user selection; no fixed brand/logo map | Provider API returned a live `ChatGPT` match for `chatgpt.com`; form requires sign-in and was not submitted |
-| Tasks | Create/read/edit/delete, icon choice, due time, recurrence/end conditions, mark done, notification preferences | `/tasks/**` and task table/detail | UI updated; stored icon keys map to one Lucide icon family, including a fallback for unknown historical values | Not yet exercised |
-| Holidays | Nager.Date country browsing, add/remove public holiday reminders, custom yearly events | `/holidays` and `/holidays/new` | UI updated; public feed and reminder actions retained; custom-holiday template now pre-fills name/notes | Not yet exercised |
-| Templates | Create, apply, and delete task/person/subscription/custom-holiday templates | `/templates` | UI updated; table contract retained; custom-holiday template now routes to the custom-event form | Not yet exercised |
-| Notifications | Upcoming/missed grouping, in-app read-one/read-all actions | `/notifications` | UI updated; same `/api/notifications/read` endpoint retained | Not yet exercised |
-| Search | Debounced authenticated search by reminder name or notes | `/search` | UI updated; same Supabase query retained | Not yet exercised |
-| Settings and integrations | Notification defaults, timezone, Telegram, push tests, calendar feed, contact import, data export/import, session/account actions | `/settings` | Presentation updated; server API handlers and Supabase utilities are unchanged | Not yet exercised |
-| Appearance | No previous appearance preferences | `/settings/appearance` | New client-only preferences stored in localStorage and applied as CSS tokens | Route guard verified; visual controls require an authenticated browser session |
-| Legal and system states | Public privacy/terms, error, and not-found surfaces | `/privacy`, `/terms`, app error boundaries | Re-presented with shared M3 token styles | Build-rendered only |
+All 23 App Router page routes remain at the same paths as preview. Each row names the preview and current route/source; current line anchors refer to the worktree. src/app/actions/reminders.ts, src/app/api/**, Supabase helpers and middleware have no current diff against preview, so the rewrite has not changed those backend contracts in source.
 
-The old route-by-route behavior inventory and known pre-existing parity gaps follow. This matrix does not mark source-level parity risks as solved; see “Parity and wiring risks to investigate.”
+Evidence labels:
+- SOURCE_ONLY: source and any documented automated checks were inspected, but that current local route/operation was not verified end to end.
+- RUNTIME_VERIFIED applies only to the exact live observation in that row.
+- “Wired in source” means an event reaches a handler and backend/service path; it does not prove successful persistence or runtime correctness.
+- Existing automated checks are recorded in docs/web-ui-rewrite/TESTING.md. No tests or API calls were run for this audit. Earlier Google sign-in/dashboard checks were against deployed Vercel, not the local worktree.
 
-## Audit status and scope
+## Feature matrix
 
-- **Source-audited:** behavior below was inferred from the web feature branch source and compared with the pre-rewrite Android source at `c00054a^` where stated.
-- **Runtime-verified:** none. The web app was not launched; no browser, integration, or end-to-end flow was exercised for this audit.
-- **Target ref:** `preview` resolved to `2d8a4faa27e9563d760aff8496cc4cd824ce7b7a` at inspection time.
-- The supplied rewrite brief contains numbered sections 1–20 and a follow-up. No section 30 text was present in the supplied file.
+| ID | Feature | Preview → current location | API/backend and permission boundary | UI states and source wiring | Status, test/runtime evidence, caveat |
+|---|---|---|---|---|---|
+| AUTH-01 | Google sign-in | preview: /login; current: src/app/login/page.tsx:63-70; callback src/app/auth/callback/route.ts:4-22 | Supabase OAuth; public entry, authenticated routes are session-gated by middleware. | Busy/error, callback code exchange, safe redirect or callback error. | RUNTIME_VERIFIED — one read-only Google sign-in on deployed Vercel reached dashboard. Local OAuth/callback unverified; no project auth settings changed. |
+| AUTH-02 | Password, signup, magic link, password visibility | preview/current: /login; src/app/login/page.tsx:26-85, 111-199 | Supabase Auth; provider and email delivery depend on project configuration. | Form validation, busy/error and password reveal are source-wired. | SOURCE_ONLY — no password, signup, delivery, expired-link, resend or callback-error test. No forgot/reset handler found; confirm if an older web client had one. |
+| AUTH-03 | Session refresh/protection/expiry | preview/current: src/utils/supabase/middleware.ts:4-59; src/utils/supabase/server.ts; src/lib/auth-helper.ts | Cookie session/getUser; unauthenticated protected routes redirect to /login. | Route gate, refresh and callback exist in source. | SOURCE_ONLY — no app-specific idle timeout found. Supabase refresh exists; remote absolute/idle expiry settings were not inspected, so expiry timing is unknown. |
+| SHELL-01 | Shared navigation, menus and active route | preview: authenticated pages/AppShell; current: src/components/AppShell.tsx:150-171, src/app/layout.tsx | Middleware session gate; no feature API. | Links, menu state and active route are source-wired. | SOURCE_ONLY — no keyboard/focus, browser history, viewport or screen-reader interaction check. |
+| DASH-01 | Dashboard load and summary | preview/current: /; src/app/page.tsx:6-18; src/app/DashboardClient.tsx:23-51 | getReminders reads user-scoped reminders and joined detail tables; src/app/actions/reminders.ts:142-175. Authenticated. | Detailed server load error, retry/back, realtime refresh on reminder/detail/escalation changes. | RUNTIME_VERIFIED — deployed dashboard rendered after sign-in. Current local route/data were not verified. |
+| DASH-02 | Calendar views, date selection/navigation, quick-add | preview/current: dashboard; src/app/DashboardClient.tsx:25-29, 159-183; src/components/Calendar.tsx | Authenticated reminder data; quick-add routes to protected create forms. | Month/week/agenda, selected-day panel and keyboard grid navigation in source. | SOURCE_ONLY — no local rendering, keyboard, date-boundary, quick-add or viewport test. |
+| DASH-03 | Upcoming filters, complete and snooze | preview/current: dashboard/UpcomingPanel; src/components/UpcomingPanel.tsx:14-16, 70-84, 95-145; src/app/actions/reminders.ts:350-383 | Authenticated actions write escalation_state/snooze_state; snooze duration checked. | Filter, busy/error, done/snooze and refresh callback. | SOURCE_ONLY — no mutation or persistence test. |
+| PEOPLE-01 | People list/search/filter/sort/realtime | preview/current: /people; src/app/people/page.tsx:6-15; src/app/people/PeopleClient.tsx:20-31; src/components/people/PeopleTable.tsx | getReminders scoped by user_id; realtime subscription. Authenticated. | Load/error/empty and list controls present. | SOURCE_ONLY — no live query/filter/sort/realtime check. |
+| PEOPLE-02 | Person create/edit/detail/delete | preview/current: /people/new, /people/[id], /people/[id]/edit; src/app/people/new/page.tsx:40-86; src/app/people/[id]/edit/page.tsx:52-78; src/app/people/[id]/PersonDetailClient.tsx:15-34, 69-151 | create/update/deleteReminder in src/app/actions/reminders.ts:177-348; authenticated and user-scoped. | Name/birthdate validation, profile fields, preferences, detail, confirmation and form errors. | SOURCE_ONLY — CRUD and computed age/birthday/zodiac were not runtime checked. getReminder returns null on query error, and detail pages render not-found; outages may look like missing records. |
+| PEOPLE-03 | Avatar upload | preview/current: person create/edit; src/app/api/cloudinary/upload/route.ts:10-39 | Cloudinary upload route. No authenticated-user check appears in this API handler. | File input, upload busy/error and saved URL in form source. | SOURCE_ONLY — no upload test. Existing API caveat: no explicit auth, MIME allow-list or size enforcement in source; treat as backend review, not rewrite regression. |
+| SUB-01 | Subscription list/search/sort/realtime | preview/current: /subscriptions; src/app/subscriptions/page.tsx:6-15; src/app/subscriptions/SubscriptionsClient.tsx:18-30; src/components/subscriptions/SubscriptionsTable.tsx | getReminders scoped by user_id; realtime subscription. Authenticated. | List, search/sort, load/error/empty states. | SOURCE_ONLY — no query/filter/sort/realtime test. |
+| SUB-02 | Dynamic Brandfetch search/logo choice | preview/current: /subscriptions/new; src/app/subscriptions/new/page.tsx:46-70, 124-160; src/components/ui/ResilientBrandImage.tsx | Direct Brandfetch Search/CDN via NEXT_PUBLIC_BRANDFETCH_CLIENT_ID; user chooses a returned result. No brand list hard-coded. Authenticated form, external provider. | Loading, result selection, preview and resilient fallback. | RUNTIME_VERIFIED — one prior search returned ChatGPT; this proves one provider response, not matching accuracy or current-worktree result reliability. |
+| SUB-03 | Subscription create/edit/detail/delete, billing and logo persistence | preview/current: /subscriptions/new, /subscriptions/[id], /subscriptions/[id]/edit; new src/app/subscriptions/new/page.tsx:75-101; edit src/app/subscriptions/[id]/edit/page.tsx:61-89; src/app/subscriptions/[id]/SubscriptionDetailClient.tsx:19-44, 105-129 | create/update/deleteReminder and subscription_details schema/table; authenticated user-scoped action. | Billing fields, logo preview, preferences, detail and delete confirmation. Create submits logo_url/logo_domain. | SOURCE_ONLY — fixed rewrite regression: selected logo_url now persists on create. Selection, save/reload and broken-image fallback still need runtime verification. |
+| SUB-04 | Subscription recurrence end on edit | preview: /subscriptions/[id]/edit lacked end selector; current: src/app/subscriptions/[id]/edit/page.tsx:26-27, 51-55, 61-89, 164-178 | updateReminder writes recurrence_rules and recomputes occurrence; schema src/app/actions/reminders.ts:47-51, 256-338. Authenticated. | Existing end mode/value loaded; never/count/date controls submit. | SOURCE_ONLY — fixed rewrite regression: edit controls restored. Save/reload/validation unverified. |
+| TASK-01 | Task list/search/sort/completion/realtime | preview/current: /tasks; src/app/tasks/page.tsx:7-16; src/app/tasks/TasksClient.tsx:18-30; src/components/tasks/TasksTable.tsx | getReminders and markTaskDone; authenticated scoped rows. | List controls, loading/error/empty and completion/realtime paths in source. | SOURCE_ONLY — no list or completion mutation checked. |
+| TASK-02 | Task create/edit, due time, icon, notes, preferences, recurrence | preview/current: /tasks/new, /tasks/[id], /tasks/[id]/edit; new src/app/tasks/new/page.tsx:40-69; edit src/app/tasks/[id]/edit/page.tsx:24-85, 145-180 | create/updateReminder schema and detail tables; authenticated. | Required fields, busy/error, icon, notification prefs and recurrence controls. | SOURCE_ONLY — fixed rewrite regression: task edit end-mode/value controls restored. Create/edit save untested. custom_days is accepted by action schema but absent from preview selectors; see baseline notes. |
+| HOL-01 | Browse public holidays; subscribe/remove | preview/current: /holidays; src/app/holidays/page.tsx:57-110, 124-148, 218-260 | Nager.Date external API; create/deleteReminder writes custom_holiday and yearly rule. Page is session-protected. | Country/holiday loading/error/retry, active list, toggle and action errors. | SOURCE_ONLY — no fetch/mutation test. Existing gap: loadSubscribed ignores Supabase errors, which may look like empty list. |
+| HOL-02 | Create custom annual reminder | preview/current: /holidays/new; src/app/holidays/new/page.tsx:16-52, 71-125 | createReminder writes holiday detail, yearly recurrence and prefs. Authenticated. | Template query prefill, required fields, busy/error, success navigation. | SOURCE_ONLY — no create test. No per-event edit route/control appears in route inventory/current list. |
+| TPL-01 | Template load/create/apply/delete | preview/current: /templates; src/app/templates/page.tsx:26-132, 172-273 | reminder_templates via Supabase; authenticated; load/create filter/set user_id, delete relies on backend RLS. | Loading/error/retry/empty, form errors, confirmation and success. | SOURCE_ONLY — no CRUD/apply test. Partial baseline behavior: create writes name/category/notes and fixed in_app only; apply pre-fills name/notes despite stored recurrence/default fields. |
+| NOTIF-01 | Upcoming/missed occurrence horizon | preview: range covered 30 days, display stopped at 7; current: src/app/notifications/NotificationsClient.tsx:29-50, 90-97, 167-175, 206-209 | getReminders and generateOccurrences; authenticated, no grouping API. | Today/tomorrow/3-day/7-day/beyond-7-day groups; range 30 days back/forward. | SOURCE_ONLY — fixed rewrite regression: 30-day horizon is now displayed. Date/timezone and recurrence boundaries untested. |
+| NOTIF-02 | In-app notifications/read one/all | preview/current: /notifications; src/app/notifications/page.tsx:7-45; client: src/app/notifications/NotificationsClient.tsx:80-136, 180-202 | Reads in_app_notifications; POST /api/notifications/read filters by user_id. Authenticated. | Tabs, unread count, empty/error, busy/read-one/read-all. | SOURCE_ONLY — no API mutation/staleness or tab keyboard test. |
+| SEARCH-01 | Debounced reminder search | preview/current: /search; src/app/search/page.tsx:23-90, 112-179 | Browser Supabase checks user and scopes name/notes search by user_id; result opens edit route. | Debounce, stale-request guard, loading, empty, error/retry, results. | SOURCE_ONLY — no live search, stale-response or destination check. |
+| PREF-01 | Per-reminder channels, lead time, time, advance notice | preview/current: shared person/subscription/task/holiday forms; src/components/forms/NotificationPrefs.tsx:8-21, 70-169; src/lib/prefs-utils.ts | create/updateReminder persist notification_preferences; authenticated. | Channel/time/offset controls serialize into payload. | SOURCE_ONLY — no submit/reopen. Existing split: form writes defaultPrefsMatrix; Settings uses user_settings and other local keys; matrix wins for new forms. |
+| SET-01 | Global defaults, timezone, nudge delay | preview/current: /settings; src/app/settings/page.tsx:41-88, 178-255, 650-720 | user_settings Supabase row; authenticated/user scoped. | Load/save/toast/error and channel/time controls. | SOURCE_ONLY — no persistence/reload or multi-client test. See PREF-01. |
+| SET-02 | Push permission/token, channel tests, delivery log | preview/current: /settings; src/app/settings/page.tsx:91-164, 260-270, 731-777; src/lib/fcm.ts; src/app/firebase-messaging-sw.js/route.ts | FCM, notification_channels, POST /api/channels/[channel]/test. Authenticated; browser/OS permission for push. | Permission/token setup, test feedback and delivery log. | SOURCE_ONLY — no permission, token registration or provider delivery test. |
+| SET-03 | Telegram bot and chat ID | preview/current: /settings; src/app/settings/page.tsx:166-176, 202-333; src/app/api/settings/telegram/route.ts; src/app/api/settings/telegram/chat-id/route.ts | Authenticated; Telegram Bot API validation; token encrypted server-side. | Connect, masked status, auto-detect/manual ID, remove and errors. | SOURCE_ONLY — no credential/provider action. |
+| SET-04 | Calendar feed get/copy/rotate | preview/current: /settings; src/app/settings/page.tsx:131-151, 441-455, 779-789; /api/calendar/feed-url and /api/calendar/feed/[token] | Mint/rotate requires auth; bearer feed URL exposes that user's iCalendar data. | Load/copy/rotate/error path. | SOURCE_ONLY — no feed or external calendar test; treat URL as secret link. |
+| SET-05 | Contact VCF import | preview/current: /settings; src/app/settings/page.tsx:411-433, 808-817; src/app/api/contacts/import/route.ts | Authenticated; API scopes inserts to user. | File select, progress, imported/skipped/error feedback. | SOURCE_ONLY — no import test. |
+| SET-06 | Reminder JSON export/import, logout, logout-all, delete account | preview/current: /settings; src/app/settings/page.tsx:341-408, 462-485, 835-895; src/app/api/account/route.ts; src/app/api/account/export/route.ts; src/app/api/account/import/route.ts | Authenticated; deletion requires DELETE confirmation and server admin deletion. | Download/upload feedback, sign-out and destructive confirmation. | SOURCE_ONLY — no data/destructive operation. Baseline mismatch: export includes settings, import restores reminders only. |
+| APPEAR-01 | Theme/personalization | preview/current: /settings/appearance; src/app/settings/appearance/page.tsx:59-187; src/components/theme/AppearanceProvider.tsx; src/lib/design/theme.ts:18-19, 94-129 | Browser storage; no backend sync. Authenticated route. | System/light/dark/AMOLED, seed, contrast/density/motion/navigation, reset; v1→v2 migration. | SOURCE_ONLY — fixed rewrite regression: high-contrast mapping/migration restored. Theme unit results recorded in TESTING.md; reload/system/storage/visible contrast unverified. |
+| UI-01 | Shared UI controls and page states | preview/current: shared components used across the same routes; current src/components/ui/Button.tsx, Modal.tsx, Tabs.tsx, List.tsx, ProgressIndicator.tsx, MaterialSymbol.tsx, ExpressiveShape.tsx, EmptyState.tsx, RouteLoadError.tsx | No direct API; controls invoke route-provided handlers. Permissions follow the host page/action. | Button states, tab selection, dialog confirmation, progress and empty/error visuals are shared source paths. | SOURCE_ONLY — no shared component visual, keyboard, focus, reduced-motion, or screen-reader verification. Component adoption and state coverage are incomplete per docs/web-ui-rewrite/AUDIT.md. |
+| ERROR-01 | Data-load error details/retry/back | preview/current: dashboard/list/notifications; src/app/page.tsx:7-15; src/app/notifications/page.tsx:17-45; src/components/ui/RouteLoadError.tsx:7-26 | Server failures; unauthorized errors redirect to login. | Detail message, retry and back link. | SOURCE_ONLY — fixed rewrite regression in source; local failure/retry path not triggered. |
+| LEGAL-01 | Terms/privacy/global error/not-found | preview/current: /terms, /privacy, error.tsx, not-found.tsx; src/app/terms/page.tsx, src/app/privacy/page.tsx, src/app/error.tsx, src/app/not-found.tsx | Legal routes public; no feature API. | Legal/error/not-found recovery states. | SOURCE_ONLY — build output recorded; direct rendering/zoom/recovery not checked. Privacy source says draft requires review. |
+| API-01 | Email check, keep-alive, Firebase messaging service worker | preview/current: src/app/api/auth/check-email/route.ts; src/app/api/cron/keep-alive/route.ts; src/app/firebase-messaging-sw.js/route.ts | Per-handler auth/config/cron secret; browser push infrastructure. | Infrastructure, not visible route. No page caller for check-email found. | SOURCE_ONLY — no endpoint, scheduler or service-worker test; confirm check-email caller and cron deployment. No web manifest/offline worker was found in the file inventory; only FCM worker source is present. |
 
-## Shared behavior visible in source
+## Baseline limitations, separate from rewrite regressions
 
-The web app and existing native app share the core reminder model and categories: people, subscriptions, tasks, and custom/public holiday reminders. The web implementation exposes these behaviors:
+These SOURCE_ONLY observations exist in preview or unchanged API/backend files:
+1. TPL-01: template create/apply does not expose or use all stored recurrence/default fields (src/app/templates/page.tsx:77-83, 112-132).
+2. HOL-01/HOL-02: no custom-holiday editor; subscribed-holiday query errors can appear as an empty list (src/app/holidays/page.tsx:57-77, 178-190).
+3. PREF-01: per-form notification defaults and Settings defaults use separate stores and precedence (src/components/forms/NotificationPrefs.tsx:22, 32-54, 77-81; src/app/settings/page.tsx:178-183, 236-249).
+4. SET-06: exported settings are not restored by JSON import (src/app/api/account/export/route.ts:31-44; src/app/api/account/import/route.ts:5-9, 20-27).
+5. PEOPLE-03: upload route has no explicit auth, MIME allow-list or size check in source (src/app/api/cloudinary/upload/route.ts:10-39).
+6. TASK-02: custom_days is accepted by action schema but not offered in forms; preview has the same selectors (src/app/actions/reminders.ts:32, 47; src/app/tasks/new/page.tsx:125-130; src/app/subscriptions/new/page.tsx:184-190).
+7. AUTH-03: no app inactivity timer found; remote Supabase expiry settings were not inspected (src/utils/supabase/middleware.ts:4-59).
+8. PEOPLE-02: getReminder returns null on query error and detail pages map null to not-found, so an outage can resemble a missing record (src/app/actions/reminders.ts:107-140; src/app/people/[id]/page.tsx:5-8).
 
-| Area | Web behavior observed in source | Key evidence |
-|---|---|---|
-| Authentication | Password sign-in/sign-up, Google OAuth, and magic-link OTP; SSR session refresh and protected app routes. | `src/app/login/page.tsx`, `src/app/auth/callback/route.ts`, `src/utils/supabase/middleware.ts` |
-| Reminder persistence | Authenticated reads and writes for base reminders, category detail rows, recurrence rules, and notification preferences. | `src/app/actions/reminders.ts` |
-| Dashboard | Reminder counts, quick-add links, upcoming filters, calendar views, selected-day detail, completion, and snooze. | `src/app/DashboardClient.tsx`, `src/components/Calendar.tsx`, `UpcomingPanel.tsx`, `SelectedDayPanel.tsx` |
-| People | Birthday, gender, relationship, custom relationship, notes, avatar, computed age/zodiac/next birthday, search, filters, sort, detail/edit/delete. | `src/app/people/`, `src/components/people/PeopleTable.tsx` |
-| Subscriptions | Renewal date, amount/currency/cycle, brand logo, notes, notification preferences, list/detail/edit/delete. | `src/app/subscriptions/`, `src/components/subscriptions/SubscriptionsTable.tsx` |
-| Tasks | Due date/time, icon, notes, notification preferences, completion, and web recurrence settings. | `src/app/tasks/`, `src/components/tasks/TasksTable.tsx` |
-| Holidays | Country public-holiday subscriptions plus custom events. | `src/app/holidays/` |
-| Notifications | Upcoming/missed occurrences and in-app notifications with single/all read actions. | `src/app/notifications/`, `src/app/api/notifications/read/route.ts` |
-| Search and templates | Debounced search across names/notes; named category templates with notes. | `src/app/search/page.tsx`, `src/app/templates/page.tsx` |
-| Preferences | Timezone, default channels/lead/custom time, nudge delay, per-reminder channel/lead/offset settings. | `src/app/settings/page.tsx`, `src/components/forms/NotificationPrefs.tsx` |
-| Account/integrations | Contact import, JSON data portability, Telegram, push, delivery tests, calendar feed, account deletion, and session logout. | `src/app/settings/page.tsx`, `src/app/api/` |
-
-This table is a source inventory, not a claim that the paths have been exercised or that every native and web interaction is behaviorally identical.
-
-## Parity and wiring risks to investigate
-
-### Custom-holiday templates do not apply as templates
-
-The web template form allows the `custom_holiday` category, but `applyTemplate` sends that category to `/holidays` without passing the template name or notes. The destination is the public-holiday browser, while the custom-event form is `/holidays/new`. In Android, the pre-rewrite navigation also fell through to `AddTask` for this category; the current rewrite falls through to `AddTaskFromTemplate`. This is a pre-existing broken interaction, not a confirmed rewrite regression.
-
-Evidence: `src/app/templates/page.tsx` (`applyTemplate`), `src/app/holidays/new/page.tsx`; Android baseline `git show c00054a^:app/src/main/java/com/remindme/app/ui/navigation/Navigation.kt`.
-
-### Web custom events have no per-item edit route
-
-Web can create a custom event at `/holidays/new`, but `getEditHref` maps every `custom_holiday` to `/holidays`; there is no `/holidays/[id]` or `/holidays/[id]/edit` route. A click from an occurrence/search link therefore lands on the holiday browser rather than an event editor. The Android rewrite has a generic `EditReminder` route for this category, so cross-platform behavior differs.
-
-Evidence: `src/lib/edit-links.ts`, `src/app/holidays/new/page.tsx`; Android `ui/navigation/NavigationKeys.kt` and `ui/screens/edit/EditReminderScreen.kt`.
-
-### JSON backup does not restore all exported data
-
-`GET /api/account/export` includes a `settings` object with timezone, nudge delay, and default notification values. `POST /api/account/import` validates and processes only `reminders`; it never consumes the settings object. Its recurrence and preference inserts also do not inspect returned errors. The Settings UI reports imported/skipped counts but ignores the handler's partial `errors` array. Verify expected backup scope and failure reporting.
-
-Evidence: `src/app/api/account/export/route.ts`, `src/app/api/account/import/route.ts`, and `src/app/settings/page.tsx` (`exportData`, `importData`).
-
-### Upcoming notification horizon differs from its generated range
-
-`NotificationsClient` generates occurrences through 30 days but `groupOccurrences` only returns today, tomorrow, days 2–3, days 4–7, and missed items. Upcoming occurrences on days 8–30 are dropped from the rendered tab. The visible empty state says “next 7 days,” so this may be intentional; compare with the intended native Notifications horizon before changing it.
-
-Evidence: `src/app/notifications/NotificationsClient.tsx` (`groupOccurrences`, `occurrenceGroups`).
-
-### Task recurrence is web-specific relative to the old Android UI
-
-Web task creation/edit supports daily, weekly, or monthly repeats and end conditions (never, after a count, or on a date). The pre-rewrite native AddTask UI/viewmodel saved `frequency = "none"` and exposed no recurrence controls. This is a cross-platform capability difference, not evidence of a regression in the Android UI rewrite; decide explicitly whether the mobile app should gain this web behavior.
-
-Evidence: `src/app/tasks/new/page.tsx`, `src/app/tasks/[id]/edit/page.tsx`; old Android `git show c00054a^:app/src/main/java/com/remindme/app/ui/screens/add/AddTaskScreen.kt` and `AddTaskViewModel.kt`.
-
-### Avatar upload route lacks visible user/file validation
-
-The people create/edit forms call `POST /api/cloudinary/upload`. That handler streams any supplied file to Cloudinary but contains no visible authentication call, MIME validation, or file-size check. Middleware excludes `/api` paths, so this handler needs an explicit authorization review. This is a route-level security/validation finding from source, not a runtime exploit test.
-
-Evidence: `src/app/api/cloudinary/upload/route.ts`, `src/app/people/new/page.tsx`, `src/app/people/[id]/edit/page.tsx`, and `src/utils/supabase/middleware.ts`.
-
-## Web design-system relationship to the Android rewrite brief
-
-The web app is the functional reference, not an Android visual reference. Its current styling uses inline hex colors, arbitrary sizes/radii, gradients, blur/glass effects, and emoji labels (`src/components/AppShell.tsx`, `src/lib/constants.ts`). The supplied rewrite brief's sections 5–6 require the Android target to use centralized Material 3 Expressive tokens and avoid those patterns. Preserve interactions, data, and integrations while using the Android design system for the native rewrite.
-
-## Verification status
-
-- `npm run build` passed and generated all 32 page/static outputs, including `/settings/appearance`.
-- `npm run type-check` passed.
-- `npm run lint` still fails with 37 errors and 20 warnings, down from the pre-rewrite baseline of 48 errors and 32 warnings. The remaining findings include longstanding hook and `any` patterns across the source tree; the backend paths listed in the audit were not changed.
-- Local browser checks confirmed the login controls render at phone width and signed-out access to `/settings/appearance` redirects to `/login`. No credentials were entered, and authenticated writes, provider sign-in, push, Telegram, calendar feeds, uploads, and import/export were not exercised.
-- Brandfetch’s live search returned a `ChatGPT` result for `chatgpt.com`; the signed-in subscription form and logo CDN rendering were not browser-tested.
-
-`package.json` defines `test` as `echo "No tests yet"`; `src/utils/computed-fields.test.ts` exists but is not wired into that script.
+Current automated results and follow-up are recorded in docs/web-ui-rewrite/TESTING.md.

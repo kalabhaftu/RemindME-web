@@ -6,6 +6,8 @@ import { ReminderOccurrence } from '@/utils/computed-fields'
 import { getEditHref } from '@/lib/edit-links'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
 import { snoozeReminder } from '@/app/actions/reminders'
+import { M3ButtonGroup } from '@/components/ui/Button'
+import { M3List } from '@/components/ui/List'
 import { format, isToday, isTomorrow, differenceInDays } from 'date-fns'
 import { Circle, Edit2, CheckCircle2, BellRing } from 'lucide-react'
 
@@ -67,15 +69,17 @@ function ItemDetails({ occurrence }: { occurrence: ReminderOccurrence }) {
 
 export function UpcomingPanel({ filter, setFilter, occurrences, onMarkDone, onSnoozed }: UpcomingPanelProps) {
   const [snoozing, setSnoozing] = useState<string | null>(null)
+  const [snoozeError, setSnoozeError] = useState('')
 
   const handleSnooze = async (id: string, date: string) => {
     const key = `${id}-${date}`
     setSnoozing(key)
+    setSnoozeError('')
     try {
       await snoozeReminder(id, date, 1)
       onSnoozed?.()
-    } catch {
-      // The existing dashboard refresh flow remains responsible for the current reminder state.
+    } catch (error) {
+      setSnoozeError(error instanceof Error ? error.message : 'Could not snooze this reminder. Please try again.')
     } finally {
       setSnoozing(null)
     }
@@ -83,19 +87,15 @@ export function UpcomingPanel({ filter, setFilter, occurrences, onMarkDone, onSn
 
   return (
     <section className="grid gap-5" aria-label="Upcoming reminders">
-      <div className="m3-segmented-control w-fit" role="group" aria-label="Filter upcoming reminders">
-        {FILTERS.map((option) => (
-          <button
-            key={option.key}
-            type="button"
-            aria-pressed={filter === option.key}
-            onClick={() => setFilter(option.key)}
-            className={`m3-segmented-button${filter === option.key ? ' m3-segmented-button-selected' : ''}`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <M3ButtonGroup
+        className="w-fit"
+        aria-label="Filter upcoming reminders"
+        value={filter}
+        options={FILTERS.map((option) => ({ value: option.key, label: option.label }))}
+        onChange={setFilter}
+      />
+
+      {snoozeError && <p role="alert" className="m3-form-error">{snoozeError}</p>}
 
       {occurrences.length === 0 ? (
         <div className="m3-card m3-empty-state">
@@ -104,7 +104,7 @@ export function UpcomingPanel({ filter, setFilter, occurrences, onMarkDone, onSn
           <p>No upcoming reminders for this period.</p>
         </div>
       ) : (
-        <ul className="grid gap-3">
+        <M3List className="grid gap-3">
           {occurrences.map((occurrence, index) => {
             const date = format(occurrence.date, 'yyyy-MM-dd')
             const snoozeKey = `${occurrence.item.id}-${date}`
@@ -159,7 +159,7 @@ export function UpcomingPanel({ filter, setFilter, occurrences, onMarkDone, onSn
               </li>
             )
           })}
-        </ul>
+        </M3List>
       )}
     </section>
   )

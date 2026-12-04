@@ -17,14 +17,16 @@ function ChoiceGroup<T extends string>({
   value,
   options,
   onChange,
+  className = '',
 }: {
   label: string
   value: T
   options: { value: T; label: string; description?: string }[]
   onChange: (value: T) => void
+  className?: string
 }) {
   return (
-    <fieldset className="grid gap-3 border-0 p-0">
+    <fieldset className={`grid gap-3 border-0 p-0 ${className}`}>
       <legend className="mb-2 text-base font-semibold text-on-surface">{label}</legend>
       <div className="m3-choice-grid">
         {options.map((option) => {
@@ -42,7 +44,7 @@ function ChoiceGroup<T extends string>({
                 onChange={() => onChange(option.value)}
               />
               <span className="m3-choice-indicator" aria-hidden="true">{selected && <Check size={16} strokeWidth={2.5} />}</span>
-              <span className="min-w-0 text-left">
+              <span className="min-w-0 text-start">
                 <span className="block font-semibold text-on-surface">{option.label}</span>
                 {option.description && <span className="mt-1 block text-sm text-on-surface-variant">{option.description}</span>}
               </span>
@@ -78,6 +80,7 @@ export default function AppearancePage() {
         <section className="m3-card m3-appearance-section">
           <ChoiceGroup
             label="Theme mode"
+            className="m3-theme-mode-choice-group"
             value={preferences.mode}
             options={themeModes}
             onChange={(mode) => updatePreferences({ mode })}
@@ -126,8 +129,9 @@ export default function AppearancePage() {
               label="Contrast"
               value={preferences.contrast}
               options={[
-                { value: 'standard' as const, label: 'Standard' },
-                { value: 'high' as const, label: 'High contrast' },
+                { value: 'standard' as const, label: 'Standard', description: 'Default color contrast' },
+                { value: 'medium' as const, label: 'Medium contrast', description: 'Increase contrast moderately' },
+                { value: 'high' as const, label: 'High contrast', description: 'Increase contrast further' },
               ]}
               onChange={(contrast) => updatePreferences({ contrast })}
             />
@@ -150,14 +154,15 @@ export default function AppearancePage() {
 
         <section className="m3-card m3-appearance-section" aria-labelledby="motion-heading">
           <h2 id="motion-heading" className="m3-section-title">Motion</h2>
-          <p className="m3-section-supporting">Respect the device’s reduced-motion preference unless you choose otherwise.</p>
+          <p className="m3-section-supporting">Choose how much motion the interface uses. System follows your device preference.</p>
           <ChoiceGroup<MotionMode>
             label="Motion preference"
             value={preferences.motion}
             options={[
-              { value: 'system', label: 'Follow system' },
-              { value: 'full', label: 'Expressive motion' },
-              { value: 'reduced', label: 'Reduce motion' },
+              { value: 'system', label: 'Follow system', description: 'Use your device preference' },
+              { value: 'expressive', label: 'Expressive', description: 'Spring-based expressive motion' },
+              { value: 'standard', label: 'Standard', description: 'Spring-based standard motion' },
+              { value: 'reduced', label: 'Reduced', description: 'Minimize non-essential motion' },
             ]}
             onChange={(motion) => updatePreferences({ motion })}
           />

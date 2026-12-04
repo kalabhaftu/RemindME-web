@@ -8,6 +8,7 @@ import { createReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { NotificationPrefsForm, useDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
 import { TASK_ICONS } from '@/components/tasks/TasksTable'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 import { cn } from '@/lib/cn'
 import { localTimeZone } from '@/lib/local-time'
 
@@ -89,9 +90,9 @@ export default function NewTaskPage() {
             </div>
 
             <div>
-              <label id="task-icon-label" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-3">Icon</label>
+              <span id="task-icon-label" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-3">Icon</span>
               <div role="group" aria-labelledby="task-icon-label" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                {TASK_ICONS.map(({ key, label, Icon }) => (
+                {TASK_ICONS.map(({ key, label, icon }) => (
                   <button
                     key={key}
                     type="button"
@@ -104,7 +105,7 @@ export default function NewTaskPage() {
                         : 'border-outline-variant hover:bg-surface-container-high'
                     )}
                   >
-                    <Icon size={20} strokeWidth={1.8} className="text-primary" />
+                    <MaterialSymbol name={icon} size={24} className="text-primary" />
                     <span className="text-xs text-on-surface-variant">{label}</span>
                   </button>
                 ))}

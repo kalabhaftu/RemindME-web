@@ -135,7 +135,7 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
               <input id="subscription-renewal" type="date" required value={renewalDate} onChange={e => setRenewalDate(e.target.value)}
                 className="m3-field w-full rounded-lg px-4 py-3" />
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="m3-subscription-billing-grid">
               <div>
                 <label htmlFor="subscription-amount" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Amount</label>
                 <input id="subscription-amount" type="number" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)}
@@ -150,7 +150,7 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
                   <option value="GBP">GBP</option>
                 </select>
               </div>
-              <div>
+              <div className="m3-subscription-cycle">
                 <label htmlFor="subscription-cycle" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Cycle</label>
                 <select id="subscription-cycle" value={cycle} onChange={e => setCycle(e.target.value as typeof cycle)}
                   className="m3-field w-full rounded-lg px-4 py-3">
@@ -158,6 +158,25 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
                   <option value="monthly">Monthly</option>
                   <option value="yearly">Yearly</option>
                 </select>
+              </div>
+            </div>
+            <div>
+              <label htmlFor="subscription-ends" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Repeat for</label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <select id="subscription-ends" value={ends} onChange={e => setEnds(e.target.value as typeof ends)}
+                  className="m3-field w-full rounded-lg px-4 py-3 text-sm">
+                  <option value="never">Forever</option>
+                  <option value="after_occurrences">Number of renewals</option>
+                  <option value="on_date">Until date</option>
+                </select>
+                {ends === 'after_occurrences' && (
+                  <input type="number" min="1" required value={endsValue} onChange={e => setEndsValue(e.target.value)} placeholder="Number of renewals" aria-label="Number of renewals"
+                    className="m3-field w-full rounded-lg px-3 py-3 text-sm" />
+                )}
+                {ends === 'on_date' && (
+                  <input type="date" required value={endsValue} onChange={e => setEndsValue(e.target.value)} aria-label="Subscription end date"
+                    className="m3-field w-full rounded-lg px-3 py-3 text-sm" />
+                )}
               </div>
             </div>
             <div>

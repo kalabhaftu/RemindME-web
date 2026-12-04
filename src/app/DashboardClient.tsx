@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Users, CreditCard, CheckSquare, Gift } from 'lucide-react'
 import { generateOccurrences } from '@/utils/computed-fields'
 import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameDay } from 'date-fns'
 import { Calendar, CalendarView } from '@/components/Calendar'
@@ -12,12 +11,13 @@ import { UpcomingPanel } from '@/components/UpcomingPanel'
 import { SelectedDayPanel } from '@/components/SelectedDayPanel'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 
 const QUICK_ADD = [
-  { href: '/people/new', label: 'Person', icon: Users },
-  { href: '/subscriptions/new', label: 'Subscription', icon: CreditCard },
-  { href: '/tasks/new', label: 'Task', icon: CheckSquare },
-  { href: '/holidays', label: 'Holiday', icon: Gift },
+  { href: '/people/new', label: 'Person', icon: 'person_add' },
+  { href: '/subscriptions/new', label: 'Subscription', icon: 'credit_card' },
+  { href: '/tasks/new', label: 'Task', icon: 'add_task' },
+  { href: '/holidays', label: 'Holiday', icon: 'event' },
 ]
 
 export default function DashboardClient({ initialReminders }: { initialReminders: ReminderItemWithDetails[] }) {
@@ -120,12 +120,12 @@ export default function DashboardClient({ initialReminders }: { initialReminders
 
       <section className="m3-stat-grid" aria-label="Reminder totals">
         {[
-          { href: '/people', label: 'People', count: stats.people, icon: Users, tone: 'primary' },
-          { href: '/subscriptions', label: 'Subscriptions', count: stats.subs, icon: CreditCard, tone: 'secondary' },
-          { href: '/tasks', label: 'Tasks', count: stats.tasks, icon: CheckSquare, tone: 'tertiary' },
-        ].map(({ href, label, count, icon: Icon, tone }) => (
+          { href: '/people', label: 'People', count: stats.people, icon: 'group', tone: 'primary' },
+          { href: '/subscriptions', label: 'Subscriptions', count: stats.subs, icon: 'credit_card', tone: 'secondary' },
+          { href: '/tasks', label: 'Tasks', count: stats.tasks, icon: 'task_alt', tone: 'tertiary' },
+        ].map(({ href, label, count, icon, tone }) => (
           <Link key={href} href={href} className={`m3-stat-card m3-stat-card-${tone}`}>
-            <span className="m3-stat-icon"><Icon size={20} strokeWidth={1.9} aria-hidden="true" /></span>
+            <span className="m3-stat-icon"><MaterialSymbol name={icon} size={24} weight={500} /></span>
             <span className="m3-stat-copy">
               <span className="m3-stat-count">{count}</span>
               <span className="m3-stat-label">{label}</span>
@@ -137,9 +137,9 @@ export default function DashboardClient({ initialReminders }: { initialReminders
       <section className="m3-quick-actions" aria-label="Create a reminder">
         <h2 className="m3-section-kicker">Quick add</h2>
         <div className="m3-quick-action-list">
-          {QUICK_ADD.map(({ href, label, icon: Icon }) => (
+          {QUICK_ADD.map(({ href, label, icon }) => (
             <Link key={href} href={href} className="m3-button m3-button-outlined m3-quick-action">
-              <Icon size={19} strokeWidth={1.9} aria-hidden="true" />
+              <MaterialSymbol name={icon} size={22} weight={500} />
               <span>Add {label}</span>
             </Link>
           ))}

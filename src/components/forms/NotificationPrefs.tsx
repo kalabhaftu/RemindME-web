@@ -111,6 +111,7 @@ export function NotificationPrefsForm({
                 <span>When</span>
                 <CustomSelect
                   id={whenId}
+                  className="m3-notification-control"
                   disabled={!enabled}
                   value={leadTime}
                   onChange={(val) => handleChange({
@@ -136,7 +137,7 @@ export function NotificationPrefsForm({
                       ...matrix,
                       [channel]: { ...matrix[channel], custom_time: event.target.value },
                     })}
-                    className="m3-field w-full px-3"
+                    className="m3-field m3-notification-control w-full px-3"
                   />
                 </label>
               )}
@@ -146,6 +147,7 @@ export function NotificationPrefsForm({
                   <span>Advance notice</span>
                   <CustomSelect
                     id={offsetId}
+                    className="m3-notification-control"
                     disabled={!enabled}
                     value={String(matrix[channel]?.offset_days ?? 0)}
                     onChange={(val) => handleChange({

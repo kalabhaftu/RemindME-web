@@ -1,12 +1,14 @@
 'use client'
 
-import React from 'react'
+import { KeyboardEvent, useEffect, useRef, useState } from 'react'
 import {
   format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
   eachDayOfInterval, isSameMonth, isSameDay, isToday, addDays,
 } from 'date-fns'
 import { ReminderOccurrence } from '@/utils/computed-fields'
 import { cn } from '@/lib/cn'
+import { getCalendarNavigationDate } from '@/lib/design/calendar-navigation'
+import { M3ButtonGroup } from '@/components/ui/Button'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 export type CalendarView = 'month' | 'week' | 'agenda'
@@ -23,7 +25,7 @@ interface CalendarProps {
 
 function DayDots({ dayOccurrences }: { dayOccurrences: ReminderOccurrence[] }) {
   return (
-    <div className="m3-calendar-dots">
+    <div className="m3-calendar-dots" aria-hidden="true">
       {dayOccurrences.slice(0, 3).map((occ, idx) => {
         const color = occ.item.color_accent || 'var(--accent-500)'
         if (occ.status === 'completed-past') {
@@ -45,22 +47,33 @@ function DayDots({ dayOccurrences }: { dayOccurrences: ReminderOccurrence[] }) {
   )
 }
 
+function describeDayOccurrences(dayOccurrences: ReminderOccurrence[]): string {
+  if (dayOccurrences.length === 0) return 'no reminders'
+
+  const descriptions = dayOccurrences.map(({ item, status }) => {
+    const statusLabel = status === 'completed-past'
+      ? 'completed'
+      : status === 'missed-past'
+        ? 'missed'
+        : status === 'today'
+          ? 'due today'
+          : 'upcoming'
+    return `${item.name}, ${statusLabel}`
+  })
+
+  return `${dayOccurrences.length} ${dayOccurrences.length === 1 ? 'reminder' : 'reminders'}: ${descriptions.join('; ')}`
+}
+
 function ViewToggle({ view, onViewChange }: { view: CalendarView; onViewChange?: (v: CalendarView) => void }) {
   if (!onViewChange) return null
   return (
-    <div className="m3-segmented-control" role="group" aria-label="Calendar view">
-      {(['month', 'week', 'agenda'] as CalendarView[]).map(v => (
-        <button
-          key={v}
-          type="button"
-          onClick={() => onViewChange(v)}
-          aria-pressed={view === v}
-          className={cn('m3-segmented-button capitalize', view === v && 'm3-segmented-button-selected')}
-        >
-          {v}
-        </button>
-      ))}
-    </div>
+    <M3ButtonGroup
+      aria-label="Calendar view"
+      value={view}
+      options={(['month', 'week', 'agenda'] as CalendarView[]).map((value) => ({ value, label: value }))}
+      onChange={onViewChange}
+      buttonClassName="capitalize"
+    />
   )
 }
 
@@ -73,6 +86,9 @@ export function Calendar({
   view = 'month',
   onViewChange,
 }: CalendarProps) {
+  const [focusDate, setFocusDate] = useState(selectedDate ?? currentDate)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const pendingFocusDateRef = useRef<string | null>(null)
   const monthStart = startOfMonth(currentDate)
   const monthEnd = endOfMonth(monthStart)
   const gridStart = startOfWeek(monthStart)
@@ -89,7 +105,66 @@ export function Calendar({
     const d = new Date(currentDate)
     if (view === 'week') d.setDate(d.getDate() + dir * 7)
     else d.setMonth(d.getMonth() + dir)
+    setFocusDate(d)
     onMonthChange(d)
+  }
+
+  useEffect(() => {
+    const dateKey = pendingFocusDateRef.current
+    if (!dateKey) return
+    const focusFrame = requestAnimationFrame(() => {
+      gridRef.current?.querySelector<HTMLButtonElement>(`[data-calendar-date="${dateKey}"]`)?.focus()
+      pendingFocusDateRef.current = null
+    })
+    return () => cancelAnimationFrame(focusFrame)
+  }, [currentDate, focusDate, view])
+
+  const handleGridKeyDown = (event: KeyboardEvent<HTMLButtonElement>, day: Date) => {
+    const nextDate = getCalendarNavigationDate(day, event.key, event.shiftKey)
+    if (!nextDate) return
+
+    event.preventDefault()
+    setFocusDate(nextDate)
+    pendingFocusDateRef.current = format(nextDate, 'yyyy-MM-dd')
+    const outsideVisiblePeriod = view === 'week'
+      ? nextDate < weekStart || nextDate > addDays(weekStart, 6)
+      : !isSameMonth(nextDate, monthStart)
+    if (outsideVisiblePeriod) onMonthChange(nextDate)
+  }
+
+  const renderDayCell = (day: Date, kind: 'month' | 'week') => {
+    const dayOccurrences = occurrences.filter(occ => isSameDay(occ.date, day))
+    const isCurrentMonth = isSameMonth(day, monthStart)
+    const isTodayDate = isToday(day)
+    const isSelected = Boolean(selectedDate && isSameDay(day, selectedDate))
+    const isFocusTarget = isSameDay(day, focusDate)
+    return (
+      <div key={day.toISOString()} role="gridcell" aria-selected={isSelected} className="m3-calendar-gridcell">
+        <button
+          type="button"
+          data-calendar-date={format(day, 'yyyy-MM-dd')}
+          tabIndex={isFocusTarget ? 0 : -1}
+          onFocus={() => setFocusDate(day)}
+          onClick={() => {
+            setFocusDate(day)
+            onSelectDate(day)
+          }}
+          onKeyDown={(event) => handleGridKeyDown(event, day)}
+          aria-label={`${format(day, 'EEEE, MMMM d, yyyy')}${isTodayDate ? ', today' : ''}, ${describeDayOccurrences(dayOccurrences)}`}
+          className={cn(
+            'm3-calendar-day',
+            kind === 'week' && 'm3-calendar-week-day',
+            kind === 'month' && !isCurrentMonth && 'm3-calendar-day-muted',
+            isTodayDate && 'm3-calendar-day-today',
+            isSelected && 'm3-calendar-day-selected',
+          )}
+        >
+          {kind === 'week' && <span className="m3-calendar-week-label">{format(day, 'EEE')}</span>}
+          <span>{format(day, 'd')}</span>
+          <DayDots dayOccurrences={dayOccurrences} />
+        </button>
+      </div>
+    )
   }
 
   const headerLabel = view === 'week'
@@ -99,7 +174,7 @@ export function Calendar({
   return (
     <section className="rm-surface m3-calendar" aria-label="Reminder calendar">
       <div className="m3-calendar-header">
-        <h2 className="m3-calendar-title">{headerLabel}</h2>
+        <h2 className="m3-calendar-title" aria-live="polite" aria-atomic="true">{headerLabel}</h2>
         <div className="m3-calendar-controls">
           <ViewToggle view={view} onViewChange={onViewChange} />
           <button type="button" onClick={() => navigate(-1)} aria-label={view === 'week' ? 'Previous week' : 'Previous month'} className="m3-icon-button m3-calendar-nav-button">
@@ -113,63 +188,30 @@ export function Calendar({
 
       {view === 'month' && (
         <>
-          <div className="m3-calendar-weekdays" aria-hidden="true">
-            {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((d) => <div key={d}>{d}</div>)}
-          </div>
-          <div className="m3-calendar-grid">
-            {calendarDays.map((day) => {
-              const dayOccurrences = occurrences.filter(occ => isSameDay(occ.date, day))
-              const isCurrentMonth = isSameMonth(day, monthStart)
-              const isTodayDate = isToday(day)
-              const isSelected = selectedDate && isSameDay(day, selectedDate)
-              return (
-                <button
-                  key={day.toISOString()}
-                  type="button"
-                  onClick={() => onSelectDate(day)}
-                  aria-label={`${format(day, 'EEEE, MMMM d, yyyy')}${dayOccurrences.length ? `, ${dayOccurrences.length} reminders` : ', no reminders'}`}
-                  aria-pressed={Boolean(isSelected)}
-                  className={cn(
-                    'm3-calendar-day',
-                    !isCurrentMonth && 'm3-calendar-day-muted',
-                    isTodayDate && 'm3-calendar-day-today',
-                    isSelected && 'm3-calendar-day-selected',
-                  )}
-                >
-                  <span>{format(day, 'd')}</span>
-                  <DayDots dayOccurrences={dayOccurrences} />
-                </button>
-              )
-            })}
+          <div className="m3-calendar-days-scroll">
+            <div ref={gridRef} className="m3-calendar-grid" role="grid" aria-label={headerLabel} aria-colcount={7} aria-rowcount={calendarDays.length / 7 + 1}>
+              <div className="m3-calendar-grid-row m3-calendar-weekdays" role="row">
+                {['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((day) => (
+                  <div key={day} role="columnheader" aria-label={day}>{day.slice(0, 3)}</div>
+                ))}
+              </div>
+              {Array.from({ length: calendarDays.length / 7 }, (_, weekIndex) => (
+                <div key={weekIndex} className="m3-calendar-grid-row" role="row">
+                  {calendarDays.slice(weekIndex * 7, weekIndex * 7 + 7).map((day) => renderDayCell(day, 'month'))}
+                </div>
+              ))}
+            </div>
           </div>
         </>
       )}
 
       {view === 'week' && (
-        <div className="m3-calendar-grid m3-calendar-week-grid">
-          {weekDays.map((day) => {
-            const dayOccurrences = occurrences.filter(occ => isSameDay(occ.date, day))
-            const isTodayDate = isToday(day)
-            const isSelected = selectedDate && isSameDay(day, selectedDate)
-            return (
-              <button
-                key={day.toISOString()}
-                type="button"
-                onClick={() => onSelectDate(day)}
-                aria-label={`${format(day, 'EEEE, MMMM d, yyyy')}${dayOccurrences.length ? `, ${dayOccurrences.length} reminders` : ', no reminders'}`}
-                aria-pressed={Boolean(isSelected)}
-                className={cn(
-                  'm3-calendar-day m3-calendar-week-day',
-                  isTodayDate && 'm3-calendar-day-today',
-                  isSelected && 'm3-calendar-day-selected',
-                )}
-              >
-                <span className="m3-calendar-week-label">{format(day, 'EEE')}</span>
-                <span>{format(day, 'd')}</span>
-                <DayDots dayOccurrences={dayOccurrences} />
-              </button>
-            )
-          })}
+        <div className="m3-calendar-days-scroll">
+          <div ref={gridRef} className="m3-calendar-grid m3-calendar-week-grid" role="grid" aria-label={headerLabel} aria-colcount={7} aria-rowcount={1}>
+            <div className="m3-calendar-grid-row" role="row">
+              {weekDays.map((day) => renderDayCell(day, 'week'))}
+            </div>
+          </div>
         </div>
       )}
 
@@ -184,9 +226,13 @@ export function Calendar({
                 <button
                   key={day.toISOString()}
                   type="button"
-                  onClick={() => onSelectDate(day)}
+                  onClick={() => {
+                    setFocusDate(day)
+                    onSelectDate(day)
+                  }}
                   className="m3-calendar-agenda-day"
-                  aria-label={`${format(day, 'EEEE, MMMM d, yyyy')}, ${dayOccurrences.length} reminders`}
+                  aria-label={`${format(day, 'EEEE, MMMM d, yyyy')}${isToday(day) ? ', today' : ''}, ${describeDayOccurrences(dayOccurrences)}`}
+                  aria-pressed={Boolean(selectedDate && isSameDay(day, selectedDate))}
                 >
                   <div className="m3-calendar-agenda-date">
                     {isToday(day) ? 'Today' : format(day, 'EEE, MMM d')}

@@ -8,6 +8,7 @@ import { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { getAge, getDaysUntilBirthday, getZodiacSign } from '@/utils/computed'
 import { GENDER_LABELS, GENDER_OPTIONS, RELATIONSHIP_LABELS, ZODIAC_META, SortOption } from '@/lib/constants'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
+import { M3List } from '@/components/ui/List'
 
 type PersonRow = {
   id: string
@@ -108,13 +109,13 @@ export function PeopleTable({ items }: { items: ReminderItemWithDetails[] }) {
         <label className="grid gap-1.5 text-sm font-medium text-on-surface-variant">
           <span>Search people</span>
           <span className="relative block">
-            <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
+            <Search size={18} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
             <input
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Name"
-              className="m3-field w-full pl-10 pr-3"
+              className="m3-field w-full ps-10 pe-3"
             />
           </span>
         </label>
@@ -157,7 +158,7 @@ export function PeopleTable({ items }: { items: ReminderItemWithDetails[] }) {
           </p>
 
           <div className="m3-card hidden overflow-x-auto md:block">
-            <table className="w-full border-collapse text-left">
+              <table className="w-full border-collapse text-start">
               <caption className="sr-only">People and their next birthdays</caption>
               <thead className="bg-surface-container">
                 <tr className="border-b border-outline-variant text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
@@ -178,7 +179,7 @@ export function PeopleTable({ items }: { items: ReminderItemWithDetails[] }) {
                   return (
                     <tr key={row.id} className="border-b border-outline-variant last:border-0 hover:bg-surface-container-high">
                       <th scope="row" className="px-4 py-3 font-medium">
-                        <Link href={`/people/${row.id}`} className="flex min-w-44 items-center gap-3 rounded-md text-primary hover:underline">
+                        <Link href={`/people/${row.id}`} className="m3-person-link flex min-w-44 items-center gap-3 rounded-md text-primary hover:underline">
                           <ResilientBrandImage name={row.name} src={row.avatarUrl} size="sm" fallback="initials" />
                           <span>{row.name}</span>
                         </Link>
@@ -200,13 +201,13 @@ export function PeopleTable({ items }: { items: ReminderItemWithDetails[] }) {
             </table>
           </div>
 
-          <ul className="grid gap-3 md:hidden" aria-label="People">
+          <M3List className="grid gap-3 md:hidden" aria-label="People">
             {rows.map((row) => {
               const gender = GENDER_LABELS[row.gender]?.label ?? 'Not specified'
               const relationship = RELATIONSHIP_LABELS[row.relationship]?.label ?? RELATIONSHIP_LABELS.other.label
               return (
                 <li key={row.id}>
-                  <Link href={`/people/${row.id}`} className="m3-card flex min-h-24 items-center gap-4 p-4 no-underline transition-colors hover:bg-surface-container-high">
+                  <Link href={`/people/${row.id}`} className="m3-person-link m3-card flex min-h-24 items-center gap-4 p-4 no-underline transition-colors hover:bg-surface-container-high">
                     <ResilientBrandImage name={row.name} src={row.avatarUrl} size="md" fallback="initials" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-on-surface">{row.name}</span>
@@ -219,7 +220,7 @@ export function PeopleTable({ items }: { items: ReminderItemWithDetails[] }) {
                 </li>
               )
             })}
-          </ul>
+          </M3List>
         </>
       )}
     </section>

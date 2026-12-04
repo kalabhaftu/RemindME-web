@@ -38,7 +38,7 @@ export function CustomSelect({
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        className="m3-field w-full appearance-none px-4 py-3 pr-11 text-on-surface disabled:cursor-not-allowed disabled:opacity-50"
+        className="m3-field w-full appearance-none px-4 py-3 pe-11 text-on-surface disabled:cursor-not-allowed disabled:opacity-50"
       >
         {placeholder && <option value="" disabled>{placeholder}</option>}
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -47,7 +47,7 @@ export function CustomSelect({
         size={18}
         strokeWidth={1.9}
         aria-hidden="true"
-        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant"
+        className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-on-surface-variant"
       />
     </span>
   )

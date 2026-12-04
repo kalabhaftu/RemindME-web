@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { Plus, Trash2, CheckSquare, User, RefreshCw, Gift, Copy, FileQuestion } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { Modal } from '@/components/ui/Modal'
+import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
 
 type Template = {
   id: string
@@ -170,7 +171,7 @@ export default function TemplatesPage() {
         {feedback && <p className="m3-inline-feedback" role="status" aria-live="polite">{feedback}</p>}
         {loading ? (
           <div className="m3-loading-state" role="status" aria-live="polite">
-            <span className="m3-progress-indicator" aria-hidden="true" />
+            <M3WavyProgressIndicator label="Loading templates" />
             <span>Loading templates…</span>
           </div>
         ) : loadError ? (
@@ -265,8 +266,8 @@ export default function TemplatesPage() {
         </Modal>
       )}
 
-      <Modal isOpen={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} title="Delete template?">
-        <p className="m3-dialog-description">Delete “{deleteTarget?.name}”? This only removes the template; reminders already created from it stay in your account.</p>
+      <Modal isOpen={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} title="Delete template?" descriptionId="template-delete-description">
+        <p id="template-delete-description" className="m3-dialog-description">Delete “{deleteTarget?.name}”? This only removes the template; reminders already created from it stay in your account.</p>
         <div className="m3-dialog-actions">
           <button type="button" className="m3-button m3-button-text" onClick={() => setDeleteTarget(null)}>Cancel</button>
           <button type="button" className="m3-button m3-button-danger" disabled={busy || !deleteTarget} onClick={() => deleteTarget && deleteTemplate(deleteTarget.id)}>{busy ? 'Deleting…' : 'Delete template'}</button>

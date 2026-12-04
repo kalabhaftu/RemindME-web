@@ -7,6 +7,7 @@ import { Gift, Check, XCircle } from 'lucide-react'
 import { AppShell, AddButton } from '@/components/AppShell'
 import { createReminder, deleteReminder } from '@/app/actions/reminders'
 import { useRouter } from 'next/navigation'
+import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
 
 type NagerHoliday = {
   date: string
@@ -217,7 +218,7 @@ export default function HolidaysPage() {
 
       {loading || loadingHolidays ? (
         <div className="m3-loading-state" role="status" aria-live="polite">
-          <span className="m3-progress-indicator" aria-hidden="true" />
+          <M3WavyProgressIndicator label="Loading holidays" />
           <span>Loading holidays…</span>
         </div>
       ) : holidayError ? (
@@ -238,7 +239,7 @@ export default function HolidaysPage() {
                 disabled={toggling === key}
                 aria-pressed={active}
                 aria-label={`${active ? 'Remove' : 'Add'} ${h.localName || h.name} reminder`}
-                className={`m3-card flex w-full items-center justify-between gap-4 p-4 text-left transition-colors hover:bg-surface-container-high disabled:opacity-60${active ? ' border-primary/50 bg-primary-container/30' : ''}`}
+                className={`m3-card flex w-full items-center justify-between gap-4 p-4 text-start transition-colors hover:bg-surface-container-high disabled:opacity-60${active ? ' border-primary/50 bg-primary-container/30' : ''}`}
               >
                 <span className="min-w-0">
                   <span className="block truncate font-semibold text-on-surface">{h.localName || h.name}</span>

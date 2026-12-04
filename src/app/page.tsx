@@ -1,25 +1,18 @@
 import { getReminders } from './actions/reminders'
 import DashboardClient from './DashboardClient'
 import { redirect } from 'next/navigation'
-import { AlertCircle } from 'lucide-react'
+import { RouteLoadError } from '@/components/ui/RouteLoadError'
 
 export default async function Page() {
-  let reminders: any[] = []
+  let reminders: Awaited<ReturnType<typeof getReminders>>
   try {
     reminders = await getReminders()
-  } catch (error: any) {
-    if (error?.message === 'Unauthorized' || error?.message?.includes('log in')) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : ''
+    if (message === 'Unauthorized' || message.includes('log in')) {
       redirect('/login')
     }
-    return (
-      <main className="m3-system-state">
-        <section className="m3-card m3-system-state-card" role="alert" aria-labelledby="dashboard-error-heading">
-          <div className="m3-system-state-icon m3-system-state-icon-error" aria-hidden="true"><AlertCircle size={28} /></div>
-          <h1 id="dashboard-error-heading" className="m3-section-heading">Reminders could not be loaded</h1>
-          <p className="m3-system-state-description">{error?.message || 'An unexpected error occurred.'}</p>
-        </section>
-      </main>
-    )
+    return <RouteLoadError title="Reminders could not be loaded" message={message || 'The reminder service returned an error.'} />
   }
   return <DashboardClient initialReminders={reminders} />
 }

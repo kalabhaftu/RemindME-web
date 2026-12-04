@@ -101,14 +101,14 @@ export function TaskDetailClient({ item }: { item: ReminderItemWithDetails }) {
         </section>
       </div>
 
-      <Modal isOpen={isDeleting} onClose={() => setIsDeleting(false)} title="Confirm Delete">
+      <Modal isOpen={isDeleting} onClose={() => setIsDeleting(false)} title="Confirm Delete" descriptionId="task-delete-description task-delete-warning">
         <div className="flex flex-col items-center text-center space-y-4">
           <div className="grid h-12 w-12 place-items-center rounded-full bg-error-container text-on-error-container">
             <AlertTriangle size={24} />
           </div>
           <div>
-            <p className="text-on-surface">Are you sure you want to delete <span className="font-semibold">{item.name}</span>?</p>
-            <p className="mt-1 text-sm text-on-surface-variant">This action cannot be undone.</p>
+            <p id="task-delete-description" className="text-on-surface">Are you sure you want to delete <span className="font-semibold">{item.name}</span>?</p>
+            <p id="task-delete-warning" className="mt-1 text-sm text-on-surface-variant">This action cannot be undone.</p>
           </div>
           <div className="flex gap-3 w-full mt-4">
             <button 

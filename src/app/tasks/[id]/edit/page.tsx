@@ -9,6 +9,7 @@ import { AppShell } from '@/components/AppShell'
 import { NotificationPrefsForm, prefsMatrixToPayload, PrefsMatrix } from '@/components/forms/NotificationPrefs'
 import { prefsFromItem } from '@/lib/prefs-utils'
 import { TASK_ICONS } from '@/components/tasks/TasksTable'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 import { cn } from '@/lib/cn'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { format, parseISO } from 'date-fns'
@@ -29,6 +30,8 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
   const [dueAt, setDueAt] = useState('')
   const [notes, setNotes] = useState('')
   const [frequency, setFrequency] = useState<'none' | 'daily' | 'weekly' | 'monthly'>('none')
+  const [ends, setEnds] = useState<'never' | 'after_occurrences' | 'on_date'>('never')
+  const [endsValue, setEndsValue] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -48,7 +51,11 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
           setDueAt(t.due_at ? (t.due_at.length === 10 ? `${t.due_at}T00:00` : t.due_at.slice(0, 16)) : '')
         }
         const rr = data.recurrence_rules
-        if (rr) setFrequency(rr.frequency as typeof frequency)
+        if (rr) {
+          setFrequency(rr.frequency as typeof frequency)
+          setEnds(rr.ends)
+          setEndsValue(rr.ends_value ?? '')
+        }
         setPrefsMatrix(prefsFromItem(data))
       })
     })
@@ -72,8 +79,8 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
         recurrence_rules: {
           frequency,
           interval_count: 1,
-          ends: (item.recurrence_rules?.ends as 'never' | 'after_occurrences' | 'on_date') ?? 'never',
-          ends_value: item.recurrence_rules?.ends_value ?? undefined,
+          ends: frequency === 'none' ? 'never' : ends,
+          ends_value: frequency !== 'none' && ends !== 'never' ? endsValue : undefined,
         },
         notification_preferences: prefsMatrix ? prefsMatrixToPayload(prefsMatrix) : [],
       })
@@ -116,15 +123,15 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
             </div>
 
             <div>
-              <label id="task-icon-label" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-3">Icon</label>
+              <span id="task-icon-label" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-3">Icon</span>
               <div role="group" aria-labelledby="task-icon-label" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                {TASK_ICONS.map(({ key, label, Icon }) => (
+                {TASK_ICONS.map(({ key, label, icon }) => (
                   <button key={key} type="button" aria-pressed={iconKey === key} onClick={() => setIconKey(key)}
                     className={cn(
                       'flex flex-col items-center gap-1 p-3 rounded-lg border transition-colors',
                       iconKey === key ? 'border-primary bg-primary-container' : 'border-outline-variant hover:bg-surface-container-high'
                     )}>
-                    <Icon size={20} strokeWidth={1.8} className="text-primary" />
+                    <MaterialSymbol name={icon} size={24} className="text-primary" />
                     <span className="text-xs text-on-surface-variant">{label}</span>
                   </button>
                 ))}
@@ -138,16 +145,42 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
               <p className="mt-2 text-xs text-on-surface-variant">Uses your device time zone: {localTimeZone()}</p>
             </div>
 
-            <div>
-              <label htmlFor="task-frequency" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Repeat</label>
-              <select id="task-frequency" value={frequency} onChange={e => setFrequency(e.target.value as typeof frequency)}
-                className="m3-field w-full rounded-lg px-4 py-3 text-sm">
-                <option value="none">Once</option>
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-              </select>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="task-frequency" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Repeat</label>
+                <select id="task-frequency" value={frequency} onChange={e => setFrequency(e.target.value as typeof frequency)}
+                  className="m3-field w-full rounded-lg px-4 py-3 text-sm">
+                  <option value="none">Once</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                </select>
+              </div>
+              {frequency !== 'none' && (
+                <div>
+                  <label htmlFor="task-ends" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Ends</label>
+                  <select id="task-ends" value={ends} onChange={e => setEnds(e.target.value as typeof ends)}
+                    className="m3-field w-full rounded-lg px-4 py-3 text-sm">
+                    <option value="never">Forever</option>
+                    <option value="after_occurrences">After N times</option>
+                    <option value="on_date">On date</option>
+                  </select>
+                </div>
+              )}
             </div>
+
+            {frequency !== 'none' && ends !== 'never' && (
+              <input
+                aria-label={ends === 'on_date' ? 'Repeat end date' : 'Number of repetitions'}
+                type={ends === 'on_date' ? 'date' : 'number'}
+                min={ends === 'after_occurrences' ? 1 : undefined}
+                required
+                value={endsValue}
+                onChange={e => setEndsValue(e.target.value)}
+                placeholder={ends === 'after_occurrences' ? 'Number of times' : undefined}
+                className="m3-field w-full rounded-lg px-4 py-3 text-sm"
+              />
+            )}
 
             <div>
               <label htmlFor="task-notes" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Notes</label>

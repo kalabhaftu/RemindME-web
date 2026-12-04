@@ -5,81 +5,77 @@ interface ModalProps {
   isOpen: boolean
   onClose: () => void
   title: string
+  descriptionId?: string
   children: ReactNode
 }
 
-export function Modal({ isOpen, onClose, title, children }: ModalProps) {
-  const dialogRef = useRef<HTMLDivElement>(null)
+export function Modal({ isOpen, onClose, title, descriptionId, children }: ModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
   useEffect(() => {
     if (isOpen) {
       const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      const previousOverflow = document.body.style.overflow
       const dialog = dialogRef.current
-      const focusable = () => dialog?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
-      const handleKeydown = (event: KeyboardEvent) => {
-        if (event.key === 'Escape') {
-          onClose()
-          return
-        }
-        if (event.key !== 'Tab') return
-        const items = focusable()
-        if (!items?.length) {
-          event.preventDefault()
-          dialog?.focus()
-          return
-        }
-        const first = items[0]
-        const last = items[items.length - 1]
-        if (event.shiftKey && (document.activeElement === first || !dialog?.contains(document.activeElement))) {
-          event.preventDefault()
-          last.focus()
-        } else if (!event.shiftKey && (document.activeElement === last || !dialog?.contains(document.activeElement))) {
-          event.preventDefault()
-          first.focus()
-        }
+      const handleCancel = (event: Event) => {
+        event.preventDefault()
+        onCloseRef.current()
       }
-      document.addEventListener('keydown', handleKeydown)
+      dialog?.showModal()
+      dialog?.addEventListener('cancel', handleCancel)
       document.body.style.overflow = 'hidden'
-      requestAnimationFrame(() => focusable()?.[0]?.focus())
+      const focusFrame = requestAnimationFrame(() => {
+        const firstFocusable = dialog?.querySelector<HTMLElement>(
+          'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]):not([aria-label="Close dialog"]), a[href], [tabindex]:not([tabindex="-1"])',
+        )
+        if (firstFocusable) firstFocusable.focus()
+        else dialog?.focus()
+      })
       return () => {
-        document.removeEventListener('keydown', handleKeydown)
-        document.body.style.overflow = ''
+        cancelAnimationFrame(focusFrame)
+        dialog?.removeEventListener('cancel', handleCancel)
+        if (dialog?.open) dialog.close()
+        document.body.style.overflow = previousOverflow
         previousFocus?.focus()
       }
     }
-  }, [isOpen, onClose])
+  }, [isOpen])
 
   if (!isOpen) return null
 
   return (
-    <div 
+    <dialog
+      ref={dialogRef}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (e.target !== e.currentTarget) return
+        const bounds = e.currentTarget.getBoundingClientRect()
+        const outsideDialog = e.clientX < bounds.left || e.clientX > bounds.right || e.clientY < bounds.top || e.clientY > bounds.bottom
+        if (outsideDialog) onCloseRef.current()
       }}
-      className="m3-dialog-backdrop"
+      className="m3-dialog"
+      aria-modal="true"
+      aria-labelledby="m3-dialog-title"
+      aria-describedby={descriptionId}
+      tabIndex={-1}
     >
-      <div 
-        ref={dialogRef}
-        className="m3-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="m3-dialog-title"
-        tabIndex={-1}
-      >
-        <div className="flex items-center justify-between p-4 border-b border-[var(--glass-border)]">
-          <h2 className="text-lg font-medium text-on-surface" id="m3-dialog-title">{title}</h2>
-          <button 
-            onClick={onClose}
-            className="m3-icon-button"
-            type="button"
-            aria-label="Close dialog"
-          >
-            <X size={20} />
-          </button>
-        </div>
-        <div className="p-4">
-          {children}
-        </div>
+      <div className="flex items-center justify-between p-4 border-b border-[var(--glass-border)]">
+        <h2 className="text-lg font-medium text-on-surface" id="m3-dialog-title">{title}</h2>
+        <button
+          onClick={onClose}
+          className="m3-icon-button"
+          type="button"
+          aria-label="Close dialog"
+        >
+          <X size={20} />
+        </button>
       </div>
-    </div>
+      <div className="p-4">
+        {children}
+      </div>
+    </dialog>
   )
 }

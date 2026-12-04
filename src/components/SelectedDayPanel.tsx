@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { ReminderOccurrence } from '@/utils/computed-fields'
 import { getZodiacSign } from '@/utils/computed'
 import { getEditHref } from '@/lib/edit-links'
+import { M3List } from '@/components/ui/List'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
 import { format, isToday, isTomorrow } from 'date-fns'
 import { CalendarClock, CheckCircle2, Edit2, X } from 'lucide-react'
@@ -55,7 +56,7 @@ export function SelectedDayPanel({ date, occurrences, onClose, onMarkDone }: Sel
           <p>No reminders on this day.</p>
         </div>
       ) : (
-        <ul className="grid gap-2">
+        <M3List className="grid gap-2">
           {occurrences.map((occurrence, index) => (
             <li key={`${occurrence.item.id}-${index}`} className="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-surface-container-low p-3">
               <div className="min-w-0 flex-1">
@@ -81,7 +82,7 @@ export function SelectedDayPanel({ date, occurrences, onClose, onMarkDone }: Sel
               </div>
             </li>
           ))}
-        </ul>
+        </M3List>
       )}
     </aside>
   )

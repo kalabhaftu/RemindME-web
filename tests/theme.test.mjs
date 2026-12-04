@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import {
+  createMaterialTheme,
+  DEFAULT_APPEARANCE,
+  migrateLegacyAppearance,
+  normalizeAppearance,
+  normalizeSeed,
+} from '../src/lib/design/theme.ts'
+import { M3_EXPRESSIVE_SHAPE_NAMES } from '../src/components/ui/shape-catalog.ts'
+
+function contrastRatio(foreground, background) {
+  const luminance = (hex) => {
+    const channels = hex.slice(1).match(/../g).map((channel) => parseInt(channel, 16) / 255)
+    const [red, green, blue] = channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+  }
+  const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a)
+  return (light + 0.05) / (dark + 0.05)
+}
+
+describe('Material 3 Expressive appearance preferences', () => {
+  it('accepts six-digit seeds and normalizes casing', () => {
+    assert.equal(normalizeSeed('#A1B2C3'), '#a1b2c3')
+    assert.equal(normalizeSeed('not-a-color'), DEFAULT_APPEARANCE.seed)
+  })
+
+  it('migrates the old high contrast choice and motion settings', () => {
+    const migrated = migrateLegacyAppearance({ contrast: 'high', motion: 'full' })
+    assert.equal(migrated.contrast, 'medium')
+    assert.equal(migrated.motion, 'expressive')
+  })
+
+  it('preserves the new high contrast option', () => {
+    assert.equal(normalizeAppearance({ contrast: 'high' }).contrast, 'high')
+  })
+
+  it('keeps valid settings and replaces invalid values with defaults', () => {
+    assert.deepEqual(normalizeAppearance({
+      mode: 'amoled', seed: '#123ABC', contrast: 'high', density: 'compact',
+      motion: 'reduced', navigation: 'rail',
+    }), {
+      mode: 'amoled', seed: '#123abc', contrast: 'high', density: 'compact',
+      motion: 'reduced', navigation: 'rail',
+    })
+    assert.deepEqual(normalizeAppearance({ mode: 'unknown', seed: '#123', density: 'large' }), DEFAULT_APPEARANCE)
+  })
+
+  it('generates complete, valid light and dark expressive role palettes', () => {
+    for (const isDark of [false, true]) {
+      const theme = createMaterialTheme('#5367d5', isDark, 'standard')
+      for (const role of ['--m3-primary', '--m3-on-primary', '--m3-surface', '--m3-on-surface', '--m3-outline']) {
+        assert.ok(theme[role], `missing ${role}`)
+      }
+      for (const [role, color] of Object.entries(theme)) {
+        assert.match(role, /^--m3-[a-z0-9-]+$/)
+        assert.match(color, /^#[0-9a-f]{6}$/i)
+      }
+    }
+  })
+
+  it('uses distinct contrast levels and forces AMOLED surfaces to black', () => {
+    const standard = createMaterialTheme('#315fce', true, 'standard')
+    const medium = createMaterialTheme('#315fce', true, 'medium')
+    const high = createMaterialTheme('#315fce', true, 'high')
+    assert.notEqual(standard['--m3-outline'], medium['--m3-outline'])
+    assert.notEqual(medium['--m3-outline'], high['--m3-outline'])
+
+    const amoled = createMaterialTheme('#315fce', true, 'standard', true)
+    assert.equal(amoled['--m3-background'], '#000000')
+    assert.equal(amoled['--m3-surface'], '#000000')
+  })
+
+  it('meets 4.5:1 for semantic text pairs across seeds, modes, and contrast levels', () => {
+    const pairs = [
+      ['--m3-primary', '--m3-on-primary'],
+      ['--m3-primary-container', '--m3-on-primary-container'],
+      ['--m3-secondary', '--m3-on-secondary'],
+      ['--m3-secondary-container', '--m3-on-secondary-container'],
+      ['--m3-tertiary', '--m3-on-tertiary'],
+      ['--m3-tertiary-container', '--m3-on-tertiary-container'],
+      ['--m3-error', '--m3-on-error'],
+      ['--m3-error-container', '--m3-on-error-container'],
+      ['--m3-background', '--m3-on-background'],
+      ['--m3-surface', '--m3-on-surface'],
+      ['--m3-surface-variant', '--m3-on-surface-variant'],
+      ['--m3-inverse-surface', '--m3-inverse-on-surface'],
+      ['--m3-primary-fixed', '--m3-on-primary-fixed'],
+      ['--m3-primary-fixed-dim', '--m3-on-primary-fixed-variant'],
+      ['--m3-secondary-fixed', '--m3-on-secondary-fixed'],
+      ['--m3-secondary-fixed-dim', '--m3-on-secondary-fixed-variant'],
+      ['--m3-tertiary-fixed', '--m3-on-tertiary-fixed'],
+      ['--m3-tertiary-fixed-dim', '--m3-on-tertiary-fixed-variant'],
+    ]
+    for (const seed of ['#5367d5', '#00a0a0', '#e34815']) {
+      for (const isDark of [false, true]) {
+        for (const contrast of ['standard', 'medium', 'high']) {
+          const theme = createMaterialTheme(seed, isDark, contrast)
+          for (const [background, foreground] of pairs) {
+            assert.ok(
+              contrastRatio(theme[foreground], theme[background]) >= 4.5,
+              `${seed} ${isDark ? 'dark' : 'light'} ${contrast}: ${foreground} on ${background}`,
+            )
+          }
+        }
+      }
+    }
+  })
+
+  it('exposes 35 distinct expressive shape names', () => {
+    assert.equal(M3_EXPRESSIVE_SHAPE_NAMES.length, 35)
+    assert.equal(new Set(M3_EXPRESSIVE_SHAPE_NAMES).size, 35)
+  })
+})

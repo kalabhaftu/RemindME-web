@@ -1,11 +1,13 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import {
   APPEARANCE_STORAGE_KEY,
   AppearancePreferences,
   createMaterialTheme,
   DEFAULT_APPEARANCE,
+  LEGACY_APPEARANCE_STORAGE_KEY,
+  migrateLegacyAppearance,
   normalizeAppearance,
 } from '@/lib/design/theme'
 
@@ -19,7 +21,15 @@ const AppearanceContext = createContext<AppearanceContextValue | null>(null)
 
 function readPreferences(): AppearancePreferences {
   try {
-    return normalizeAppearance(JSON.parse(window.localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? 'null'))
+    const currentValue = window.localStorage.getItem(APPEARANCE_STORAGE_KEY)
+    if (currentValue) return normalizeAppearance(JSON.parse(currentValue))
+
+    const legacyValue = window.localStorage.getItem(LEGACY_APPEARANCE_STORAGE_KEY)
+    if (!legacyValue) return DEFAULT_APPEARANCE
+
+    const migrated = migrateLegacyAppearance(JSON.parse(legacyValue))
+    window.localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(migrated))
+    return migrated
   } catch {
     return DEFAULT_APPEARANCE
   }
@@ -55,8 +65,9 @@ function subscribeAppearance(listener: () => void) {
 function saveAppearance(next: AppearancePreferences) {
   appearanceSnapshot = next
   loadedFromStorage = true
+  const serialized = serializeAppearance(next)
   try {
-    window.localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(next))
+    window.localStorage.setItem(APPEARANCE_STORAGE_KEY, serialized)
   } catch {
     // Appearance remains usable for this session if persistent storage is unavailable.
   }
@@ -77,6 +88,31 @@ function getSystemThemeSnapshot() {
 
 const getServerSystemThemeSnapshot = () => false
 
+function applyAppearance(preferences: AppearancePreferences, systemDark: boolean) {
+  const isAmoled = preferences.mode === 'amoled'
+  const isDark = isAmoled || preferences.mode === 'dark' || (preferences.mode === 'system' && systemDark)
+  const root = document.documentElement
+  root.dataset.theme = isAmoled ? 'amoled' : isDark ? 'dark' : 'light'
+  root.dataset.contrast = preferences.contrast
+  root.dataset.density = preferences.density
+  root.dataset.motion = preferences.motion
+  root.dataset.navigation = preferences.navigation
+
+  const themeTokens = createMaterialTheme(preferences.seed, isDark, preferences.contrast, isAmoled)
+  Object.entries(themeTokens).forEach(([name, value]) => root.style.setProperty(name, value))
+  return themeTokens
+}
+
+function resolvedSystemDark() {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches
+}
+
+function serializeAppearance(preferences: AppearancePreferences) {
+  const systemDark = resolvedSystemDark()
+  const tokens = applyAppearance(preferences, systemDark)
+  return JSON.stringify({ ...preferences, themeTokens: tokens })
+}
+
 export function AppearanceProvider({ children }: { children: React.ReactNode }) {
   const preferences = useSyncExternalStore(subscribeAppearance, getAppearanceSnapshot, getServerAppearanceSnapshot)
   const systemDark = useSyncExternalStore(subscribeSystemTheme, getSystemThemeSnapshot, getServerSystemThemeSnapshot)
@@ -87,18 +123,13 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
 
   const resetPreferences = useCallback(() => saveAppearance(DEFAULT_APPEARANCE), [])
 
-  useEffect(() => {
-    const isDark = preferences.mode === 'dark' || preferences.mode === 'amoled' || (preferences.mode === 'system' && systemDark)
-    const isAmoled = preferences.mode === 'amoled'
-    const root = document.documentElement
-    root.dataset.theme = isAmoled ? 'amoled' : isDark ? 'dark' : 'light'
-    root.dataset.contrast = preferences.contrast
-    root.dataset.density = preferences.density
-    root.dataset.motion = preferences.motion
-    root.dataset.navigation = preferences.navigation
-    Object.entries(createMaterialTheme(preferences.seed, isDark, preferences.contrast, isAmoled)).forEach(([name, value]) => {
-      root.style.setProperty(name, value)
-    })
+  useLayoutEffect(() => {
+    const themeTokens = applyAppearance(preferences, systemDark)
+    try {
+      window.localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify({ ...preferences, themeTokens }))
+    } catch {
+      // The applied theme still works when local storage is unavailable.
+    }
   }, [preferences, systemDark])
 
   const value = useMemo(() => ({ preferences, updatePreferences, resetPreferences }), [preferences, updatePreferences, resetPreferences])

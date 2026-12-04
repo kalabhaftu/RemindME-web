@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { useRouter } from 'next/navigation'
-import { BellRing, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -90,7 +90,7 @@ export default function LoginPage() {
       <section className="m3-card w-full max-w-md p-6 sm:p-8" aria-labelledby="auth-heading">
         <div className="mb-7 flex flex-col items-center text-center">
           <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-primary-container text-on-primary-container" aria-hidden="true">
-            <BellRing size={28} strokeWidth={1.9} />
+            <MaterialSymbol name="notifications_active" size={28} />
           </span>
           <h1 id="auth-heading" className="m-0 text-3xl font-bold tracking-tight text-on-surface">Welcome to RemindME</h1>
           <p className="mt-2 text-sm text-on-surface-variant">Sign in or create an account to manage your reminders.</p>
@@ -112,7 +112,7 @@ export default function LoginPage() {
           <div className="space-y-2">
             <label htmlFor="email" className="block text-sm font-semibold text-on-surface">Email address</label>
             <div className="relative">
-              <Mail className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant" size={19} aria-hidden="true" />
+              <MaterialSymbol name="mail" size={20} className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-on-surface-variant" />
               <input
                 id="email"
                 name="email"
@@ -120,7 +120,7 @@ export default function LoginPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="m3-field w-full px-4 py-3 pl-12 text-sm"
+                className="m3-field w-full px-4 py-3 ps-12 text-sm"
                 placeholder="you@example.com"
                 required
               />
@@ -130,7 +130,7 @@ export default function LoginPage() {
           <div className="space-y-2">
             <label htmlFor="password" className="block text-sm font-semibold text-on-surface">Password</label>
             <div className="relative">
-              <LockKeyhole className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant" size={19} aria-hidden="true" />
+              <MaterialSymbol name="lock" size={20} className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-on-surface-variant" />
               <input
                 id="password"
                 name="password"
@@ -138,18 +138,18 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="m3-field w-full px-4 py-3 pl-12 pr-12 text-sm"
+                className="m3-field w-full px-4 py-3 ps-12 pe-12 text-sm"
                 placeholder="Enter your password"
                 required
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="m3-icon-button absolute right-2 top-1/2 size-10 -translate-y-1/2"
+                className="m3-icon-button absolute end-2 top-1/2 size-10 -translate-y-1/2"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 aria-pressed={showPassword}
               >
-                {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+                <MaterialSymbol name={showPassword ? 'visibility_off' : 'visibility'} size={20} />
               </button>
             </div>
           </div>
@@ -197,7 +197,7 @@ export default function LoginPage() {
         </button>
 
         <button type="button" onClick={handleMagicLink} disabled={loading} className="m3-button m3-button-tonal mt-3 w-full justify-center">
-          <Mail size={19} aria-hidden="true" />
+          <MaterialSymbol name="mail" size={20} />
           Send magic link
         </button>
       </section>

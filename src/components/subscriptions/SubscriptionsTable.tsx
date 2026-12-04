@@ -6,6 +6,7 @@ import { CreditCard, Search } from 'lucide-react'
 import Link from 'next/link'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
+import { M3List } from '@/components/ui/List'
 
 function daysUntilRenewal(dateStr: string): number {
   const today = startOfDay(new Date())
@@ -52,13 +53,13 @@ export function SubscriptionsTable({ items }: { items: ReminderItemWithDetails[]
       <label className="m3-card grid max-w-xl gap-1.5 p-4 text-sm font-medium text-on-surface-variant">
         <span>Search subscriptions</span>
         <span className="relative block">
-          <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
+          <Search size={18} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
           <input
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Service name"
-            className="m3-field w-full pl-10 pr-3"
+            className="m3-field w-full ps-10 pe-3"
           />
         </span>
       </label>
@@ -77,7 +78,7 @@ export function SubscriptionsTable({ items }: { items: ReminderItemWithDetails[]
           </p>
 
           <div className="m3-card hidden overflow-x-auto md:block">
-            <table className="w-full border-collapse text-left">
+            <table className="w-full border-collapse text-start">
               <caption className="sr-only">Subscription renewals and billing amounts</caption>
               <thead className="bg-surface-container">
                 <tr className="border-b border-outline-variant text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
@@ -116,7 +117,7 @@ export function SubscriptionsTable({ items }: { items: ReminderItemWithDetails[]
             </table>
           </div>
 
-          <ul className="grid gap-3 md:hidden" aria-label="Subscriptions">
+          <M3List className="grid gap-3 md:hidden" aria-label="Subscriptions">
             {rows.map((item) => {
               const subscription = item.subscription_details
               const days = subscription?.renewal_date ? daysUntilRenewal(subscription.renewal_date) : null
@@ -148,7 +149,7 @@ export function SubscriptionsTable({ items }: { items: ReminderItemWithDetails[]
                 </li>
               )
             })}
-          </ul>
+          </M3List>
         </>
       )}
     </section>

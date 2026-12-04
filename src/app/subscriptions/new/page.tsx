@@ -54,7 +54,7 @@ export default function NewSubscriptionPage() {
     setLogoMatches([])
     setResolvingLogo(true)
     try {
-      const res = await fetch(`https://api.brandfetch.io/v2/search/${encodeURIComponent(name.trim())}?c=${encodeURIComponent(clientId)}&limit=5`)
+      const res = await fetch(`https://api.brandfetch.io/v2/search/${encodeURIComponent(name.trim())}?c=${encodeURIComponent(clientId)}`)
       if (res.ok) {
         const matches = await res.json() as BrandSearchMatch[]
         setLogoMatches(Array.isArray(matches) ? matches.filter(match => match.name && match.domain) : [])
@@ -87,6 +87,7 @@ export default function NewSubscriptionPage() {
         category: 'subscription',
         notes: notes || undefined,
         subscription_details: {
+          logo_url: logoUrl || undefined,
           logo_domain: logoDomain || undefined,
           billing_amount: billingAmount ? parseFloat(billingAmount) : undefined,
           billing_currency: billingCurrency,
@@ -146,7 +147,7 @@ export default function NewSubscriptionPage() {
               )}
               {logoMatches.map(match => (
                 <button key={match.domain} type="button" onClick={() => chooseLogo(match)}
-                  className="w-full flex items-center gap-3 mt-2 p-3 bg-surface-container-lowest rounded-lg text-left hover:bg-surface-container-high">
+                  className="w-full flex items-center gap-3 mt-2 p-3 bg-surface-container-lowest rounded-lg text-start hover:bg-surface-container-high">
                   <img src={match.icon} alt="" className="w-10 h-10 rounded-lg object-contain" />
                   <span><span className="block text-sm">{match.name}</span><span className="block text-xs text-on-surface-variant">{match.domain}</span></span>
                 </button>
@@ -165,8 +166,8 @@ export default function NewSubscriptionPage() {
                 className="m3-field w-full rounded-lg px-4 py-3 text-on-surface" />
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="col-span-1">
+            <div className="m3-subscription-billing-grid">
+              <div>
                 <label htmlFor="subscription-amount" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Amount</label>
                 <input id="subscription-amount" type="number" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)}
                   className="m3-field w-full rounded-lg px-4 py-3 text-on-surface" />
@@ -180,7 +181,7 @@ export default function NewSubscriptionPage() {
                   <option value="GBP">GBP</option>
                 </select>
               </div>
-              <div>
+              <div className="m3-subscription-cycle">
                 <label htmlFor="subscription-cycle" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Cycle</label>
                 <select id="subscription-cycle" value={cycle} onChange={e => setCycle(e.target.value as 'weekly' | 'monthly' | 'yearly')}
                   className="m3-field w-full rounded-lg px-4 py-3 text-on-surface">
