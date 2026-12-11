@@ -140,6 +140,8 @@ test("M3 buttons and both icon-button layers use spring-driven shape radii", () 
   assert.match(buttonSource, /useButtonShapeSpring\(elementRef, 'button', scheme, reduced\)/);
   assert.match(buttonSource, /useButtonShapeSpring\(elementRef, 'icon-button', scheme, reduced\)/);
   assert.match(buttonSource, /spring\.retarget\(\[buttonTargetRadius\(element, kind\)\]\)/);
+  assert.match(buttonSource, /element\.offsetWidth/);
+  assert.match(buttonSource, /element\.offsetHeight/);
   assert.match(buttonSource, /element\.addEventListener\('pointerdown', scheduleOnPointerDown\)/);
   assert.match(buttonSource, /activePointerId !== event\.pointerId/);
   assert.match(buttonSource, /document\.addEventListener\('pointerup', scheduleOnPointerEnd\)/);

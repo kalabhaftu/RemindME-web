@@ -41,6 +41,10 @@ function shapeReferenceSize(element: HTMLButtonElement, kind: ShapeSpringKind) {
     }
   }
 
+  const layoutWidth = element.offsetWidth
+  const layoutHeight = element.offsetHeight
+  if (layoutWidth > 0 && layoutHeight > 0) return Math.min(layoutWidth, layoutHeight)
+
   const rect = element.getBoundingClientRect()
   return Math.min(rect.width, rect.height)
 }
@@ -146,18 +150,20 @@ function useButtonShapeSpring(
 
     const scheduleOnPointerDown = (event: PointerEvent) => {
       activePointerId = event.pointerId
+      document.addEventListener('pointerup', scheduleOnPointerEnd)
+      document.addEventListener('pointercancel', scheduleOnPointerEnd)
       scheduleRetarget()
     }
     const scheduleOnPointerEnd = (event: PointerEvent) => {
       if (activePointerId !== event.pointerId) return
       activePointerId = null
+      document.removeEventListener('pointerup', scheduleOnPointerEnd)
+      document.removeEventListener('pointercancel', scheduleOnPointerEnd)
       scheduleRetarget()
     }
     const events = ['pointerleave', 'keydown', 'keyup', 'blur'] as const
     events.forEach((event) => element.addEventListener(event, scheduleRetarget))
     element.addEventListener('pointerdown', scheduleOnPointerDown)
-    document.addEventListener('pointerup', scheduleOnPointerEnd)
-    document.addEventListener('pointercancel', scheduleOnPointerEnd)
     const observer = new MutationObserver(scheduleRetarget)
     observer.observe(element, { attributes: true, attributeFilter: ['aria-pressed', 'disabled', 'data-shape', 'data-size'] })
     const resizeObserver = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(scheduleRetarget)
