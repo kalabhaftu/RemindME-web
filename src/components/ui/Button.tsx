@@ -15,7 +15,7 @@ export interface M3ButtonToggleState {
 type M3ButtonBaseProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-pressed'> & {
   /** M3 Expressive container height. The 32px and 40px sizes extend their hit area to 48px. */
   size?: M3ButtonSize
-  /** Square shapes morph to round while pressed or when aria-pressed is true. */
+  /** Expressive round/square shape; toggles invert their resting shape and all sizes morph when pressed. */
   shape?: M3ButtonShape
   leadingIcon?: ReactNode
   trailingIcon?: ReactNode

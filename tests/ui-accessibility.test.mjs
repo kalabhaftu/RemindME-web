@@ -955,6 +955,19 @@ test("floating surfaces use centralized M3 elevation roles", () => {
   assert.doesNotMatch(appearanceCss, /\.m3-button:hover\s*\{[^}]*box-shadow:/);
 });
 
+test("M3 Expressive buttons morph to size-specific pressed corners and invert toggle shapes", () => {
+  for (const [size, radius] of [["xs", "0.5rem"], ["s", "0.5rem"], ["m", "0.75rem"], ["l", "1rem"], ["xl", "1rem"]]) {
+    assert.match(appearanceCss, new RegExp(`--m3-button-pressed-radius-${size}:\\s*${radius.replace(".", "\\.")}`));
+    assert.match(appearanceCss, new RegExp(`\\.m3-button\\[data-size="${size}"\\]\\s*\\{\\s*--m3-button-pressed-radius:\\s*var\\(--m3-button-pressed-radius-${size}\\)`));
+  }
+  assert.match(appearanceCss, /\.m3-button\[data-shape="round"\]\[data-toggle="true"\]\[aria-pressed="true"\]\s*\{\s*border-radius:\s*var\(--m3-button-square-radius/);
+  assert.match(appearanceCss, /\.m3-button\[data-shape="square"\]\[data-toggle="true"\]\[aria-pressed="true"\]\s*\{\s*border-radius:\s*var\(--m3-button-round-radius\)/);
+  assert.match(appearanceCss, /\.m3-button\[data-size\]:active:not\(:disabled\)\s*\{\s*border-radius:\s*var\(--m3-button-pressed-radius/);
+  assert.match(appearanceCss, /\.m3-icon-button\[data-shape='round'\]\[aria-pressed='true'\]\s*\{\s*--m3-icon-button-shape:\s*var\(--m3-icon-button-square-shape\)/);
+  assert.match(appearanceCss, /\.m3-icon-button\[data-shape='square'\]\[aria-pressed='true'\]\s*\{\s*--m3-icon-button-shape:\s*50%/);
+  assert.match(appearanceCss, /\.m3-icon-button\[data-size\]:active:not\(:disabled\)\s*\{\s*--m3-icon-button-shape:\s*var\(--m3-icon-button-pressed-shape\)/);
+});
+
 test("connected M3 button groups keep width stable and round only the outer ends", () => {
   assert.match(appearanceCss, /\.m3-button-group-connected > \.m3-button-group-option\s*\{\s*flex-grow:\s*1;\s*border-radius:\s*var\(--m3-shape-corner-small\)/);
   assert.match(appearanceCss, /\.m3-button-group-connected > \.m3-button-group-option:first-child\s*\{\s*border-start-start-radius:\s*var\(--m3-shape-corner-full\);\s*border-end-start-radius:\s*var\(--m3-shape-corner-full\)/);
