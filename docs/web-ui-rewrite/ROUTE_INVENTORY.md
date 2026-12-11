@@ -1,6 +1,6 @@
 # Web Route Inventory
 
-Snapshot: `preview` at `46a4aad` plus worktree inspection on 2026-12-11. The current tree has 24 page files; the previous `main` UI has 22. Every previous page path is still present. `/settings/appearance` and `/holidays/[id]/edit` are additional page routes. Source inventory only; this does not verify route rendering.
+Snapshot: baseline `preview` at `46a4aad`, current `feat/web-material3-expressive-rewrite` at `6b967aa`, inspected 2026-12-11. The current tree has 24 page files; the previous `main` UI has 22. Every previous page path is still present. `/settings/appearance` and `/holidays/[id]/edit` are additional page routes. Source inventory only; this does not verify route rendering.
 
 | Route | Main behavior |
 |---|---|
