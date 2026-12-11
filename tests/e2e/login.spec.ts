@@ -60,3 +60,34 @@ test('small icon button springs back after outside release and snaps with reduce
   await expect.poll(radius).toBeGreaterThan(15)
   await expect(password).toHaveAttribute('type', 'password')
 })
+
+test('login fields and keyboard focus remain visible in forced colors', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/login')
+
+  const email = page.getByRole('textbox', { name: 'Email address' })
+  await page.keyboard.press('Tab')
+  await expect(email).toBeFocused()
+
+  const appearance = await email.evaluate((input) => {
+    const style = getComputedStyle(input)
+    const label = input.labels?.[0]
+    return {
+      background: getComputedStyle(document.body).backgroundColor,
+      text: getComputedStyle(document.body).color,
+      fieldText: style.color,
+      fieldBorder: style.borderTopColor,
+      fieldOutlineWidth: style.outlineWidth,
+      fieldOutlineStyle: style.outlineStyle,
+      labelText: label ? getComputedStyle(label).color : '',
+    }
+  })
+
+  expect(appearance.fieldBorder).not.toBe('rgba(0, 0, 0, 0)')
+  expect(Number.parseFloat(appearance.fieldOutlineWidth)).toBeGreaterThanOrEqual(3)
+  expect(appearance.fieldOutlineStyle).toBe('solid')
+  expect(appearance.fieldText).not.toBe('rgba(0, 0, 0, 0)')
+  expect(appearance.labelText).not.toBe('rgba(0, 0, 0, 0)')
+  expect(appearance.background).not.toBe(appearance.text)
+})
