@@ -101,6 +101,7 @@ function useButtonShapeSpring(
     let targetFrame = 0
     let lastTime: number | undefined
     let running = false
+    let activePointerId: number | null = null
 
     const stopAnimation = () => {
       if (animationFrame) window.cancelAnimationFrame(animationFrame)
@@ -143,8 +144,20 @@ function useButtonShapeSpring(
       targetFrame = window.requestAnimationFrame(retarget)
     }
 
-    const events = ['pointerdown', 'pointerup', 'pointercancel', 'pointerleave', 'keydown', 'keyup', 'blur'] as const
+    const scheduleOnPointerDown = (event: PointerEvent) => {
+      activePointerId = event.pointerId
+      scheduleRetarget()
+    }
+    const scheduleOnPointerEnd = (event: PointerEvent) => {
+      if (activePointerId !== event.pointerId) return
+      activePointerId = null
+      scheduleRetarget()
+    }
+    const events = ['pointerleave', 'keydown', 'keyup', 'blur'] as const
     events.forEach((event) => element.addEventListener(event, scheduleRetarget))
+    element.addEventListener('pointerdown', scheduleOnPointerDown)
+    document.addEventListener('pointerup', scheduleOnPointerEnd)
+    document.addEventListener('pointercancel', scheduleOnPointerEnd)
     const observer = new MutationObserver(scheduleRetarget)
     observer.observe(element, { attributes: true, attributeFilter: ['aria-pressed', 'disabled', 'data-shape', 'data-size'] })
     const resizeObserver = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(scheduleRetarget)
@@ -156,6 +169,9 @@ function useButtonShapeSpring(
       observer.disconnect()
       resizeObserver?.disconnect()
       events.forEach((event) => element.removeEventListener(event, scheduleRetarget))
+      element.removeEventListener('pointerdown', scheduleOnPointerDown)
+      document.removeEventListener('pointerup', scheduleOnPointerEnd)
+      document.removeEventListener('pointercancel', scheduleOnPointerEnd)
       springRef.current = null
       element.style.removeProperty(variable)
     }
