@@ -1,6 +1,6 @@
 # Web Route Inventory
 
-Snapshot: preview d3530cc. Source inventory only; 23 page files.
+Snapshot: `preview` at `46a4aad` plus worktree inspection on 2026-12-11. The current tree has 24 page files; the previous `main` UI has 22. Every previous page path is still present. `/settings/appearance` and `/holidays/[id]/edit` are additional page routes. Source inventory only; this does not verify route rendering.
 
 | Route | Main behavior |
 |---|---|
@@ -23,6 +23,7 @@ Snapshot: preview d3530cc. Source inventory only; 23 page files.
 | /tasks/[id]/edit | Edit task/recurrence |
 | /holidays | Public holiday browser and custom-event link |
 | /holidays/new | Custom yearly reminder |
+| /holidays/[id]/edit | Edit custom event and notification preferences |
 | /templates | Create/apply/delete templates |
 | /notifications | Upcoming/missed/in-app/read actions |
 | /search | Debounced reminder search |

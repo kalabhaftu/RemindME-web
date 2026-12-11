@@ -1,25 +1,71 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { createBrowserClient } from '@supabase/ssr'
 import { CHANNELS, LEAD_TIME_OPTIONS } from '@/lib/constants'
+import {
+  applyNotificationPrefsOverrides,
+  captureNotificationPrefsEdits,
+  DEFAULT_NOTIFICATION_PREFS,
+  mergeGlobalNotificationDefaults,
+  parseNotificationPrefs,
+  type GlobalNotificationDefaults,
+  type PrefsMatrix,
+  type PrefsOverrides,
+} from '@/lib/notification-preferences'
 import { CustomSelect } from './CustomSelect'
 import { CustomCheckbox } from './CustomCheckbox'
+import { M3TimeField } from '@/components/ui/M3TimeField'
 
-export type PrefsMatrix = Record<string, {
-  enabled: boolean
-  lead_time: string
-  custom_time?: string
-  offset_days?: number
-}>
-
-const DEFAULT_MATRIX: PrefsMatrix = {
-  email: { enabled: true, lead_time: 'at_time', custom_time: '09:00', offset_days: 0 },
-  push: { enabled: true, lead_time: 'at_time', custom_time: '09:00', offset_days: 0 },
-  telegram: { enabled: false, lead_time: 'at_time', custom_time: '09:00', offset_days: 0 },
-  in_app: { enabled: true, lead_time: 'at_time', custom_time: '09:00', offset_days: 0 },
-}
+export type { PrefsMatrix } from '@/lib/notification-preferences'
 
 const PREFS_STORAGE_KEY = 'defaultPrefsMatrix'
+
+function safeGetPreference(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function safeRemovePreference(key: string) {
+  try {
+    window.localStorage.removeItem(key)
+  } catch {
+    // Storage can be unavailable in private or restricted browsing contexts.
+  }
+}
+
+function readLocalNotificationDefaults(): PrefsMatrix {
+  let matrix = DEFAULT_NOTIFICATION_PREFS
+  const storedMatrix = safeGetPreference(PREFS_STORAGE_KEY)
+  if (storedMatrix) {
+    try {
+      const parsed = parseNotificationPrefs(JSON.parse(storedMatrix))
+      if (parsed) matrix = parsed
+      else safeRemovePreference(PREFS_STORAGE_KEY)
+    } catch {
+      safeRemovePreference(PREFS_STORAGE_KEY)
+    }
+  }
+
+  const storedChannels = safeGetPreference('defaultChannels')
+  let defaultChannels: unknown
+  if (storedChannels) {
+    try {
+      defaultChannels = JSON.parse(storedChannels)
+    } catch {
+      safeRemovePreference('defaultChannels')
+    }
+  }
+
+  return mergeGlobalNotificationDefaults(matrix, {
+    default_channels: defaultChannels,
+    default_lead_time: safeGetPreference('defaultLeadTime'),
+    default_custom_time: safeGetPreference('defaultCustomTime'),
+  })
+}
 
 export const OFFSET_DAY_OPTIONS = [
   { value: '0', label: 'Same day' },
@@ -30,41 +76,52 @@ export const OFFSET_DAY_OPTIONS = [
 ]
 
 export function useDefaultPrefs(): PrefsMatrix {
-  const [matrix, setMatrix] = useState<PrefsMatrix>(DEFAULT_MATRIX)
+  const [matrix, setMatrix] = useState<PrefsMatrix>(DEFAULT_NOTIFICATION_PREFS)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const storedMatrix = localStorage.getItem(PREFS_STORAGE_KEY)
-    if (storedMatrix) {
+    let active = true
+    const localDefaults = readLocalNotificationDefaults()
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate persisted defaults after the stable server snapshot.
+    setMatrix(localDefaults)
+
+    const loadAccountDefaults = async () => {
       try {
-        const parsed = JSON.parse(storedMatrix) as Partial<PrefsMatrix>
-        const merged = Object.fromEntries(
-          Object.entries(DEFAULT_MATRIX).map(([channel, fallback]) => [
-            channel,
-            { ...fallback, ...(parsed[channel] ?? {}) },
-          ])
-        ) as PrefsMatrix
-        setMatrix(merged)
-        return
+        const supabase = createBrowserClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL!,
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        )
+        const { data: { user }, error: userError } = await supabase.auth.getUser()
+        if (userError || !user) return
+
+        const { data, error } = await supabase
+          .from('user_settings')
+          .select('default_channels, default_lead_time, default_custom_time')
+          .eq('user_id', user.id)
+          .maybeSingle()
+        if (!active || error || !data) return
+
+        setMatrix((current) => mergeGlobalNotificationDefaults(current, data as GlobalNotificationDefaults))
       } catch {
-        localStorage.removeItem(PREFS_STORAGE_KEY)
+        // Keep the local/default values when auth or settings are temporarily unavailable.
       }
     }
-    const storedChannels = localStorage.getItem('defaultChannels')
-    const storedLead = localStorage.getItem('defaultLeadTime')
-    const storedCustom = localStorage.getItem('defaultCustomTime')
-    if (storedChannels && storedLead) {
-      const channels = JSON.parse(storedChannels)
-      setMatrix({
-        email: { enabled: channels.email ?? false, lead_time: storedLead, custom_time: storedCustom || '09:00', offset_days: 0 },
-        push: { enabled: channels.push ?? false, lead_time: storedLead, custom_time: storedCustom || '09:00', offset_days: 0 },
-        telegram: { enabled: channels.telegram ?? false, lead_time: storedLead, custom_time: storedCustom || '09:00', offset_days: 0 },
-        in_app: { enabled: channels.in_app ?? false, lead_time: storedLead, custom_time: storedCustom || '09:00', offset_days: 0 },
-      })
-    }
+
+    void loadAccountDefaults()
+    return () => { active = false }
   }, [])
 
   return matrix
+}
+
+export function useEditableDefaultPrefs(defaults: PrefsMatrix): [PrefsMatrix, (next: PrefsMatrix) => void] {
+  const [overrides, setOverrides] = useState<PrefsOverrides>({})
+  const matrix = applyNotificationPrefsOverrides(defaults, overrides)
+  const handleChange = useCallback((next: PrefsMatrix) => {
+    setOverrides((current) => captureNotificationPrefsEdits(defaults, matrix, next, current))
+  }, [defaults, matrix])
+
+  return [matrix, handleChange]
 }
 
 export function NotificationPrefsForm({
@@ -76,9 +133,6 @@ export function NotificationPrefsForm({
 }) {
   const handleChange = (next: PrefsMatrix) => {
     onChange(next)
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next))
-    }
   }
 
   return (
@@ -107,7 +161,7 @@ export function NotificationPrefsForm({
             </div>
 
             <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-              <label htmlFor={whenId} className="grid min-w-0 gap-2 text-sm font-medium text-on-surface-variant">
+              <label htmlFor={whenId} className="grid min-w-0 gap-2 m3-type-label-large text-on-surface-variant">
                 <span>When</span>
                 <CustomSelect
                   id={whenId}
@@ -127,23 +181,21 @@ export function NotificationPrefsForm({
               </label>
 
               {enabled && leadTime === 'custom' && (
-                <label htmlFor={timeId} className="grid min-w-0 gap-2 text-sm font-medium text-on-surface-variant">
-                  <span>Custom time</span>
-                  <input
+                <div className="grid min-w-0 gap-2 m3-type-label-large text-on-surface-variant">
+                  <M3TimeField
                     id={timeId}
-                    type="time"
+                    label="Custom time"
                     value={matrix[channel]?.custom_time || '09:00'}
-                    onChange={(event) => handleChange({
+                    onChange={(custom_time) => handleChange({
                       ...matrix,
-                      [channel]: { ...matrix[channel], custom_time: event.target.value },
+                      [channel]: { ...matrix[channel], custom_time },
                     })}
-                    className="m3-field m3-notification-control w-full px-3"
                   />
-                </label>
+                </div>
               )}
 
               {leadTime !== 'at_time' && leadTime !== 'custom' && (
-                <label htmlFor={offsetId} className="grid min-w-0 gap-2 text-sm font-medium text-on-surface-variant">
+                <label htmlFor={offsetId} className="grid min-w-0 gap-2 m3-type-label-large text-on-surface-variant">
                   <span>Advance notice</span>
                   <CustomSelect
                     id={offsetId}

@@ -1,9 +1,9 @@
 'use client'
 
 import { AppShell } from '@/components/AppShell'
+import { M3Button } from '@/components/ui/Button'
 import { useAppearance } from '@/components/theme/AppearanceProvider'
 import { CURATED_PALETTES, DensityMode, MotionMode, NavigationMode, ThemeMode } from '@/lib/design/theme'
-import { Check } from 'lucide-react'
 
 const themeModes: { value: ThemeMode; label: string; description: string }[] = [
   { value: 'system', label: 'Follow system', description: 'Match your device appearance' },
@@ -27,7 +27,7 @@ function ChoiceGroup<T extends string>({
 }) {
   return (
     <fieldset className={`grid gap-3 border-0 p-0 ${className}`}>
-      <legend className="mb-2 text-base font-semibold text-on-surface">{label}</legend>
+      <legend className="m3-type-title-small-emphasized mb-2 text-on-surface">{label}</legend>
       <div className="m3-choice-grid">
         {options.map((option) => {
           const selected = value === option.value
@@ -43,9 +43,9 @@ function ChoiceGroup<T extends string>({
                 checked={selected}
                 onChange={() => onChange(option.value)}
               />
-              <span className="m3-choice-indicator" aria-hidden="true">{selected && <Check size={16} strokeWidth={2.5} />}</span>
+              <span className="m3-choice-indicator" aria-hidden="true" />
               <span className="min-w-0 text-start">
-                <span className="block font-semibold text-on-surface">{option.label}</span>
+                <span className="m3-type-label-large-emphasized block text-on-surface">{option.label}</span>
                 {option.description && <span className="mt-1 block text-sm text-on-surface-variant">{option.description}</span>}
               </span>
             </label>
@@ -87,11 +87,11 @@ export default function AppearancePage() {
           />
         </section>
 
-        <section className="m3-card m3-appearance-section" aria-labelledby="color-heading">
+        <section className="m3-card m3-appearance-section m3-appearance-color-section" aria-labelledby="color-heading">
           <h2 id="color-heading" className="m3-section-title">Color and Material You</h2>
           <p className="m3-section-supporting">Choose a seed color. Material Color Utilities generates the accessible tonal roles for the whole app.</p>
 
-          <div className="m3-palette-grid" aria-label="Curated color palettes">
+          <div className="m3-palette-grid" role="group" aria-label="Curated color palettes">
             {CURATED_PALETTES.map((palette) => {
               const selected = preferences.seed === palette.seed
               return (
@@ -103,7 +103,7 @@ export default function AppearancePage() {
                   onClick={() => updatePreferences({ seed: palette.seed })}
                 >
                   <span className="m3-palette-swatch" style={{ backgroundColor: palette.seed }} aria-hidden="true" />
-                  <span>{palette.name}</span>
+                  <span className="m3-palette-label m3-type-label-large-emphasized">{palette.name}</span>
                   {selected && <span className="sr-only">selected</span>}
                 </button>
               )
@@ -112,7 +112,7 @@ export default function AppearancePage() {
 
           <label className="m3-color-picker-row" htmlFor="custom-seed-color">
             <span>
-              <span className="block font-semibold text-on-surface">Custom seed color</span>
+              <span className="m3-type-label-large-emphasized block text-on-surface">Custom seed color</span>
               <span className="mt-1 block text-sm text-on-surface-variant">Used to generate this theme’s color palette</span>
             </span>
             <input
@@ -120,7 +120,6 @@ export default function AppearancePage() {
               type="color"
               value={preferences.seed}
               onChange={(event) => updatePreferences({ seed: event.target.value })}
-              aria-label="Choose custom theme seed color"
             />
           </label>
 
@@ -140,13 +139,13 @@ export default function AppearancePage() {
 
         <section className="m3-card m3-appearance-section" aria-labelledby="density-heading">
           <h2 id="density-heading" className="m3-section-title">Content density</h2>
-          <p className="m3-section-supporting">Choose how much information fits on a screen.</p>
+          <p className="m3-section-supporting">Compact mode tightens shared spacing and selected control heights. Text size stays the same, and interactive targets stay at least 48 px.</p>
           <ChoiceGroup<DensityMode>
             label="Density"
             value={preferences.density}
             options={[
-              { value: 'comfortable', label: 'Comfortable', description: 'More room between controls' },
-              { value: 'compact', label: 'Compact', description: 'Denser lists and layouts' },
+              { value: 'comfortable', label: 'Comfortable', description: 'Standard spacing and control heights' },
+              { value: 'compact', label: 'Compact', description: 'Tighter spacing, shorter fields, rows, and summary cards' },
             ]}
             onChange={(density) => updatePreferences({ density })}
           />
@@ -154,7 +153,7 @@ export default function AppearancePage() {
 
         <section className="m3-card m3-appearance-section" aria-labelledby="motion-heading">
           <h2 id="motion-heading" className="m3-section-title">Motion</h2>
-          <p className="m3-section-supporting">Choose how much motion the interface uses. System follows your device preference.</p>
+          <p className="m3-section-supporting">Choose how much motion the interface uses. System follows your device preference, and your device’s Reduce Motion setting is always respected.</p>
           <ChoiceGroup<MotionMode>
             label="Motion preference"
             value={preferences.motion}
@@ -170,21 +169,21 @@ export default function AppearancePage() {
 
         <section className="m3-card m3-appearance-section" aria-labelledby="navigation-heading">
           <h2 id="navigation-heading" className="m3-section-title">Navigation on larger screens</h2>
-          <p className="m3-section-supporting">Small screens use bottom navigation; this preference applies when there is room for a side rail.</p>
+          <p className="m3-section-supporting">Below 600 px, navigation uses the bottom bar. From 600 px up, it uses a navigation rail. Adaptive expands the rail at 1600 px; choose Expanded rail to keep labels visible on smaller screens. Navigation rail keeps icons compact at every width.</p>
           <ChoiceGroup<NavigationMode>
             label="Navigation layout"
             value={preferences.navigation}
             options={[
-              { value: 'system', label: 'Adaptive' },
-              { value: 'rail', label: 'Navigation rail' },
-              { value: 'expanded', label: 'Expanded drawer' },
+              { value: 'system', label: 'Adaptive', description: 'Bottom bar below 600 px, compact rail from 600 px, expanded rail from 1600 px' },
+              { value: 'rail', label: 'Navigation rail', description: 'Keep the compact icon rail from 600 px up' },
+              { value: 'expanded', label: 'Expanded rail', description: 'Show the rail labels from 600 px up' },
             ]}
             onChange={(navigation) => updatePreferences({ navigation })}
           />
         </section>
 
         <div className="m3-appearance-actions">
-          <button className="m3-button m3-button-outlined" type="button" onClick={resetPreferences}>Reset appearance</button>
+          <M3Button variant="outlined" type="button" onClick={resetPreferences}>Reset appearance</M3Button>
         </div>
       </div>
     </AppShell>

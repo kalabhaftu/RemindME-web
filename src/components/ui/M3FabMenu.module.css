@@ -1,0 +1,167 @@
+.root {
+  position: fixed;
+  z-index: 50;
+  inset-inline-end: var(--m3-space-4);
+  inset-block-end: calc(5.5rem + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: var(--m3-space-2);
+}
+
+.trigger {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  place-items: center;
+  border: 0;
+  border-radius: var(--m3-shape-corner-large);
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  box-shadow: var(--m3-elevation-3);
+  cursor: pointer;
+  transition:
+    border-radius var(--m3-motion-duration-default-spatial) var(--m3-motion-default-spatial),
+    background-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects),
+    color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects),
+    transform var(--m3-motion-duration-fast-spatial) var(--m3-motion-fast-spatial);
+}
+
+.trigger::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects);
+}
+
+@media (hover: hover) {
+  .trigger:hover {
+    border-radius: var(--m3-shape-corner-full);
+    box-shadow: var(--m3-elevation-4);
+  }
+
+  .trigger:hover::after { opacity: var(--m3-opacity-state-hover); }
+}
+
+.trigger:active {
+  transform: scale(0.96);
+}
+
+.trigger:active::after {
+  opacity: var(--m3-opacity-state-pressed);
+}
+
+.trigger:focus-visible {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 3px;
+}
+
+.menu {
+  display: grid;
+  width: min(19rem, calc(100vw - 2rem));
+  max-height: min(24rem, calc(100dvh - 10rem));
+  gap: var(--m3-space-1);
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--m3-space-2);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-corner-extra-large);
+  background: var(--m3-surface-container-high);
+  box-shadow: var(--m3-elevation-3);
+  list-style: none;
+}
+
+.menu[hidden] {
+  display: none;
+}
+
+.item {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: var(--m3-space-3);
+  padding-inline: var(--m3-space-6);
+  border-radius: var(--m3-shape-corner-large);
+  color: var(--m3-on-surface);
+  text-decoration: none;
+  animation: m3-fab-menu-enter var(--m3-motion-duration-default-spatial) var(--m3-motion-default-spatial) both;
+  animation-delay: calc(var(--m3-menu-item-index, 0) * 26ms);
+}
+
+.item:focus-visible {
+  background: color-mix(in srgb, var(--m3-on-surface) 8%, transparent);
+}
+
+@media (hover: hover) {
+  .item:hover { background: color-mix(in srgb, var(--m3-on-surface) 8%, transparent); }
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--m3-secondary);
+  outline-offset: -2px;
+}
+
+@keyframes m3-fab-menu-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (min-width: 600px) {
+  .root {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger,
+  .trigger::after {
+    transition: none;
+  }
+
+  .item {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .trigger {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+    forced-color-adjust: auto;
+  }
+
+  .menu {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    forced-color-adjust: auto;
+  }
+
+  .item {
+    color: CanvasText;
+  }
+
+  .item:focus-visible {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  @media (hover: hover) {
+    .item:hover { background: Highlight; color: HighlightText; }
+  }
+}

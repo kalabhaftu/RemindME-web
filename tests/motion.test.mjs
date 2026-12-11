@@ -1,13 +1,50 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import postcss from "postcss";
 import {
   getMotionCssTokens,
+  getSpringSettleDurationMs,
   getSpringEasingSamples,
   MOTION_SPRINGS,
 } from "../src/lib/design/motion.ts";
 
 const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+
+test("spring parameters match the pinned Material 3 token source", () => {
+  const expected = {
+    expressive: {
+      fast: { spatial: [0.6, 800], effects: [1, 3800] },
+      default: { spatial: [0.8, 380], effects: [1, 1600] },
+      slow: { spatial: [0.8, 200], effects: [1, 800] },
+    },
+    standard: {
+      fast: { spatial: [0.9, 1400], effects: [1, 3800] },
+      default: { spatial: [0.9, 700], effects: [1, 1600] },
+      slow: { spatial: [0.9, 300], effects: [1, 800] },
+    },
+  };
+
+  for (const scheme of ["expressive", "standard"]) {
+    for (const speed of ["fast", "default", "slow"]) {
+      for (const property of ["spatial", "effects"]) {
+        const { dampingRatio, stiffness } = MOTION_SPRINGS[scheme][speed][property];
+        assert.deepEqual([dampingRatio, stiffness], expected[scheme][speed][property]);
+      }
+    }
+  }
+});
+
+test("spring settle durations preserve fast, default, and slow ordering", () => {
+  for (const scheme of ["expressive", "standard"]) {
+    for (const property of ["spatial", "effects"]) {
+      const durations = ["fast", "default", "slow"].map((speed) =>
+        getSpringSettleDurationMs(MOTION_SPRINGS[scheme][speed][property]),
+      );
+      assert.ok(durations[0] < durations[1] && durations[1] < durations[2], `${scheme} ${property}`);
+    }
+  }
+});
 
 test("motion spring parameters generate the checked-in CSS curves", () => {
   for (const token of getMotionCssTokens()) {
@@ -42,4 +79,77 @@ test("spatial spring curves preserve the published scheme differences", () => {
     const standard = getSpringEasingSamples(MOTION_SPRINGS.standard[speed].spatial);
     assert.notDeepEqual(expressive, standard);
   }
+});
+
+test("active motion selectors do not override supported spring curves", () => {
+  const stylesheet = postcss.parse(css);
+  const motionProperties = new Set([
+    "--m3-motion-fast-effects",
+    "--m3-motion-default-effects",
+    "--m3-motion-slow-effects",
+    "--m3-motion-fast-spatial",
+    "--m3-motion-default-spatial",
+    "--m3-motion-slow-spatial",
+  ]);
+  const activeSelectors = [':root[data-motion="standard"]', ':root[data-motion="expressive"],:root[data-motion="system"]'];
+  const normalizeSelector = (selector) => selector.replace(/\s+/g, "");
+  const unconditionalRules = stylesheet.nodes.filter((node) =>
+    node.type === "rule" && activeSelectors.includes(normalizeSelector(node.selector)),
+  );
+
+  assert.equal(unconditionalRules.length, activeSelectors.length);
+  for (const rule of unconditionalRules) {
+    for (const declaration of rule.nodes ?? []) {
+      assert.ok(
+        !motionProperties.has(declaration.prop),
+        `${rule.selector} must not replace the easing chosen by @supports`,
+      );
+    }
+  }
+
+  const supportsLinear = stylesheet.nodes.find((node) =>
+    node.type === "atrule" && node.name === "supports" && node.params.includes("transition-timing-function: linear("),
+  );
+  const fallback = stylesheet.nodes.find((node) =>
+    node.type === "atrule" && node.name === "supports" && node.params.startsWith("not "),
+  );
+  assert.ok(supportsLinear, "supported browsers should receive the spring curves");
+  assert.ok(fallback, "unsupported browsers should receive cubic-bezier fallbacks");
+
+  const standardFallback = fallback.nodes?.find((node) => node.type === "rule" && normalizeSelector(node.selector) === activeSelectors[0]);
+  const expressiveFallback = fallback.nodes?.find((node) => node.type === "rule" && normalizeSelector(node.selector) === activeSelectors[1]);
+  assert.ok(standardFallback?.nodes?.some((node) => node.prop === "--m3-motion-default-spatial" && node.value.includes("cubic-bezier")));
+  assert.ok(expressiveFallback?.nodes?.some((node) => node.prop === "--m3-motion-default-spatial" && node.value.includes("cubic-bezier")));
+});
+
+test("the in-app reduced motion setting removes staggered animation delays", () => {
+  const stylesheet = postcss.parse(css);
+  const reducedMotionRule = stylesheet.nodes.find((node) =>
+    node.type === "rule" && node.selector.includes('[data-motion="reduced"] *') && node.selector.includes("*::after"),
+  );
+  const fabMenuCss = readFileSync(new URL("../src/components/ui/M3FabMenu.module.css", import.meta.url), "utf8");
+  const animationDelay = reducedMotionRule?.nodes?.find((node) => node.type === "decl" && node.prop === "animation-delay");
+
+  assert.equal(animationDelay?.value, "0ms");
+  assert.equal(animationDelay?.important, true);
+  assert.match(fabMenuCss, /animation-delay:\s*calc\(var\(--m3-menu-item-index,\s*0\)\s*\*\s*26ms\)/);
+});
+
+test("connected button group selection changes shape and color without relayout", () => {
+  const stylesheet = postcss.parse(css);
+  let option;
+  let selected;
+  stylesheet.walkRules((rule) => {
+    if (!option && rule.selector === ".m3-button-group-option") option = rule;
+    if (!selected && rule.selector === ".m3-button-group-option-selected") selected = rule;
+  });
+  const declarations = (rule) => new Map((rule?.nodes ?? []).filter((node) => node.type === "decl").map(({ prop, value }) => [prop, value]));
+
+  assert.ok(option, "connected button group option styles exist");
+  assert.ok(selected, "selected button group styles exist");
+  assert.equal(declarations(option).get("flex"), "1 1 0");
+  assert.ok(!declarations(option).get("transition")?.includes("flex-grow"), "selection must not animate layout");
+  assert.equal(declarations(selected).has("flex-grow"), false, "selection keeps the option's existing width");
+  assert.ok(declarations(selected).has("border-radius"), "selection retains the expressive shape state");
+  assert.ok(declarations(selected).has("background"), "selection retains the expressive color state");
 });

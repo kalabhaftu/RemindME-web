@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { M3SelectField } from '@/components/ui/M3SelectField'
 
 type Option = {
   value: string
@@ -31,24 +31,17 @@ export function CustomSelect({
   const controlId = id ?? generatedId
 
   return (
-    <span className={`relative block ${className}`}>
-      <select
+    <span className={`block ${className}`}>
+      <M3SelectField
         id={controlId}
         aria-label={ariaLabel}
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        className="m3-field w-full appearance-none px-4 py-3 pe-11 text-on-surface disabled:cursor-not-allowed disabled:opacity-50"
       >
         {placeholder && <option value="" disabled>{placeholder}</option>}
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
-      <ChevronDown
-        size={18}
-        strokeWidth={1.9}
-        aria-hidden="true"
-        className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-on-surface-variant"
-      />
+      </M3SelectField>
     </span>
   )
 }

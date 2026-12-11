@@ -3,15 +3,31 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
-export type M3ButtonVariant = 'filled' | 'tonal' | 'outlined' | 'text' | 'danger'
+export type M3ButtonVariant = 'elevated' | 'filled' | 'tonal' | 'outlined' | 'text' | 'danger'
+export type M3ButtonToggleVariant = 'elevated' | 'filled' | 'tonal' | 'outlined'
+export type M3ButtonSize = 'xs' | 's' | 'm' | 'l' | 'xl'
+export type M3ButtonShape = 'round' | 'square'
+export interface M3ButtonToggleState {
+  pressed: boolean
+  onPressedChange: (pressed: boolean) => void
+}
 
-export interface M3ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: M3ButtonVariant
+type M3ButtonBaseProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-pressed'> & {
+  /** M3 Expressive container height. The 32px and 40px sizes extend their hit area to 48px. */
+  size?: M3ButtonSize
+  /** Square shapes morph to round while pressed or when aria-pressed is true. */
+  shape?: M3ButtonShape
   leadingIcon?: ReactNode
   trailingIcon?: ReactNode
 }
 
+export type M3ButtonProps = M3ButtonBaseProps & (
+  | { variant?: M3ButtonVariant; toggle?: never; 'aria-pressed'?: never }
+  | { variant?: M3ButtonToggleVariant; toggle?: M3ButtonToggleState; 'aria-pressed'?: boolean }
+)
+
 const variantClass: Record<M3ButtonVariant, string> = {
+  elevated: 'm3-button-elevated',
   filled: '',
   tonal: 'm3-button-tonal',
   outlined: 'm3-button-outlined',
@@ -20,14 +36,19 @@ const variantClass: Record<M3ButtonVariant, string> = {
 }
 
 export const M3Button = forwardRef<HTMLButtonElement, M3ButtonProps>(function M3Button(
-  { variant = 'filled', leadingIcon, trailingIcon, className, type = 'button', children, ...props },
+  { variant = 'filled', size = 's', shape = 'round', toggle, onClick, 'aria-pressed': ariaPressed, leadingIcon, trailingIcon, className, type = 'button', children, ...props },
   ref,
 ) {
+  const handleClick: ButtonHTMLAttributes<HTMLButtonElement>['onClick'] = (event) => {
+    onClick?.(event)
+    if (!event.defaultPrevented && toggle) toggle.onPressedChange(!toggle.pressed)
+  }
+
   return (
-    <button ref={ref} type={type} className={cn('m3-button', variantClass[variant], className)} {...props}>
-      {leadingIcon && <span aria-hidden="true" className="inline-grid place-items-center">{leadingIcon}</span>}
+    <button ref={ref} type={type} data-size={size} data-shape={shape} data-toggle={toggle || ariaPressed !== undefined ? 'true' : undefined} aria-pressed={toggle?.pressed ?? ariaPressed} onClick={handleClick} className={cn('m3-button', variantClass[variant], className)} {...props}>
+      {leadingIcon && <span aria-hidden="true" className="m3-button-icon inline-grid place-items-center">{leadingIcon}</span>}
       {children}
-      {trailingIcon && <span aria-hidden="true" className="inline-grid place-items-center">{trailingIcon}</span>}
+      {trailingIcon && <span aria-hidden="true" className="m3-button-icon inline-grid place-items-center">{trailingIcon}</span>}
     </button>
   )
 })
@@ -35,15 +56,25 @@ export const M3Button = forwardRef<HTMLButtonElement, M3ButtonProps>(function M3
 export interface M3IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** A visible text alternative for the icon-only control. */
   'aria-label': string
+  size?: M3ButtonSize
+  width?: 'narrow' | 'uniform' | 'wide'
+  shape?: M3ButtonShape
+  variant?: 'standard' | 'filled' | 'tonal' | 'outlined'
+  toggle?: M3ButtonToggleState
 }
 
 export const M3IconButton = forwardRef<HTMLButtonElement, M3IconButtonProps>(function M3IconButton(
-  { className, type = 'button', children, ...props },
+  { className, type = 'button', children, size = 's', width = 'uniform', shape = 'round', variant = 'standard', toggle, onClick, 'aria-pressed': ariaPressed, ...props },
   ref,
 ) {
+  const handleClick: ButtonHTMLAttributes<HTMLButtonElement>['onClick'] = (event) => {
+    onClick?.(event)
+    if (!event.defaultPrevented && toggle) toggle.onPressedChange(!toggle.pressed)
+  }
+
   return (
-    <button ref={ref} type={type} className={cn('m3-icon-button', className)} {...props}>
-      <span aria-hidden="true" className="inline-grid place-items-center">{children}</span>
+    <button ref={ref} type={type} data-size={size} data-width={width} data-shape={shape} data-variant={variant} data-toggle={toggle || ariaPressed !== undefined ? 'true' : undefined} aria-pressed={toggle?.pressed ?? ariaPressed} onClick={handleClick} className={cn('m3-icon-button', className)} {...props}>
+      <span aria-hidden="true" className="m3-icon-button-content inline-grid place-items-center">{children}</span>
     </button>
   )
 })

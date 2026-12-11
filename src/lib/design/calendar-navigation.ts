@@ -1,4 +1,4 @@
-import { addDays, addMonths, endOfWeek, startOfWeek } from 'date-fns';
+import { addDays, addMonths, addWeeks, endOfWeek, startOfMonth, startOfWeek } from 'date-fns';
 
 export type CalendarNavigationKey =
   | 'ArrowLeft'
@@ -9,6 +9,13 @@ export type CalendarNavigationKey =
   | 'End'
   | 'PageUp'
   | 'PageDown';
+
+/** Move the visible calendar period without letting dates like the 31st skip a month. */
+export function getCalendarPeriodNavigationDate(date: Date, direction: -1 | 1, view: 'month' | 'week'): Date {
+  return view === 'week'
+    ? addWeeks(date, direction)
+    : addMonths(startOfMonth(date), direction);
+}
 
 export function getCalendarNavigationDate(
   date: Date,

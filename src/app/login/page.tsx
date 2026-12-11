@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { useRouter } from 'next/navigation'
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { M3Button } from '@/components/ui/Button'
+import { M3TextField } from '@/components/ui/M3TextField'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -92,85 +94,76 @@ export default function LoginPage() {
           <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-primary-container text-on-primary-container" aria-hidden="true">
             <MaterialSymbol name="notifications_active" size={28} />
           </span>
-          <h1 id="auth-heading" className="m-0 text-3xl font-bold tracking-tight text-on-surface">Welcome to RemindME</h1>
+          <h1 id="auth-heading" className="m3-type-headline-large-emphasized m-0 text-on-surface">Welcome to RemindME</h1>
           <p className="mt-2 text-sm text-on-surface-variant">Sign in or create an account to manage your reminders.</p>
         </div>
 
         {errorMsg && (
-          <div className="mb-5 rounded-2xl border border-error bg-error-container px-4 py-3 text-sm font-medium text-on-error-container" role="alert" aria-live="assertive">
+          <div className="m3-type-body-medium-emphasized mb-5 rounded-2xl border border-error bg-error-container px-4 py-3 text-on-error-container" role="alert" aria-live="assertive">
             {errorMsg}
           </div>
         )}
 
         {magicLinkSent && (
-          <div className="mb-5 rounded-2xl border border-outline bg-secondary-container px-4 py-3 text-sm font-medium text-on-secondary-container" role="status" aria-live="polite">
+          <div className="m3-type-body-medium-emphasized mb-5 rounded-2xl border border-outline bg-secondary-container px-4 py-3 text-on-secondary-container" role="status" aria-live="polite">
             Check your email and open the link to sign in.
           </div>
         )}
 
         <form onSubmit={handleLogin} className="space-y-4">
-          <div className="space-y-2">
-            <label htmlFor="email" className="block text-sm font-semibold text-on-surface">Email address</label>
-            <div className="relative">
-              <MaterialSymbol name="mail" size={20} className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-on-surface-variant" />
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="m3-field w-full px-4 py-3 ps-12 text-sm"
-                placeholder="you@example.com"
-                required
-              />
-            </div>
-          </div>
+          <M3TextField
+            id="email"
+            name="email"
+            label="Email address"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            required
+            leadingIcon={<MaterialSymbol name="mail" size={20} />}
+          />
 
-          <div className="space-y-2">
-            <label htmlFor="password" className="block text-sm font-semibold text-on-surface">Password</label>
-            <div className="relative">
-              <MaterialSymbol name="lock" size={20} className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-on-surface-variant" />
-              <input
-                id="password"
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="m3-field w-full px-4 py-3 ps-12 pe-12 text-sm"
-                placeholder="Enter your password"
-                required
-              />
+          <M3TextField
+            id="password"
+            name="password"
+            label="Password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            leadingIcon={<MaterialSymbol name="lock" size={20} />}
+            trailingContent={(
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="m3-icon-button absolute end-2 top-1/2 size-10 -translate-y-1/2"
+                className="m3-icon-button size-10"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 aria-pressed={showPassword}
               >
                 <MaterialSymbol name={showPassword ? 'visibility_off' : 'visibility'} size={20} />
               </button>
-            </div>
-          </div>
+            )}
+          />
 
           <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2">
-            <button type="submit" disabled={loading} className="m3-button w-full">
+            <M3Button type="submit" disabled={loading} className="w-full">
               {loading ? 'Signing in…' : 'Sign in'}
-            </button>
-            <button type="button" onClick={handleSignUp} disabled={loading} className="m3-button m3-button-outlined w-full">
+            </M3Button>
+            <M3Button type="button" variant="outlined" onClick={handleSignUp} disabled={loading} className="w-full">
               Create account
-            </button>
+            </M3Button>
           </div>
         </form>
 
         <div className="my-6 flex items-center gap-3" aria-hidden="true">
           <hr className="m3-divider flex-1" />
-          <span className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">or</span>
+          <span className="m3-type-label-medium-emphasized text-on-surface-variant">or</span>
           <hr className="m3-divider flex-1" />
         </div>
 
-        <button type="button" onClick={handleGoogleLogin} className="m3-button m3-button-outlined w-full justify-center">
+        <M3Button type="button" variant="outlined" onClick={handleGoogleLogin} className="w-full justify-center">
           <svg className="size-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path
                 fill="#4285F4"
@@ -194,12 +187,12 @@ export default function LoginPage() {
               />
           </svg>
           Continue with Google
-        </button>
+        </M3Button>
 
-        <button type="button" onClick={handleMagicLink} disabled={loading} className="m3-button m3-button-tonal mt-3 w-full justify-center">
+        <M3Button type="button" variant="tonal" onClick={handleMagicLink} disabled={loading} className="mt-3 w-full justify-center">
           <MaterialSymbol name="mail" size={20} />
           Send magic link
-        </button>
+        </M3Button>
       </section>
     </main>
   )

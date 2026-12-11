@@ -2,12 +2,14 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   createMaterialTheme,
+  CURATED_PALETTES,
   DEFAULT_APPEARANCE,
   migrateLegacyAppearance,
   normalizeAppearance,
   normalizeSeed,
 } from '../src/lib/design/theme.ts'
 import { M3_EXPRESSIVE_SHAPE_NAMES } from '../src/components/ui/shape-catalog.ts'
+import { materialShapeClipPath } from '../src/lib/design/expressive-shapes.mjs'
 
 function contrastRatio(foreground, background) {
   const luminance = (hex) => {
@@ -67,8 +69,12 @@ describe('Material 3 Expressive appearance preferences', () => {
     assert.notEqual(medium['--m3-outline'], high['--m3-outline'])
 
     const amoled = createMaterialTheme('#315fce', true, 'standard', true)
-    assert.equal(amoled['--m3-background'], '#000000')
-    assert.equal(amoled['--m3-surface'], '#000000')
+    const surfaceRoles = [
+      '--m3-background', '--m3-surface', '--m3-surface-variant', '--m3-surface-dim', '--m3-surface-bright',
+      '--m3-surface-container-lowest', '--m3-surface-container-low', '--m3-surface-container',
+      '--m3-surface-container-high', '--m3-surface-container-highest',
+    ]
+    assert.ok(surfaceRoles.every((role) => amoled[role] === '#000000'))
   })
 
   it('meets 4.5:1 for semantic text pairs across seeds, modes, and contrast levels', () => {
@@ -102,6 +108,122 @@ describe('Material 3 Expressive appearance preferences', () => {
               `${seed} ${isDark ? 'dark' : 'light'} ${contrast}: ${foreground} on ${background}`,
             )
           }
+
+          const minimumStatusContrast = contrast === 'high' ? 7 : contrast === 'medium' ? 5 : 4.5
+          const statusSurfaces = [
+            '--m3-background',
+            '--m3-surface',
+            '--m3-surface-variant',
+            '--m3-surface-dim',
+            '--m3-surface-bright',
+            '--m3-surface-container-lowest',
+            '--m3-surface-container-low',
+            '--m3-surface-container',
+            '--m3-surface-container-high',
+            '--m3-surface-container-highest',
+          ]
+          for (const status of ['success', 'warning']) {
+            assert.ok(
+              contrastRatio(theme[`--m3-${status}`], theme[`--m3-on-${status}`]) >= minimumStatusContrast,
+              `${seed} ${isDark ? 'dark' : 'light'} ${contrast}: ${status} on its status color`,
+            )
+            for (const surface of statusSurfaces) {
+              assert.ok(
+                contrastRatio(theme[`--m3-${status}`], theme[surface]) >= minimumStatusContrast,
+                `${seed} ${isDark ? 'dark' : 'light'} ${contrast}: ${status} on ${surface}`,
+              )
+            }
+          }
+        }
+      }
+    }
+  })
+
+  it('meets 3:1 for outlines and accent icons on app surfaces across curated themes', () => {
+    const surfaceRoles = [
+      '--m3-surface',
+      '--m3-surface-container-low',
+      '--m3-surface-container',
+      '--m3-surface-container-high',
+      '--m3-surface-container-highest',
+    ]
+    const nonTextForegroundRoles = [
+      '--m3-outline',
+      '--m3-primary',
+      '--m3-secondary',
+      '--m3-tertiary',
+      '--m3-error',
+    ]
+
+    for (const { seed } of CURATED_PALETTES) {
+      for (const isDark of [false, true]) {
+        for (const contrast of ['standard', 'medium', 'high']) {
+          for (const amoled of isDark ? [false, true] : [false]) {
+            const theme = createMaterialTheme(seed, isDark, contrast, amoled)
+            for (const foreground of nonTextForegroundRoles) {
+              for (const background of surfaceRoles) {
+                assert.ok(
+                  contrastRatio(theme[foreground], theme[background]) >= 3,
+                  `${seed} ${isDark ? 'dark' : 'light'} ${amoled ? 'AMOLED ' : ''}${contrast}: ${foreground} on ${background}`,
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+  })
+
+  it('keeps on-surface text readable on generated surface roles including AMOLED', () => {
+    const pairs = [
+      ['--m3-on-background', '--m3-background'],
+      ['--m3-on-surface', '--m3-background'],
+      ['--m3-on-surface', '--m3-surface'],
+      ['--m3-on-surface', '--m3-surface-container-lowest'],
+      ['--m3-on-surface', '--m3-surface-container-low'],
+      ['--m3-on-surface', '--m3-surface-container'],
+      ['--m3-on-surface', '--m3-surface-container-high'],
+      ['--m3-on-surface', '--m3-surface-container-highest'],
+      ['--m3-on-surface-variant', '--m3-surface-variant'],
+      ['--m3-on-surface-variant', '--m3-surface'],
+      ['--m3-on-surface-variant', '--m3-surface-container-low'],
+      ['--m3-on-surface-variant', '--m3-surface-container'],
+      ['--m3-on-surface-variant', '--m3-surface-container-high'],
+      ['--m3-on-surface-variant', '--m3-surface-container-highest'],
+    ]
+
+    for (const { seed } of CURATED_PALETTES) {
+      for (const isDark of [false, true]) {
+        for (const contrast of ['standard', 'medium', 'high']) {
+          for (const amoled of isDark ? [false, true] : [false]) {
+            const theme = createMaterialTheme(seed, isDark, contrast, amoled)
+            for (const [foreground, background] of pairs) {
+              assert.ok(
+                contrastRatio(theme[foreground], theme[background]) >= 4.5,
+                `${seed} ${isDark ? 'dark' : 'light'} ${amoled ? 'AMOLED ' : ''}${contrast}: ${foreground} on ${background}`,
+              )
+            }
+          }
+        }
+      }
+    }
+  })
+
+  it('keeps semantic success and warning text readable against their generated colors', () => {
+    for (const { seed } of CURATED_PALETTES) {
+      for (const isDark of [false, true]) {
+        for (const contrast of ['standard', 'medium', 'high']) {
+          for (const amoled of isDark ? [false, true] : [false]) {
+            const theme = createMaterialTheme(seed, isDark, contrast, amoled)
+            const minimum = contrast === 'high' ? 7 : contrast === 'medium' ? 5 : 4.5
+
+            for (const status of ['success', 'warning']) {
+              assert.ok(
+                contrastRatio(theme[`--m3-on-${status}`], theme[`--m3-${status}`]) >= minimum,
+                `${seed} ${isDark ? 'dark' : 'light'} ${amoled ? 'AMOLED ' : ''}${contrast}: on-${status} on ${status}`,
+              )
+            }
+          }
         }
       }
     }
@@ -110,5 +232,19 @@ describe('Material 3 Expressive appearance preferences', () => {
   it('exposes 35 distinct expressive shape names', () => {
     assert.equal(M3_EXPRESSIVE_SHAPE_NAMES.length, 35)
     assert.equal(new Set(M3_EXPRESSIVE_SHAPE_NAMES).size, 35)
+  })
+
+  it('generates a normalized clip path for every expressive shape', () => {
+    for (const shape of M3_EXPRESSIVE_SHAPE_NAMES) {
+      const clipPath = materialShapeClipPath(shape)
+      assert.match(clipPath, /^polygon\(/, shape)
+      const points = clipPath.slice('polygon('.length, -1).split(',')
+      assert.equal(points.length, 96, shape)
+      for (const point of points) {
+        const [x, y] = point.trim().replaceAll('%', '').split(/\s+/).map(Number)
+        assert.ok(Number.isFinite(x) && Number.isFinite(y), `${shape}: finite coordinates`)
+        assert.ok(x >= 0 && x <= 100 && y >= 0 && y <= 100, `${shape}: coordinates fit the mask`)
+      }
+    }
   })
 })

@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app'
-import { getMessaging, getToken, onMessage, deleteToken } from 'firebase/messaging'
+import { getMessaging, getToken, onMessage, type MessagePayload } from 'firebase/messaging'
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY!,
@@ -18,65 +18,20 @@ const VAPID_KEY = (process.env.NEXT_PUBLIC_VAPID_KEY || '').trim()
 
 export async function requestFcmToken(registration?: ServiceWorkerRegistration): Promise<string | null> {
   if (!messaging) return null
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return null
 
   try {
-    const permission = await Notification.requestPermission()
-    if (permission !== 'granted') {
-      console.warn('Notification permission denied')
-      return null
-    }
-
-    console.log('FCM Debug: VAPID_KEY length:', VAPID_KEY.length, 'starts with:', VAPID_KEY.substring(0, 5))
-    let token = null
-    try {
-      token = await getToken(messaging, {
-        vapidKey: VAPID_KEY,
-        serviceWorkerRegistration: registration,
-      })
-    } catch (err) {
-      console.warn('Initial getToken failed, attempting recovery...', err)
-      try {
-        await deleteToken(messaging)
-      } catch (deleteErr) {
-        console.warn('deleteToken also failed, user may need to clear site data', deleteErr)
-      }
-      if (registration) {
-        try {
-          const existingSub = await registration.pushManager.getSubscription()
-          if (existingSub) {
-            await existingSub.unsubscribe()
-          }
-        } catch (subErr) {
-          console.warn('Failed to unsubscribe native push manager', subErr)
-        }
-      }
-      token = await getToken(messaging, {
-        vapidKey: VAPID_KEY,
-        serviceWorkerRegistration: registration,
-      })
-    }
-    return token
+    return await getToken(messaging, {
+      vapidKey: VAPID_KEY,
+      serviceWorkerRegistration: registration,
+    })
   } catch (err) {
     console.error('FCM token registration failed:', err)
-    
-    // NUCLEAR OPTION: If it still fails, completely unregister all Service Workers
-    // so the user can just refresh to get a clean slate.
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      try {
-        const registrations = await navigator.serviceWorker.getRegistrations()
-        for (const r of registrations) {
-          await r.unregister()
-        }
-        console.warn('Completely unregistered all Service Workers to fix corrupted state. Please refresh the page.')
-      } catch (e) {
-        console.error('Failed to unregister SW', e)
-      }
-    }
     return null
   }
 }
 
-export function onForegroundMessage(cb: (payload: any) => void) {
+export function onForegroundMessage(cb: (payload: MessagePayload) => void) {
   if (!messaging) return
   onMessage(messaging, cb)
 }

@@ -1,48 +1,60 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useMemo, useRef, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '@/components/ui/MaterialIcons'
 import { createReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
-import { NotificationPrefsForm, useDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
+import { M3DateTimeField } from '@/components/ui/M3DateTimeField'
+import { M3TextField } from '@/components/ui/M3TextField'
+import { M3Button } from '@/components/ui/Button'
+import { NotificationPrefsForm, useDefaultPrefs, useEditableDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
 import { CustomSelect } from '@/components/forms/CustomSelect'
 import { RELATIONSHIP_LABELS, GENDER_OPTIONS } from '@/lib/constants'
+import { isCompleteLocalDateTime } from '@/lib/date-time-local'
+import { applyTemplateNotificationDefaults } from '@/lib/notification-preferences'
 
-export default function NewPersonPage() {
+function NewPersonForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const defaultPrefs = useDefaultPrefs()
-  const [prefsMatrix, setPrefsMatrix] = useState(defaultPrefs)
+  const templateChannels = searchParams.get('channels')
+  const templateLeadTime = searchParams.get('lead_time')
+  const templatePrefs = useMemo(() => applyTemplateNotificationDefaults(
+    defaultPrefs,
+    templateChannels === null ? null : templateChannels.split(',').filter(Boolean),
+    templateLeadTime,
+  ), [defaultPrefs, templateChannels, templateLeadTime])
+  const [prefsMatrix, setPrefsMatrix] = useEditableDefaultPrefs(templatePrefs)
 
-  useEffect(() => { setPrefsMatrix(defaultPrefs) }, [defaultPrefs])
-
-  const [name, setName] = useState('')
+  const [name, setName] = useState(() => searchParams.get('name') ?? '')
   const [birthdate, setBirthdate] = useState('')
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const birthdateFieldRef = useRef<HTMLFieldSetElement>(null)
   const [gender, setGender] = useState('male')
   const [relationship, setRelationship] = useState('friend')
   const [customRelationship, setCustomRelationship] = useState('')
-  const [notes, setNotes] = useState('')
+  const [notes, setNotes] = useState(() => searchParams.get('notes') ?? '')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const params = new URLSearchParams(window.location.search)
-    const nameParam = params.get('name')
-    const notesParam = params.get('notes')
-    if (nameParam) setName(nameParam)
-    if (notesParam) setNotes(notesParam)
-  }, [])
+  const [nameFieldError, setNameFieldError] = useState('')
+  const [birthdateFieldError, setBirthdateFieldError] = useState('')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || !birthdate) {
-      setError('Name and birthdate are required.')
+    if (!name.trim() || !isCompleteLocalDateTime(birthdate)) {
+      setNameFieldError(name.trim() ? '' : 'Enter a name.')
+      setBirthdateFieldError(isCompleteLocalDateTime(birthdate) ? '' : 'Choose the birth date and time.')
+      setError('Name, birthdate, and time are required.')
+      if (!name.trim()) nameInputRef.current?.focus()
+      else if (!isCompleteLocalDateTime(birthdate)) birthdateFieldRef.current?.focus()
       return
     }
+    setNameFieldError('')
+    setBirthdateFieldError('')
     setLoading(true)
     setError('')
     try {
@@ -65,7 +77,6 @@ export default function NewPersonPage() {
         notification_preferences: prefsMatrixToPayload(prefsMatrix),
       })
       router.push('/people')
-      router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create person')
     } finally {
@@ -83,13 +94,13 @@ export default function NewPersonPage() {
         <h1 className="m3-page-title mb-1">Add a person</h1>
         <p className="text-sm text-on-surface-variant mb-8">We&apos;ll track their age, zodiac sign, and days until their next birthday automatically.</p>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit} className="space-y-6">
           {error && (
             <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>
           )}
 
           <section className="m3-card grid gap-5 p-5">
-            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Basic info</h3>
+            <h3 className="m3-type-title-medium text-on-surface">Basic info</h3>
 
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center overflow-hidden shrink-0">
@@ -100,7 +111,7 @@ export default function NewPersonPage() {
                 )}
               </div>
               <div className="flex-1">
-                <label htmlFor="person-avatar" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Avatar</label>
+                <label htmlFor="person-avatar" className="m3-type-label-large mb-2 block text-on-surface-variant">Avatar</label>
                 <input
                   id="person-avatar"
                   type="file"
@@ -123,7 +134,7 @@ export default function NewPersonPage() {
                       } else {
                         setError('Failed to upload image');
                       }
-                    } catch (err) {
+                    } catch {
                       setError('Error uploading image');
                     } finally {
                       setUploadingAvatar(false);
@@ -135,27 +146,17 @@ export default function NewPersonPage() {
             </div>
 
             <div>
-              <label htmlFor="person-name" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Full name *</label>
-              <input
-                id="person-name"
-                type="text"
-                required
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder="Full name"
-                className="m3-field w-full rounded-lg px-4 py-3 text-on-surface placeholder:text-on-surface-variant placeholder:opacity-70"
-              />
+              <M3TextField id="person-name" label="Full name" inputRef={nameInputRef} required value={name} error={nameFieldError || undefined}
+                onInvalid={() => setNameFieldError('Enter a name.')}
+                onChange={e => { setName(e.target.value); if (e.target.value.trim()) setNameFieldError('') }} placeholder="Full name" />
             </div>
 
-            <div>
-              <label htmlFor="person-birthdate" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Birthdate & time *</label>
-              <input id="person-birthdate" type="datetime-local" required value={birthdate} onChange={e => setBirthdate(e.target.value)}
-                className="m3-field w-full rounded-lg px-4 py-3 text-on-surface" />
-            </div>
+            <M3DateTimeField id="person-birthdate" label="Birthdate and time" focusRef={birthdateFieldRef} dateVariant="modal" required value={birthdate} error={birthdateFieldError || undefined}
+              onChange={value => { setBirthdate(value); if (isCompleteLocalDateTime(value)) setBirthdateFieldError('') }} />
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="person-gender" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Gender</label>
+                <label htmlFor="person-gender" className="m3-type-label-large mb-2 block text-on-surface-variant">Gender</label>
                 <CustomSelect
                   id="person-gender"
                   value={gender}
@@ -164,7 +165,7 @@ export default function NewPersonPage() {
                 />
               </div>
               <div>
-                <label htmlFor="person-relationship" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Relationship</label>
+                <label htmlFor="person-relationship" className="m3-type-label-large mb-2 block text-on-surface-variant">Relationship</label>
                 <CustomSelect
                   id="person-relationship"
                   value={relationship}
@@ -176,47 +177,46 @@ export default function NewPersonPage() {
 
             {relationship === 'other' && (
               <div>
-                <label htmlFor="person-custom-relationship" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Custom Relationship</label>
-                <input
+                <M3TextField
                   id="person-custom-relationship"
+                  label="Custom relationship"
                   type="text"
                   required
                   value={customRelationship}
                   onChange={e => setCustomRelationship(e.target.value)}
                   placeholder="Relationship"
-                  className="m3-field w-full rounded-lg px-4 py-3 text-on-surface placeholder:text-on-surface-variant placeholder:opacity-70"
                 />
               </div>
             )}
 
             <div>
-              <label htmlFor="person-notes" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Notes</label>
-              <textarea
-                id="person-notes"
-                value={notes}
-                onChange={e => setNotes(e.target.value)}
-                rows={3}
-                placeholder="Gift ideas, preferences..."
-                className="m3-field w-full resize-none rounded-lg px-4 py-3 text-on-surface placeholder:text-on-surface-variant placeholder:opacity-70"
-              />
+                <M3TextField as="textarea" id="person-notes" label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={3} placeholder="Gift ideas, preferences..." />
             </div>
           </section>
 
-          <section className="m3-card grid gap-5 p-5">
-            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Notification preferences</h3>
+          <section className="grid gap-4">
+            <h3 className="m3-type-title-medium text-on-surface">Notification preferences</h3>
             <p className="text-sm text-on-surface-variant">Saved per person — not shared across your list.</p>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <button
+          <M3Button
             type="submit"
             disabled={loading}
-            className="m3-button w-full disabled:opacity-50"
+            className="w-full"
           >
             {loading ? 'Saving...' : 'Add Person'}
-          </button>
+          </M3Button>
         </form>
       </div>
     </AppShell>
+  )
+}
+
+export default function NewPersonPage() {
+  return (
+    <Suspense fallback={<AppShell title="Add Person"><div className="m3-loading-state" role="status">Loading form…</div></AppShell>}>
+      <NewPersonForm />
+    </Suspense>
   )
 }

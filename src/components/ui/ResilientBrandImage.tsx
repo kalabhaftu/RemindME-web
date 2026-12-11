@@ -1,15 +1,23 @@
 'use client'
 
 import { useState } from 'react'
-import { CreditCard } from 'lucide-react'
+import { CreditCard } from '@/components/ui/MaterialIcons'
 import { ExpressiveShape } from '@/components/ui/ExpressiveShape'
+import { getBrandfetchLogoUrl } from '@/lib/brandfetch'
+import { getNameInitials } from '@/lib/name-initials'
 
-export function ResilientBrandImage({ name, src, size = 'md', fallback = 'icon' }: { name: string; src?: string | null; size?: 'sm' | 'md'; fallback?: 'icon' | 'initials' }) {
-  const [failed, setFailed] = useState(false)
+export function ResilientBrandImage({ name, src, brandDomain, size = 'md', fallback = 'icon' }: { name: string; src?: string | null; brandDomain?: string | null; size?: 'sm' | 'md'; fallback?: 'icon' | 'initials' }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const brandfetchSrc = getBrandfetchLogoUrl(brandDomain)
+  const imageSrc = brandfetchSrc ?? src
+  const imageFailed = imageSrc != null && failedSrc === imageSrc
   const dimensions = size === 'sm' ? 'h-8 w-8' : 'h-10 w-10'
-  const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'R'
-  const imageContent = src && !failed
-    ? <img src={src} alt="" className={`h-full w-full ${fallback === 'initials' ? 'object-cover' : 'object-contain'}`} onError={() => setFailed(true)} />
+  const initials = getNameInitials(name)
+  const imageContent = imageSrc && !imageFailed
+    ? <>
+        {/* eslint-disable-next-line @next/next/no-img-element -- Brandfetch logos must be directly hotlinked; the optimizer would proxy them. */}
+        <img src={imageSrc} alt="" className={`h-full w-full ${fallback === 'initials' ? 'object-cover' : 'object-contain'}`} onError={() => setFailedSrc(imageSrc)} />
+      </>
     : fallback === 'initials'
       ? <span className="text-xs font-semibold">{initials}</span>
       : <CreditCard size={size === 'sm' ? 14 : 17} aria-hidden="true" />

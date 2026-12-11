@@ -1,14 +1,20 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { M3SelectField } from '@/components/ui/M3SelectField'
+
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '@/components/ui/MaterialIcons'
 import { getReminder, updateReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
+import { M3DateTimeField } from '@/components/ui/M3DateTimeField'
+import { M3TextField } from '@/components/ui/M3TextField'
+import { M3Button } from '@/components/ui/Button'
 import { NotificationPrefsForm, prefsMatrixToPayload, PrefsMatrix } from '@/components/forms/NotificationPrefs'
 import { prefsFromItem } from '@/lib/prefs-utils'
 import { RELATIONSHIP_LABELS, GENDER_OPTIONS } from '@/lib/constants'
+import { isCompleteLocalDateTime } from '@/lib/date-time-local'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
 
 export default function EditPersonPage({ params }: { params: Promise<{ id: string }> }) {
@@ -17,6 +23,8 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
   const [prefsMatrix, setPrefsMatrix] = useState<PrefsMatrix | null>(null)
   const [name, setName] = useState('')
   const [birthdate, setBirthdate] = useState('')
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const birthdateFieldRef = useRef<HTMLFieldSetElement>(null)
   const [gender, setGender] = useState('male')
   const [relationship, setRelationship] = useState('friend')
   const [customRelationship, setCustomRelationship] = useState('')
@@ -25,6 +33,8 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [nameFieldError, setNameFieldError] = useState('')
+  const [birthdateFieldError, setBirthdateFieldError] = useState('')
 
   useEffect(() => {
     params.then(({ id }) => {
@@ -51,16 +61,22 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!item || !name.trim() || !birthdate) {
-      setError('Name and birthdate are required.')
+    if (!item || !name.trim() || !isCompleteLocalDateTime(birthdate)) {
+      setNameFieldError(name.trim() ? '' : 'Enter a name.')
+      setBirthdateFieldError(isCompleteLocalDateTime(birthdate) ? '' : 'Choose the birth date and time.')
+      setError('Name, birthdate, and time are required.')
+      if (!name.trim()) nameInputRef.current?.focus()
+      else if (!isCompleteLocalDateTime(birthdate)) birthdateFieldRef.current?.focus()
       return
     }
+    setNameFieldError('')
+    setBirthdateFieldError('')
     setLoading(true)
     setError('')
     try {
       await updateReminder(item.id, {
         name: name.trim(),
-        notes: notes || undefined,
+        notes,
         person_details: {
           birthdate,
           gender: gender as 'male' | 'female' | 'nonbinary' | 'unspecified',
@@ -71,7 +87,6 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
         notification_preferences: prefsMatrix ? prefsMatrixToPayload(prefsMatrix) : [],
       })
       router.push(`/people/${item.id}`)
-      router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update')
     } finally {
@@ -98,10 +113,10 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
 
         <h1 className="m3-page-title mb-8">Edit {item.name}</h1>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit} className="space-y-6">
           {error && <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>}
 
-          <section className="m3-card grid gap-5 p-5">
+          <section className="grid gap-4">
             <div className="flex items-center gap-4 mb-4">
               <div className="w-16 h-16 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center overflow-hidden shrink-0">
                 {avatarUrl ? (
@@ -111,7 +126,7 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
                 )}
               </div>
               <div className="flex-1">
-                <label htmlFor="person-avatar" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Avatar</label>
+                <label htmlFor="person-avatar" className="m3-type-label-large mb-2 block text-on-surface-variant">Avatar</label>
                 <input
                   id="person-avatar"
                   type="file"
@@ -146,66 +161,57 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
             </div>
 
             <div>
-              <label htmlFor="person-name" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Full name *</label>
-              <input id="person-name" type="text" required value={name} onChange={e => setName(e.target.value)}
-                className="m3-field w-full rounded-lg px-4 py-3" />
+              <M3TextField id="person-name" label="Full name" inputRef={nameInputRef} required value={name} error={nameFieldError || undefined}
+                onChange={e => { setName(e.target.value); if (e.target.value.trim()) setNameFieldError('') }} />
             </div>
-            <div>
-              <label htmlFor="person-birthdate" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Birthdate & time *</label>
-              <input id="person-birthdate" type="datetime-local" required value={birthdate} onChange={e => setBirthdate(e.target.value)}
-                className="m3-field w-full rounded-lg px-4 py-3" />
-            </div>
+            <M3DateTimeField id="person-birthdate" label="Birthdate and time" focusRef={birthdateFieldRef} dateVariant="modal" required value={birthdate} error={birthdateFieldError || undefined}
+              onChange={value => { setBirthdate(value); if (isCompleteLocalDateTime(value)) setBirthdateFieldError('') }} />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="person-gender" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Gender</label>
-                <select id="person-gender" value={gender} onChange={e => setGender(e.target.value)}
-                  className="m3-field w-full rounded-lg px-4 py-3">
+                <label htmlFor="person-gender" className="m3-type-label-large mb-2 block text-on-surface-variant">Gender</label>
+                <M3SelectField id="person-gender" value={gender} onChange={e => setGender(e.target.value)}>
                   {GENDER_OPTIONS.map(({ value, label }) => (
                     <option key={value} value={value}>{label}</option>
                   ))}
-                </select>
+                </M3SelectField>
               </div>
               <div>
-                <label htmlFor="person-relationship" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Relationship</label>
-                <select id="person-relationship" value={relationship} onChange={e => setRelationship(e.target.value)}
-                  className="m3-field w-full rounded-lg px-4 py-3">
+                <label htmlFor="person-relationship" className="m3-type-label-large mb-2 block text-on-surface-variant">Relationship</label>
+                <M3SelectField id="person-relationship" value={relationship} onChange={e => setRelationship(e.target.value)}>
                   {Object.entries(RELATIONSHIP_LABELS).map(([key, { label }]) => (
                     <option key={key} value={key}>{label}</option>
                   ))}
-                </select>
+                </M3SelectField>
               </div>
             </div>
 
             {relationship === 'other' && (
               <div>
-                <label htmlFor="person-custom-relationship" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Custom Relationship</label>
-                <input
+                <M3TextField
                   id="person-custom-relationship"
+                  label="Custom relationship"
                   type="text"
                   required
                   value={customRelationship}
                   onChange={e => setCustomRelationship(e.target.value)}
                   placeholder="Relationship"
-                  className="m3-field w-full rounded-lg px-4 py-3 text-on-surface placeholder:text-on-surface-variant placeholder:opacity-70"
                 />
               </div>
             )}
             <div>
-              <label htmlFor="person-notes" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Notes</label>
-              <textarea id="person-notes" value={notes} onChange={e => setNotes(e.target.value)} rows={3}
-                className="m3-field w-full resize-none rounded-lg px-4 py-3" />
+              <M3TextField as="textarea" id="person-notes" label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={3} />
             </div>
           </section>
 
-          <section className="m3-card grid gap-5 p-5">
-            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Notification preferences</h3>
+          <section className="grid gap-4">
+            <h3 className="m3-type-title-medium-emphasized text-on-surface">Notification preferences</h3>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <button type="submit" disabled={loading}
-            className="m3-button w-full disabled:opacity-50">
+          <M3Button type="submit" disabled={loading}
+            className="m3-button w-full">
             {loading ? 'Saving...' : 'Save Changes'}
-          </button>
+          </M3Button>
         </form>
       </div>
     </AppShell>

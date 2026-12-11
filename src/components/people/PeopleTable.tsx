@@ -1,14 +1,17 @@
 'use client'
 
+import { M3SelectField } from '@/components/ui/M3SelectField'
+
 import { useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
-import { Search, Users } from 'lucide-react'
+import { Search, Users } from '@/components/ui/MaterialIcons'
 import Link from 'next/link'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { getAge, getDaysUntilBirthday, getZodiacSign } from '@/utils/computed'
 import { GENDER_LABELS, GENDER_OPTIONS, RELATIONSHIP_LABELS, ZODIAC_META, SortOption } from '@/lib/constants'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
-import { M3List } from '@/components/ui/List'
+import { M3List, M3ListItemLink } from '@/components/ui/List'
+import { M3Button } from '@/components/ui/Button'
 
 type PersonRow = {
   id: string
@@ -23,7 +26,7 @@ type PersonRow = {
   avatarUrl: string
 }
 
-function toPersonRows(items: ReminderItemWithDetails[]): PersonRow[] {
+function toPersonRows(items: ReminderItemWithDetails[], now: Date): PersonRow[] {
   return items
     .filter((item) => item.category === 'person')
     .map((item) => {
@@ -35,9 +38,9 @@ function toPersonRows(items: ReminderItemWithDetails[]): PersonRow[] {
         birthdate: birthdate ?? '',
         gender: person?.gender ?? 'unspecified',
         relationship: person?.relationship ?? 'other',
-        age: birthdate ? getAge(birthdate) : 0,
+        age: birthdate ? getAge(birthdate, now) : 0,
         zodiac: birthdate ? getZodiacSign(birthdate) : 'Unknown',
-        daysToBirthday: birthdate ? getDaysUntilBirthday(birthdate) : 9999,
+        daysToBirthday: birthdate ? getDaysUntilBirthday(birthdate, now) : 9999,
         createdAt: item.created_at,
         avatarUrl: person?.avatar_url ?? '',
       }
@@ -68,16 +71,16 @@ function BirthdayLabel({ row }: { row: PersonRow }) {
   if (!row.birthdate) return <span className="text-on-surface-variant">Birthday not set</span>
   const days = row.daysToBirthday
   const label = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`
-  return <span className="m3-chip" aria-label={`Next birthday ${label}`}>{label}</span>
+  return <span className="m3-chip"><span className="sr-only">Next birthday </span>{label}</span>
 }
 
-export function PeopleTable({ items }: { items: ReminderItemWithDetails[] }) {
+export function PeopleTable({ items, now }: { items: ReminderItemWithDetails[]; now: Date }) {
   const [sort, setSort] = useState<SortOption>('days_asc')
   const [search, setSearch] = useState('')
   const [filterRelationship, setFilterRelationship] = useState('all')
   const [filterGender, setFilterGender] = useState('all')
 
-  const sourceRows = useMemo(() => toPersonRows(items), [items])
+  const sourceRows = useMemo(() => toPersonRows(items, now), [items, now])
   const rows = useMemo(() => {
     let data = sourceRows
     const query = search.trim().toLowerCase()
@@ -97,7 +100,7 @@ export function PeopleTable({ items }: { items: ReminderItemWithDetails[] }) {
     return (
       <section className="m3-card m3-empty-state" aria-labelledby="people-empty-title">
         <Users size={32} strokeWidth={1.8} aria-hidden="true" />
-        <h2 id="people-empty-title">No people yet</h2>
+        <h2 id="people-empty-title" className="m3-type-title-large-emphasized">No people yet</h2>
         <p>Track birthdays, ages, and the people you care about.</p>
       </section>
     )
@@ -106,7 +109,7 @@ export function PeopleTable({ items }: { items: ReminderItemWithDetails[] }) {
   return (
     <section className="space-y-5" aria-label="People list">
       <div className="m3-card grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1.5fr)_minmax(12rem,1fr)_minmax(10rem,1fr)_minmax(13rem,1fr)] xl:items-end">
-        <label className="grid gap-1.5 text-sm font-medium text-on-surface-variant">
+        <label className="grid gap-1.5 m3-type-label-large text-on-surface-variant">
           <span>Search people</span>
           <span className="relative block">
             <Search size={18} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
@@ -115,41 +118,40 @@ export function PeopleTable({ items }: { items: ReminderItemWithDetails[] }) {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Name"
-              className="m3-field w-full ps-10 pe-3"
             />
           </span>
         </label>
 
-        <label className="grid gap-1.5 text-sm font-medium text-on-surface-variant">
+        <label className="grid gap-1.5 m3-type-label-large text-on-surface-variant">
           <span>Relationship</span>
-          <select value={filterRelationship} onChange={(event) => setFilterRelationship(event.target.value)} className="m3-field w-full px-3">
+          <M3SelectField value={filterRelationship} onChange={(event) => setFilterRelationship(event.target.value)}>
             <option value="all">All relationships</option>
             {Object.entries(RELATIONSHIP_LABELS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
-          </select>
+          </M3SelectField>
         </label>
 
-        <label className="grid gap-1.5 text-sm font-medium text-on-surface-variant">
+        <label className="grid gap-1.5 m3-type-label-large text-on-surface-variant">
           <span>Gender</span>
-          <select value={filterGender} onChange={(event) => setFilterGender(event.target.value)} className="m3-field w-full px-3">
+          <M3SelectField value={filterGender} onChange={(event) => setFilterGender(event.target.value)}>
             <option value="all">All genders</option>
             {GENDER_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
+          </M3SelectField>
         </label>
 
-        <label className="grid gap-1.5 text-sm font-medium text-on-surface-variant">
+        <label className="grid gap-1.5 m3-type-label-large text-on-surface-variant">
           <span>Sort by</span>
-          <select value={sort} onChange={(event) => setSort(event.target.value as SortOption)} className="m3-field w-full px-3">
+          <M3SelectField value={sort} onChange={(event) => setSort(event.target.value as SortOption)}>
             {SORT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          </M3SelectField>
         </label>
       </div>
 
       {rows.length === 0 ? (
         <div className="m3-card m3-empty-state" role="status">
           <Search size={28} strokeWidth={1.8} aria-hidden="true" />
-          <h2>No matching people</h2>
+          <h2 className="m3-type-title-large-emphasized">No matching people</h2>
           <p>Try a different name or clear the filters.</p>
-          <button type="button" className="m3-button m3-button-tonal" onClick={clearFilters}>Clear filters</button>
+          <M3Button type="button" variant="tonal" onClick={clearFilters}>Clear filters</M3Button>
         </div>
       ) : (
         <>
@@ -161,7 +163,7 @@ export function PeopleTable({ items }: { items: ReminderItemWithDetails[] }) {
               <table className="w-full border-collapse text-start">
               <caption className="sr-only">People and their next birthdays</caption>
               <thead className="bg-surface-container">
-                <tr className="border-b border-outline-variant text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                <tr className="border-b border-outline-variant m3-type-label-medium-emphasized text-on-surface-variant">
                   <th scope="col" className="px-4 py-3">Person</th>
                   <th scope="col" className="px-4 py-3">Age</th>
                   <th scope="col" className="px-4 py-3">Gender</th>
@@ -191,7 +193,7 @@ export function PeopleTable({ items }: { items: ReminderItemWithDetails[] }) {
                         {zodiac ? <span className="m3-chip"><span aria-hidden="true">{zodiac.glyph}</span>{row.zodiac}</span> : '—'}
                       </td>
                       <td className="px-4 py-3"><BirthdayLabel row={row} /></td>
-                      <td className="px-4 py-3 text-sm text-on-surface-variant">
+                      <td className="m3-type-body-medium px-4 py-3 text-on-surface-variant">
                         {row.birthdate ? format(parseISO(row.birthdate), 'MMMM d, yyyy') : '—'}
                       </td>
                     </tr>
@@ -206,18 +208,16 @@ export function PeopleTable({ items }: { items: ReminderItemWithDetails[] }) {
               const gender = GENDER_LABELS[row.gender]?.label ?? 'Not specified'
               const relationship = RELATIONSHIP_LABELS[row.relationship]?.label ?? RELATIONSHIP_LABELS.other.label
               return (
-                <li key={row.id}>
-                  <Link href={`/people/${row.id}`} className="m3-person-link m3-card flex min-h-24 items-center gap-4 p-4 no-underline transition-colors hover:bg-surface-container-high">
+                <M3ListItemLink key={row.id} href={`/people/${row.id}`} variant="card" className="m3-person-link m3-card m3-interactive-card flex min-h-24 items-center gap-4 p-4 no-underline">
                     <ResilientBrandImage name={row.name} src={row.avatarUrl} size="md" fallback="initials" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-on-surface">{row.name}</span>
-                      <span className="mt-1 block text-sm text-on-surface-variant">
+                      <span className="m3-type-title-medium-emphasized block truncate text-on-surface">{row.name}</span>
+                      <span className="m3-type-body-medium mt-1 block text-on-surface-variant">
                         {row.birthdate ? `${row.age} · ` : ''}{relationship} · {gender}
                       </span>
                       <span className="mt-2 block"><BirthdayLabel row={row} /></span>
                     </span>
-                  </Link>
-                </li>
+                </M3ListItemLink>
               )
             })}
           </M3List>

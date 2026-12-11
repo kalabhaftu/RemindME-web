@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -12,6 +12,11 @@ import { SelectedDayPanel } from '@/components/SelectedDayPanel'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { M3FabMenu } from '@/components/ui/M3FabMenu'
+import { M3Snackbar } from '@/components/ui/M3Snackbar'
+import { useLocalDayClock } from '@/lib/use-local-day-clock'
+import { useRefreshOnReturn } from '@/lib/use-refresh-on-return'
+import { listenForReminderDataChanges } from '@/lib/reminder-realtime'
 
 const QUICK_ADD = [
   { href: '/people/new', label: 'Person', icon: 'person_add' },
@@ -20,38 +25,32 @@ const QUICK_ADD = [
   { href: '/holidays', label: 'Holiday', icon: 'event' },
 ]
 
-export default function DashboardClient({ initialReminders }: { initialReminders: ReminderItemWithDetails[] }) {
-  const [reminders, setReminders] = useState<ReminderItemWithDetails[]>(initialReminders)
+export default function DashboardClient({ initialReminders, initialNow }: { initialReminders: ReminderItemWithDetails[]; initialNow: string }) {
+  const reminders = initialReminders
   const [filter, setFilter] = useState<'3d' | '7d' | 'month' | 'all'>('7d')
-  const [calendarMonth, setCalendarMonth] = useState(() => new Date())
+  const dashboardNow = useLocalDayClock(initialNow)
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date(initialNow))
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined)
   const [calendarView, setCalendarView] = useState<CalendarView>('month')
   const [toast, setToast] = useState<{message: string, type: 'success' | 'error'} | null>(null)
 
-  const supabaseRef = useRef<ReturnType<typeof createBrowserClient> | null>(null)
-  if (!supabaseRef.current) {
-    supabaseRef.current = createBrowserClient(
+  const supabase = useMemo(() => createBrowserClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    )
-  }
-  const supabase = supabaseRef.current
+    ), [])
   const router = useRouter()
-
-  useEffect(() => { setReminders(initialReminders) }, [initialReminders])
+  useRefreshOnReturn(() => router.refresh())
 
   useEffect(() => {
-    const channel = supabase
-      .channel('public:reminder_items')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'reminder_items' }, () => router.refresh())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'person_details' }, () => router.refresh())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'subscription_details' }, () => router.refresh())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'task_details' }, () => router.refresh())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'holiday_details' }, () => router.refresh())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'escalation_state' }, () => router.refresh())
-      .subscribe()
+    const channel = listenForReminderDataChanges(
+      supabase.channel('public:reminder_items'),
+      () => router.refresh(),
+    )
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') router.refresh()
+      })
     return () => { supabase.removeChannel(channel) }
-  }, [router])
+  }, [router, supabase])
 
   const markDone = async (id: string, occurrenceDate: string) => {
     const { error } = await supabase.from('escalation_state').upsert({
@@ -60,22 +59,24 @@ export default function DashboardClient({ initialReminders }: { initialReminders
       marked_done_at: new Date().toISOString()
     }, { onConflict: 'reminder_item_id, occurrence_date' })
     if (error) showToast('Error marking done: ' + error.message, 'error')
-    else showToast('Marked as done', 'success')
+    else {
+      showToast('Marked as done', 'success')
+      router.refresh()
+    }
   }
 
   const showToast = (message: string, type: 'success' | 'error') => {
     setToast({ message, type })
-    setTimeout(() => setToast(null), 3000)
   }
 
   const calendarOccurrences = useMemo(() => {
     const cStart = startOfWeek(startOfMonth(calendarMonth))
     const cEnd = endOfWeek(endOfMonth(calendarMonth))
-    return generateOccurrences(reminders, cStart, cEnd)
-  }, [reminders, calendarMonth])
+    return generateOccurrences(reminders, cStart, cEnd, dashboardNow)
+  }, [reminders, calendarMonth, dashboardNow])
 
   const upcomingOccurrences = useMemo(() => {
-    const today = new Date()
+    const today = new Date(dashboardNow)
     today.setHours(0,0,0,0)
     
     let end: Date;
@@ -90,9 +91,9 @@ export default function DashboardClient({ initialReminders }: { initialReminders
     }
     end.setHours(23,59,59,999)
 
-    const occs = generateOccurrences(reminders, today, end)
+    const occs = generateOccurrences(reminders, today, end, dashboardNow)
     return occs.filter(o => o.status === 'today' || o.status === 'upcoming' || o.status === 'completed-past' || o.status === 'missed-past')
-  }, [reminders, filter])
+  }, [reminders, filter, dashboardNow])
 
   const selectedDayOccurrences = useMemo(() => {
     if (!selectedDate) return []
@@ -100,8 +101,8 @@ export default function DashboardClient({ initialReminders }: { initialReminders
     start.setHours(0,0,0,0)
     const end = new Date(selectedDate)
     end.setHours(23,59,59,999)
-    return generateOccurrences(reminders, start, end)
-  }, [reminders, selectedDate])
+    return generateOccurrences(reminders, start, end, dashboardNow)
+  }, [reminders, selectedDate, dashboardNow])
 
   const stats = useMemo(() => ({
     people: reminders.filter(r => r.category === 'person').length,
@@ -113,7 +114,7 @@ export default function DashboardClient({ initialReminders }: { initialReminders
     <AppShell title="Home">
       <div className="m3-dashboard-intro">
         <div>
-          <p className="m3-overline">Your reminders</p>
+          <p className="m3-eyebrow m3-type-label-large-emphasized">Your reminders</p>
           <h1 className="m3-page-title">Stay close to what matters</h1>
         </div>
       </div>
@@ -124,7 +125,7 @@ export default function DashboardClient({ initialReminders }: { initialReminders
           { href: '/subscriptions', label: 'Subscriptions', count: stats.subs, icon: 'credit_card', tone: 'secondary' },
           { href: '/tasks', label: 'Tasks', count: stats.tasks, icon: 'task_alt', tone: 'tertiary' },
         ].map(({ href, label, count, icon, tone }) => (
-          <Link key={href} href={href} className={`m3-stat-card m3-stat-card-${tone}`}>
+          <Link key={href} href={href} className={`m3-stat-card m3-interactive-card m3-stat-card-${tone}`}>
             <span className="m3-stat-icon"><MaterialSymbol name={icon} size={24} weight={500} /></span>
             <span className="m3-stat-copy">
               <span className="m3-stat-count">{count}</span>
@@ -135,7 +136,7 @@ export default function DashboardClient({ initialReminders }: { initialReminders
       </section>
 
       <section className="m3-quick-actions" aria-label="Create a reminder">
-        <h2 className="m3-section-kicker">Quick add</h2>
+        <h2 className="m3-section-kicker m3-type-title-medium-emphasized">Quick add</h2>
         <div className="m3-quick-action-list">
           {QUICK_ADD.map(({ href, label, icon }) => (
             <Link key={href} href={href} className="m3-button m3-button-outlined m3-quick-action">
@@ -146,17 +147,20 @@ export default function DashboardClient({ initialReminders }: { initialReminders
         </div>
       </section>
 
+      <M3FabMenu />
+
       <div className="m3-dashboard-grid">
         <section className="m3-dashboard-upcoming" aria-labelledby="upcoming-heading">
           <div className="m3-section-heading-row">
             <div>
-              <p className="m3-overline">What’s next</p>
+              <p className="m3-eyebrow m3-type-label-large-emphasized">What’s next</p>
               <h2 id="upcoming-heading" className="m3-section-heading">Upcoming reminders</h2>
             </div>
           </div>
           <UpcomingPanel
             filter={filter}
             setFilter={setFilter}
+            now={dashboardNow}
             occurrences={upcomingOccurrences}
             onMarkDone={markDone}
             onSnoozed={() => router.refresh()}
@@ -187,11 +191,7 @@ export default function DashboardClient({ initialReminders }: { initialReminders
         </aside>
       </div>
 
-      {toast && (
-        <div className={`m3-toast${toast.type === 'error' ? ' m3-toast-error' : ' m3-toast-success'}`} role={toast.type === 'error' ? 'alert' : 'status'} aria-live={toast.type === 'error' ? 'assertive' : 'polite'}>
-          {toast.message}
-        </div>
-      )}
+      <M3Snackbar message={toast?.message ?? ''} tone={toast?.type ?? 'info'} onDismiss={() => setToast(null)} />
     </AppShell>
   )
 }

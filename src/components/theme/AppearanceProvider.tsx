@@ -110,7 +110,8 @@ function resolvedSystemDark() {
 function serializeAppearance(preferences: AppearancePreferences) {
   const systemDark = resolvedSystemDark()
   const tokens = applyAppearance(preferences, systemDark)
-  return JSON.stringify({ ...preferences, themeTokens: tokens })
+  const isDark = preferences.mode === 'amoled' || preferences.mode === 'dark' || (preferences.mode === 'system' && systemDark)
+  return JSON.stringify({ ...preferences, themeTokens: tokens, themeIsDark: isDark })
 }
 
 export function AppearanceProvider({ children }: { children: React.ReactNode }) {
@@ -125,8 +126,10 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
 
   useLayoutEffect(() => {
     const themeTokens = applyAppearance(preferences, systemDark)
+    const isDark = preferences.mode === 'amoled' || preferences.mode === 'dark' || (preferences.mode === 'system' && systemDark)
+    document.documentElement.removeAttribute('data-appearance-pending')
     try {
-      window.localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify({ ...preferences, themeTokens }))
+      window.localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify({ ...preferences, themeTokens, themeIsDark: isDark }))
     } catch {
       // The applied theme still works when local storage is unavailable.
     }

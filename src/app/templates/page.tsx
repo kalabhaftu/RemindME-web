@@ -1,13 +1,19 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { M3SelectField } from '@/components/ui/M3SelectField'
+
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { AppShell } from '@/components/AppShell'
+import { M3Button, M3IconButton } from '@/components/ui/Button'
 import { EmptyState } from '@/components/EmptyState'
-import { Plus, Trash2, CheckSquare, User, RefreshCw, Gift, Copy, FileQuestion } from 'lucide-react'
+import { Plus, Trash2, CheckSquare, User, RefreshCw, Gift, Copy, FileQuestion } from '@/components/ui/MaterialIcons'
 import { useRouter } from 'next/navigation'
 import { Modal } from '@/components/ui/Modal'
 import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
+import { M3TextField } from '@/components/ui/M3TextField'
+import { CHANNELS, LEAD_TIME_OPTIONS } from '@/lib/constants'
+import { CustomCheckbox } from '@/components/forms/CustomCheckbox'
 
 type Template = {
   id: string
@@ -17,7 +23,6 @@ type Template = {
   color_accent: string | null
   notes_template: string | null
   recurrence_frequency: string
-  recurrence_ends: string
   default_lead_time: string
   default_channels: string[]
   created_at: string
@@ -31,6 +36,9 @@ export default function TemplatesPage() {
   const [newName, setNewName] = useState('')
   const [newCategory, setNewCategory] = useState('task')
   const [newNotes, setNewNotes] = useState('')
+  const [newFrequency, setNewFrequency] = useState('none')
+  const [newLeadTime, setNewLeadTime] = useState('at_time')
+  const [newChannels, setNewChannels] = useState<string[]>(['in_app'])
   const [loadError, setLoadError] = useState('')
   const [createError, setCreateError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -42,11 +50,7 @@ export default function TemplatesPage() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   ))
 
-  useEffect(() => {
-    loadTemplates()
-  }, [])
-
-  const loadTemplates = async () => {
+  const loadTemplates = useCallback(async () => {
     setLoading(true)
     setLoadError('')
     try {
@@ -65,7 +69,12 @@ export default function TemplatesPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- This starts the initial Supabase load; its loading and error state are part of the request lifecycle.
+    void loadTemplates()
+  }, [loadTemplates])
 
   const createTemplate = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -80,12 +89,17 @@ export default function TemplatesPage() {
         name: newName.trim(),
         category: newCategory,
         notes_template: newNotes || null,
-        default_channels: ['in_app'],
+        recurrence_frequency: newFrequency,
+        default_lead_time: newLeadTime,
+        default_channels: newChannels,
       })
       if (error) throw error
       setShowCreate(false)
       setNewName('')
       setNewNotes('')
+      setNewFrequency('none')
+      setNewLeadTime('at_time')
+      setNewChannels(['in_app'])
       setFeedback('Template created.')
       await loadTemplates()
     } catch (error) {
@@ -114,6 +128,12 @@ export default function TemplatesPage() {
     const query = new URLSearchParams()
     if (template.name) query.set('name', template.name)
     if (template.notes_template) query.set('notes', template.notes_template)
+    if (template.category === 'task' || template.category === 'subscription') {
+      query.set('frequency', template.recurrence_frequency || (template.category === 'subscription' ? 'monthly' : 'none'))
+      query.set('ends', 'never')
+    }
+    query.set('lead_time', template.default_lead_time || 'at_time')
+    query.set('channels', (template.default_channels ?? []).join(','))
     const qs = query.toString() ? `?${query.toString()}` : ''
 
     switch (template.category) {
@@ -153,19 +173,19 @@ export default function TemplatesPage() {
     <AppShell
       title="Templates"
       action={
-        <button
+        <M3Button
           onClick={() => setShowCreate(true)}
           type="button"
           className="m3-button m3-add-button m3-template-add"
           aria-label="New template"
         >
           <Plus size={18} aria-hidden="true" /> <span>New</span>
-        </button>
+        </M3Button>
       }
     >
       <div className="m3-page-stack m3-template-page">
         <div>
-          <p className="m3-overline">Reuse your setup</p>
+          <p className="m3-eyebrow m3-type-label-large-emphasized">Reuse your setup</p>
           <h1 className="m3-page-title">Templates</h1>
         </div>
         {feedback && <p className="m3-inline-feedback" role="status" aria-live="polite">{feedback}</p>}
@@ -178,7 +198,7 @@ export default function TemplatesPage() {
           <div className="m3-state-panel" role="alert">
             <FileQuestion size={24} aria-hidden="true" />
             <p>{loadError}</p>
-            <button type="button" className="m3-button m3-button-outlined" onClick={loadTemplates}>Try again</button>
+            <M3Button type="button" variant="outlined" onClick={loadTemplates}>Try again</M3Button>
           </div>
         ) : templates.length === 0 ? (
           <div className="m3-card">
@@ -189,29 +209,34 @@ export default function TemplatesPage() {
             <article key={t.id} className="m3-card m3-template-row">
               <span className="m3-template-icon" aria-hidden="true">{categoryIcon(t.category)}</span>
               <div className="m3-template-copy">
-                <h2>{t.name}</h2>
+                <h2 className="m3-type-title-medium-emphasized">{t.name}</h2>
                 <p>
-                  {t.category} &middot; {t.recurrence_frequency}
+                  {t.category.replace('_', ' ')} · {t.category === 'person' || t.category === 'custom_holiday'
+                    ? 'Yearly'
+                    : t.recurrence_frequency === 'none' ? 'Once' : t.recurrence_frequency}
+                </p>
+                <p className="m3-template-notes">
+                  Remind {t.default_lead_time?.replace('_', ' ') ?? 'at time'} · {(t.default_channels ?? []).length ? t.default_channels.join(', ').replaceAll('_', ' ') : 'no channels'}
                 </p>
                 {t.notes_template && <p className="m3-template-notes">{t.notes_template}</p>}
               </div>
               <div className="m3-template-actions">
-                <button
+                <M3Button
                   type="button"
                   onClick={() => applyTemplate(t)}
-                  className="m3-button m3-button-tonal"
+                  variant="tonal"
                   aria-label={`Use ${t.name} template`}
                 >
                   <Copy size={17} aria-hidden="true" /> Use
-                </button>
-                <button
+                </M3Button>
+                <M3IconButton
                   type="button"
                   onClick={() => setDeleteTarget(t)}
-                  className="m3-icon-button m3-template-delete"
+                  className="m3-template-delete"
                   aria-label={`Delete ${t.name} template`}
                 >
                   <Trash2 size={18} aria-hidden="true" />
-                </button>
+                </M3IconButton>
               </div>
             </article>
           ))
@@ -219,48 +244,102 @@ export default function TemplatesPage() {
       </div>
 
       {showCreate && (
-        <Modal isOpen={showCreate} onClose={() => { setShowCreate(false); setCreateError('') }} title="New template">
+        <Modal isOpen={showCreate} onClose={() => { setShowCreate(false); setCreateError('') }} title="New template" variant="responsive">
             <form onSubmit={createTemplate} className="space-y-4">
-              <div>
-                <label htmlFor="template-name" className="m3-form-label">Name</label>
-                <input
-                  id="template-name"
-                  type="text"
-                  required
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  className="m3-field w-full px-4 py-3 text-sm"
-                  placeholder="e.g., Monthly Bills"
-                />
-              </div>
+              <M3TextField
+                id="template-name"
+                label="Name"
+                type="text"
+                required
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="e.g., Monthly Bills"
+              />
               <div>
                 <label htmlFor="template-category" className="m3-form-label">Category</label>
-                <select
+                <M3SelectField
                   id="template-category"
                   value={newCategory}
-                  onChange={(e) => setNewCategory(e.target.value)}
-                  className="m3-field w-full px-4 py-3 text-sm"
+                  onChange={(e) => {
+                    const category = e.target.value
+                    setNewCategory(category)
+                    if (category === 'person' || category === 'custom_holiday') {
+                      setNewFrequency('yearly')
+                    } else if (category === 'subscription') {
+                      setNewFrequency((current) => current === 'weekly' || current === 'yearly' ? current : 'monthly')
+                    } else {
+                      setNewFrequency('none')
+                    }
+                  }}
                 >
                   <option value="task">Task</option>
                   <option value="person">Person</option>
                   <option value="subscription">Subscription</option>
                   <option value="custom_holiday">Event</option>
-                </select>
+                </M3SelectField>
               </div>
-              <div>
-                <label htmlFor="template-notes" className="m3-form-label">Default notes</label>
-                <textarea
-                  id="template-notes"
-                  value={newNotes}
-                  onChange={(e) => setNewNotes(e.target.value)}
-                  rows={2}
-                  className="m3-field w-full resize-y px-4 py-3 text-sm"
-                />
-              </div>
+              {(newCategory === 'task' || newCategory === 'subscription') && <div className="grid gap-4 sm:grid-cols-2">
+                <label htmlFor="template-frequency" className="grid gap-2 m3-type-label-large text-on-surface">
+                  Repeat
+                  <M3SelectField
+                    id="template-frequency"
+                    value={newFrequency}
+                    onChange={(event) => {
+                      const frequency = event.target.value
+                      setNewFrequency(frequency)
+                    }}
+                  >
+                    {newCategory === 'task' && <option value="none">Once</option>}
+                    {newCategory === 'task' && <option value="daily">Daily</option>}
+                    {newCategory === 'task' && <option value="weekly">Weekly</option>}
+                    {newCategory === 'subscription' && <option value="weekly">Weekly</option>}
+                    {newCategory === 'task' && <option value="monthly">Monthly</option>}
+                    {newCategory === 'subscription' && <option value="monthly">Monthly</option>}
+                    {newCategory === 'task' && <option value="yearly">Yearly</option>}
+                    {newCategory === 'subscription' && <option value="yearly">Yearly</option>}
+                  </M3SelectField>
+                </label>
+                {newFrequency !== 'none' && <p className="m3-dialog-description sm:col-span-2">
+                  This template saves the repeat schedule. Choose a stop date or number of repeats after you use it.
+                </p>}
+              </div>}
+              <label htmlFor="template-lead-time" className="grid gap-2 m3-type-label-large text-on-surface">
+                Default reminder timing
+                <M3SelectField
+                  id="template-lead-time"
+                  value={newLeadTime}
+                  onChange={(event) => setNewLeadTime(event.target.value)}
+                >
+                  {LEAD_TIME_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </M3SelectField>
+              </label>
+              <fieldset className="grid gap-2 border-0 p-0">
+                <legend className="m3-type-label-large text-on-surface">Default notification channels</legend>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                  {CHANNELS.map((channel) => (
+                    <CustomCheckbox
+                      key={channel}
+                      checked={newChannels.includes(channel)}
+                      label={channel.replace('_', ' ').replace(/^./, (letter) => letter.toUpperCase())}
+                      onChange={(checked) => setNewChannels((current) => checked
+                        ? [...current, channel]
+                        : current.filter((value) => value !== channel))}
+                    />
+                  ))}
+                </div>
+              </fieldset>
+              <M3TextField
+                as="textarea"
+                id="template-notes"
+                label="Default notes"
+                value={newNotes}
+                onChange={(e) => setNewNotes(e.target.value)}
+                rows={2}
+              />
               {createError && <p className="m3-form-error" role="alert">{createError}</p>}
               <div className="m3-dialog-actions">
-                <button type="button" onClick={() => setShowCreate(false)} className="m3-button m3-button-text">Cancel</button>
-                <button type="submit" disabled={busy} className="m3-button">{busy ? 'Creating…' : 'Create template'}</button>
+                <M3Button type="button" variant="text" onClick={() => setShowCreate(false)}>Cancel</M3Button>
+                <M3Button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create template'}</M3Button>
               </div>
             </form>
         </Modal>
@@ -269,8 +348,8 @@ export default function TemplatesPage() {
       <Modal isOpen={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} title="Delete template?" descriptionId="template-delete-description">
         <p id="template-delete-description" className="m3-dialog-description">Delete “{deleteTarget?.name}”? This only removes the template; reminders already created from it stay in your account.</p>
         <div className="m3-dialog-actions">
-          <button type="button" className="m3-button m3-button-text" onClick={() => setDeleteTarget(null)}>Cancel</button>
-          <button type="button" className="m3-button m3-button-danger" disabled={busy || !deleteTarget} onClick={() => deleteTarget && deleteTemplate(deleteTarget.id)}>{busy ? 'Deleting…' : 'Delete template'}</button>
+          <M3Button type="button" variant="text" onClick={() => setDeleteTarget(null)}>Cancel</M3Button>
+          <M3Button type="button" variant="danger" disabled={busy || !deleteTarget} onClick={() => deleteTarget && deleteTemplate(deleteTarget.id)}>{busy ? 'Deleting…' : 'Delete template'}</M3Button>
         </div>
       </Modal>
     </AppShell>

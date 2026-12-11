@@ -9,7 +9,7 @@ export function getEditHref(item: ReminderItemWithDetails): string {
     case 'task':
       return `/tasks/${item.id}/edit`
     case 'custom_holiday':
-      return '/holidays'
+      return `/holidays/${item.id}/edit`
     default:
       return '/'
   }

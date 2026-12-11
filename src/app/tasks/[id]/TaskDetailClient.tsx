@@ -2,15 +2,17 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Trash2, CheckCircle2, Calendar, AlertTriangle } from 'lucide-react'
+import { ArrowLeft, Trash2, CheckCircle2, Calendar, AlertTriangle } from '@/components/ui/MaterialIcons'
 import { useState } from 'react'
 import { AppShell } from '@/components/AppShell'
 import { Modal } from '@/components/ui/Modal'
 import { TagPill } from '@/components/ui/TagPill'
 import { ReminderItemWithDetails, deleteReminder } from '@/app/actions/reminders'
 import { DynamicIcon } from '@/components/DynamicIcon'
+import { M3MasterDetail } from '@/components/ui/M3MasterDetail'
+import { M3Button, M3IconButton } from '@/components/ui/Button'
 
-export function TaskDetailClient({ item }: { item: ReminderItemWithDetails }) {
+export function TaskDetailClient({ item, items }: { item: ReminderItemWithDetails; items: ReminderItemWithDetails[] }) {
   const router = useRouter()
   
   const [isDeleting, setIsDeleting] = useState(false)
@@ -22,7 +24,6 @@ export function TaskDetailClient({ item }: { item: ReminderItemWithDetails }) {
     try {
       await deleteReminder(item.id)
       router.push('/tasks')
-      router.refresh()
     } catch {
       setIsPending(false)
     }
@@ -34,8 +35,9 @@ export function TaskDetailClient({ item }: { item: ReminderItemWithDetails }) {
 
   return (
     <AppShell title={item.name}>
-      <div className="mx-auto grid w-full max-w-3xl gap-5">
-        <Link href="/tasks" className="inline-flex min-h-11 items-center gap-2 text-sm text-on-surface-variant hover:text-on-surface transition-colors">
+      <M3MasterDetail category="task" items={items} selectedId={item.id}>
+      <div className="m3-master-detail-main mx-auto grid w-full max-w-3xl gap-5">
+        <Link href="/tasks" className="m3-master-detail-back inline-flex min-h-11 items-center gap-2 text-sm text-on-surface-variant hover:text-on-surface transition-colors">
           <ArrowLeft size={16} /> Back to Tasks
         </Link>
 
@@ -57,22 +59,22 @@ export function TaskDetailClient({ item }: { item: ReminderItemWithDetails }) {
               <Link href={`/tasks/${item.id}/edit`} className="m3-button m3-button-outlined">
                 Edit
               </Link>
-              <button type="button" onClick={() => setIsDeleting(true)} className="m3-icon-button text-error" aria-label={`Delete ${item.name}`} title="Delete">
+              <M3IconButton type="button" onClick={() => setIsDeleting(true)} className="text-error" aria-label={`Delete ${item.name}`} title="Delete">
                 <Trash2 size={18} />
-              </button>
+              </M3IconButton>
             </div>
           </header>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="rounded-2xl bg-surface-container-low p-4">
-              <div className="m3-overline">Type</div>
+              <div className="m3-detail-label">Type</div>
               <div className="mt-2 flex items-center gap-2 text-sm capitalize text-on-surface">
                 <Calendar size={16} className="text-on-surface-variant" aria-hidden="true" />
                 {isOneOff ? 'One-off Task' : `Repeating (${rr?.frequency})`}
               </div>
             </div>
             <div className="rounded-2xl bg-surface-container-low p-4">
-              <div className="m3-overline">Status</div>
+              <div className="m3-detail-label">Status</div>
               <div className="mt-2">
                 <TagPill color="var(--m3-secondary-container)">Pending</TagPill>
               </div>
@@ -81,14 +83,14 @@ export function TaskDetailClient({ item }: { item: ReminderItemWithDetails }) {
 
           {item.notes && (
             <div>
-              <h2 className="m3-overline mb-2">Notes</h2>
-              <p className="text-sm leading-relaxed text-on-surface-variant">{item.notes}</p>
+              <h2 className="m3-section-title mb-2">Notes</h2>
+              <p className="m3-type-body-medium text-on-surface-variant">{item.notes}</p>
             </div>
           )}
 
           {item.notification_preferences && item.notification_preferences.length > 0 && (
             <div>
-              <h2 className="m3-overline mb-2">Notifications</h2>
+              <h2 className="m3-section-title mb-2">Notifications</h2>
               <div className="flex flex-wrap gap-2">
                 {item.notification_preferences.filter(p => p.enabled).map(p => (
                   <TagPill key={p.channel} color="var(--m3-primary-container)">
@@ -100,6 +102,7 @@ export function TaskDetailClient({ item }: { item: ReminderItemWithDetails }) {
           )}
         </section>
       </div>
+      </M3MasterDetail>
 
       <Modal isOpen={isDeleting} onClose={() => setIsDeleting(false)} title="Confirm Delete" descriptionId="task-delete-description task-delete-warning">
         <div className="flex flex-col items-center text-center space-y-4">
@@ -111,20 +114,23 @@ export function TaskDetailClient({ item }: { item: ReminderItemWithDetails }) {
             <p id="task-delete-warning" className="mt-1 text-sm text-on-surface-variant">This action cannot be undone.</p>
           </div>
           <div className="flex gap-3 w-full mt-4">
-            <button 
+            <M3Button
               type="button"
               onClick={() => setIsDeleting(false)}
-              className="m3-button m3-button-outlined flex-1"
+              variant="outlined"
+              className="flex-1"
             >
               Cancel
-            </button>
-            <button 
+            </M3Button>
+            <M3Button
+              type="button"
               disabled={isPending}
               onClick={handleDelete}
-              className="m3-button m3-button-danger flex-1"
+              variant="danger"
+              className="flex-1"
             >
               {isPending ? 'Deleting...' : 'Delete'}
-            </button>
+            </M3Button>
           </div>
         </div>
       </Modal>

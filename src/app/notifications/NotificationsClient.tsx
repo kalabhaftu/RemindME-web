@@ -1,17 +1,17 @@
 'use client'
 
 import { useState, useMemo, type ReactNode } from 'react'
-import Link from 'next/link'
 import { format, addDays, isToday, isTomorrow, startOfDay, endOfDay } from 'date-fns'
-import { CheckCheck, Check } from 'lucide-react'
+import { CheckCheck, Check } from '@/components/ui/MaterialIcons'
 import { AppShell } from '@/components/AppShell'
 import { EmptyState } from '@/components/EmptyState'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { generateOccurrences, ReminderOccurrence } from '@/utils/computed-fields'
 import { getEditHref } from '@/lib/edit-links'
 import { cn } from '@/lib/cn'
-import { M3List } from '@/components/ui/List'
+import { M3List, M3ListItem, M3ListItemLink } from '@/components/ui/List'
 import { M3Tabs } from '@/components/ui/Tabs'
+import { M3Button, M3IconButton } from '@/components/ui/Button'
 
 type InAppNotification = {
   id: string
@@ -55,22 +55,20 @@ function OccurrenceSection({ title, items }: { title: string; items: ReminderOcc
   if (items.length === 0) return null
   return (
     <section className="grid gap-3" aria-label={title}>
-      <h3 className="m3-overline">{title}</h3>
+      <h3 className="m3-section-title">{title}</h3>
       <M3List className="grid gap-2">
         {items.map((occ, index) => (
-          <li key={`${occ.item.id}-${index}`}>
-            <Link href={getEditHref(occ.item)} className="m3-card flex items-center justify-between gap-4 p-4 transition-colors hover:bg-surface-container-high">
+          <M3ListItemLink key={`${occ.item.id}-${index}`} href={getEditHref(occ.item)} variant="card" className="m3-card m3-interactive-card flex items-center justify-between gap-4 p-4">
               <span className="min-w-0">
-                <span className="block truncate font-semibold text-on-surface">{occ.item.name}</span>
-                <span className="mt-1 block text-sm capitalize text-on-surface-variant">
+                <span className="m3-type-title-medium-emphasized block truncate text-on-surface">{occ.item.name}</span>
+                <span className="m3-type-body-medium mt-1 block capitalize text-on-surface-variant">
                   {occ.item.category.replace('_', ' ')} · {format(occ.date, 'MMM d, yyyy')}
                 </span>
               </span>
               <span className={cn('m3-chip shrink-0', occ.status === 'today' && 'bg-primary-container text-on-primary-container')}>
                 {occ.status === 'today' ? 'Today' : format(occ.date, 'EEE')}
               </span>
-            </Link>
-          </li>
+          </M3ListItemLink>
         ))}
       </M3List>
     </section>
@@ -156,9 +154,9 @@ export function NotificationsClient({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <M3Tabs className="w-fit" aria-label="Notification views" idPrefix="notifications" value={tab} options={tabs} onChange={setTab} />
           {tab === 'in_app' && unread > 0 && (
-            <button type="button" disabled={busyId === 'all'} onClick={markAllRead} className="m3-button m3-button-text">
+            <M3Button type="button" variant="text" disabled={busyId === 'all'} onClick={markAllRead}>
               <CheckCheck size={18} aria-hidden="true" /> {busyId === 'all' ? 'Updating…' : 'Mark all read'}
-            </button>
+            </M3Button>
           )}
         </div>
 
@@ -181,23 +179,29 @@ export function NotificationsClient({
           {notifications.length === 0 ? (
             <div className="m3-card"><EmptyState kind="notifications" message="No in-app notifications yet." /></div>
           ) : (
-            <M3List className="grid gap-2" aria-label="In-app notifications">
+            <M3List variant="segmented" aria-label="In-app notifications">
               {notifications.map((notification) => (
-                <li key={notification.id} className={`m3-card flex min-w-0 items-start justify-between gap-4 p-4${notification.read_at ? '' : ' border-primary/40 bg-primary-container/20'}`}>
-                  <div className="min-w-0 flex-1">
-                    <h2 className={`truncate font-semibold ${notification.read_at ? 'text-on-surface-variant' : 'text-on-surface'}`}>{notification.title}</h2>
-                    {notification.body && <p className="mt-1 text-sm text-on-surface-variant">{notification.body}</p>}
-                    <time className="mt-2 block text-xs text-on-surface-variant" dateTime={notification.created_at}>
-                      {format(new Date(notification.created_at), 'MMM d, yyyy · HH:mm')}
-                    </time>
-                  </div>
-                  {!notification.read_at && (
-                    <button type="button" disabled={busyId === notification.id} onClick={() => markAsRead(notification.id)}
-                      className="m3-icon-button shrink-0" aria-label={`Mark ${notification.title} as read`}>
-                      <Check size={19} aria-hidden="true" />
-                    </button>
+                <M3ListItem key={notification.id}
+                  lines={notification.body ? 3 : 2}
+                  className={`min-w-0 items-start${notification.read_at ? '' : ' border-primary/40 bg-primary-container/20'}`}
+                  headline={<span className={`m3-type-title-medium-emphasized truncate ${notification.read_at ? 'text-on-surface-variant' : 'text-on-surface'}`}>{notification.title}</span>}
+                  supportingText={(
+                    <>
+                      {notification.body && <span className="m3-type-body-medium block text-on-surface-variant">{notification.body}</span>}
+                      <time className="m3-type-label-medium mt-2 block text-on-surface-variant" dateTime={notification.created_at}>
+                        {format(new Date(notification.created_at), 'MMM d, yyyy · HH:mm')}
+                      </time>
+                    </>
                   )}
-                </li>
+                  trailing={!notification.read_at ? (
+                    <M3IconButton type="button" size="m" disabled={busyId === notification.id} onClick={() => markAsRead(notification.id)}
+                      className="shrink-0" aria-label={`Mark ${notification.title} as read`}>
+                      <Check size={19} aria-hidden="true" />
+                    </M3IconButton>
+                  ) : undefined}
+                >
+                  {null}
+                </M3ListItem>
               ))}
             </M3List>
           )}

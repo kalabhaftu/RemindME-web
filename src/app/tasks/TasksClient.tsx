@@ -6,16 +6,22 @@ import { useRouter } from 'next/navigation'
 import { AppShell, AddButton } from '@/components/AppShell'
 import { TasksTable } from '@/components/tasks/TasksTable'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
+import { useRefreshOnReturn } from '@/lib/use-refresh-on-return'
+import { listenForReminderDataChanges } from '@/lib/reminder-realtime'
 
 export function TasksClient({ initialItems }: { initialItems: ReminderItemWithDetails[] }) {
   const router = useRouter()
+  useRefreshOnReturn(() => router.refresh())
   const supabase = useMemo(() => createBrowserClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
     ), [])
 
   useEffect(() => {
-    const ch = supabase.channel('tasks').on('postgres_changes', { event: '*', schema: 'public', table: 'reminder_items' }, () => router.refresh()).subscribe()
+    const ch = listenForReminderDataChanges(supabase.channel('tasks'), () => router.refresh())
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') router.refresh()
+      })
     return () => { supabase.removeChannel(ch) }
   }, [router, supabase])
 

@@ -1,83 +1,66 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { M3SelectField } from '@/components/ui/M3SelectField'
+
+import { Suspense, useMemo, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '@/components/ui/MaterialIcons'
+import { M3DateField } from '@/components/ui/M3DateField'
+import { M3TextField } from '@/components/ui/M3TextField'
+import { M3Button } from '@/components/ui/Button'
 import { createReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
-import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
-import { NotificationPrefsForm, useDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
+import { BrandPicker } from '@/components/subscriptions/BrandPicker'
+import { NotificationPrefsForm, useDefaultPrefs, useEditableDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
+import { getBrandfetchLogoUrl } from '@/lib/brandfetch'
+import { applyTemplateNotificationDefaults } from '@/lib/notification-preferences'
 
-type BrandSearchMatch = { name: string; domain: string; icon: string }
-
-export default function NewSubscriptionPage() {
+function NewSubscriptionForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const defaultPrefs = useDefaultPrefs()
-  const [prefsMatrix, setPrefsMatrix] = useState(defaultPrefs)
+  const templateChannels = searchParams.get('channels')
+  const templateLeadTime = searchParams.get('lead_time')
+  const templatePrefs = useMemo(() => applyTemplateNotificationDefaults(
+    defaultPrefs,
+    templateChannels === null ? null : templateChannels.split(',').filter(Boolean),
+    templateLeadTime,
+  ), [defaultPrefs, templateChannels, templateLeadTime])
+  const [prefsMatrix, setPrefsMatrix] = useEditableDefaultPrefs(templatePrefs)
 
-  useEffect(() => { setPrefsMatrix(defaultPrefs) }, [defaultPrefs])
-
-  const [name, setName] = useState('')
+  const [name, setName] = useState(() => searchParams.get('name') ?? '')
   const [renewalDate, setRenewalDate] = useState('')
   const [billingAmount, setBillingAmount] = useState('')
   const [billingCurrency, setBillingCurrency] = useState('USD')
-  const [cycle, setCycle] = useState<'weekly' | 'monthly' | 'yearly'>('monthly')
-  const [notes, setNotes] = useState('')
+  const [cycle, setCycle] = useState<'weekly' | 'monthly' | 'yearly'>(() => {
+    const templateFrequency = searchParams.get('frequency')
+    return templateFrequency === 'weekly' || templateFrequency === 'yearly' ? templateFrequency : 'monthly'
+  })
+  const [notes, setNotes] = useState(() => searchParams.get('notes') ?? '')
   const [logoUrl, setLogoUrl] = useState('')
   const [logoDomain, setLogoDomain] = useState('')
-  const [logoMatches, setLogoMatches] = useState<BrandSearchMatch[]>([])
-  const [logoSearchComplete, setLogoSearchComplete] = useState(false)
-  const [resolvingLogo, setResolvingLogo] = useState(false)
-  const [ends, setEnds] = useState<'never' | 'after_occurrences' | 'on_date'>('never')
+  const [logoPreviewUrl, setLogoPreviewUrl] = useState('')
+  const [ends, setEnds] = useState<'never' | 'after_occurrences' | 'on_date'>(() => {
+    const templateEnds = searchParams.get('ends')
+    return templateEnds === 'after_occurrences' || templateEnds === 'on_date' ? templateEnds : 'never'
+  })
   const [endsValue, setEndsValue] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const params = new URLSearchParams(window.location.search)
-    const nameParam = params.get('name')
-    const notesParam = params.get('notes')
-    if (nameParam) setName(nameParam)
-    if (notesParam) setNotes(notesParam)
-  }, [])
-
-  const resolveLogo = async () => {
-    if (!name.trim()) return
-    const clientId = process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID
-    if (!clientId) {
-      setLogoSearchComplete(true)
-      return
-    }
-    setLogoSearchComplete(false)
-    setLogoMatches([])
-    setResolvingLogo(true)
-    try {
-      const res = await fetch(`https://api.brandfetch.io/v2/search/${encodeURIComponent(name.trim())}?c=${encodeURIComponent(clientId)}`)
-      if (res.ok) {
-        const matches = await res.json() as BrandSearchMatch[]
-        setLogoMatches(Array.isArray(matches) ? matches.filter(match => match.name && match.domain) : [])
-      }
-    } catch { /* optional */ }
-    finally { setResolvingLogo(false); setLogoSearchComplete(true) }
-  }
-
-  const chooseLogo = (brand: BrandSearchMatch) => {
-    const clientId = process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID
-    if (!clientId) return
-    setLogoUrl(`https://cdn.brandfetch.io/domain/${brand.domain}/w/128/h/128/icon.webp/fallback/404?c=${encodeURIComponent(clientId)}`)
-    setLogoDomain(brand.domain)
-    setLogoMatches([])
-    setLogoSearchComplete(false)
-  }
+  const [nameFieldError, setNameFieldError] = useState('')
+  const [renewalDateFieldError, setRenewalDateFieldError] = useState('')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !renewalDate) {
+      setNameFieldError(name.trim() ? '' : 'Enter a service name.')
+      setRenewalDateFieldError(renewalDate ? '' : 'Choose a renewal date.')
       setError('Name and renewal date are required.')
       return
     }
+    setNameFieldError('')
+    setRenewalDateFieldError('')
     setLoading(true)
     setError('')
     try {
@@ -87,7 +70,7 @@ export default function NewSubscriptionPage() {
         category: 'subscription',
         notes: notes || undefined,
         subscription_details: {
-          logo_url: logoUrl || undefined,
+          logo_url: getBrandfetchLogoUrl(logoDomain) ?? (logoUrl || undefined),
           logo_domain: logoDomain || undefined,
           billing_amount: billingAmount ? parseFloat(billingAmount) : undefined,
           billing_currency: billingCurrency,
@@ -103,7 +86,6 @@ export default function NewSubscriptionPage() {
         notification_preferences: prefsMatrixToPayload(prefsMatrix),
       })
       router.push('/subscriptions')
-      router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create subscription')
     } finally {
@@ -119,117 +101,110 @@ export default function NewSubscriptionPage() {
         </Link>
 
         <h1 className="m3-page-title mb-1">Add a subscription</h1>
-        <p className="text-sm text-on-surface-variant mb-8">Type the service name, then choose the matching brand for its logo.</p>
+        <p className="text-sm text-on-surface-variant mb-8">Search a service name or website, then choose the matching brand and domain.</p>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>}
 
-          <section className="m3-card grid gap-5 p-5">
-            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Service</h3>
+          <section className="m3-card grid grid-cols-1 gap-5 p-5">
+            <h3 className="m3-type-title-medium text-on-surface">Service</h3>
 
             <div>
-              <label htmlFor="subscription-name" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Name *</label>
-              <input
-                id="subscription-name"
-                type="text"
-                required
-                value={name}
-                onChange={e => { setName(e.target.value); setLogoMatches([]); setLogoSearchComplete(false); setLogoUrl(''); setLogoDomain('') }}
-                onBlur={resolveLogo}
-                placeholder="Service name"
-                className="m3-field w-full rounded-lg px-4 py-3 text-on-surface placeholder:text-on-surface-variant placeholder:opacity-70"
+              <M3TextField id="subscription-name" label="Name" required value={name} error={nameFieldError || undefined}
+                onInvalid={() => setNameFieldError('Enter a service name.')}
+                onChange={e => { setName(e.target.value); setLogoUrl(''); setLogoDomain(''); setLogoPreviewUrl(''); if (e.target.value.trim()) setNameFieldError('') }}
+                placeholder="Service name" />
+              <BrandPicker
+                name={name}
+                logoUrl={logoUrl}
+                logoDomain={logoDomain}
+                previewUrl={logoPreviewUrl}
+                onSelect={({ domain, icon }) => {
+                  setLogoDomain(domain)
+                  setLogoPreviewUrl(icon)
+                  setLogoUrl(getBrandfetchLogoUrl(domain) ?? icon)
+                }}
               />
-              {resolvingLogo && <p className="text-xs text-on-surface-variant mt-1">Fetching logo…</p>}
-              {!resolvingLogo && logoSearchComplete && logoMatches.length === 0 && (
-                <p className="text-xs text-on-surface-variant mt-1">
-                  {process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID ? 'No matching brands found. Check the name and try again.' : 'Brand search is not configured yet.'}
-                </p>
-              )}
-              {logoMatches.map(match => (
-                <button key={match.domain} type="button" onClick={() => chooseLogo(match)}
-                  className="w-full flex items-center gap-3 mt-2 p-3 bg-surface-container-lowest rounded-lg text-start hover:bg-surface-container-high">
-                  <img src={match.icon} alt="" className="w-10 h-10 rounded-lg object-contain" />
-                  <span><span className="block text-sm">{match.name}</span><span className="block text-xs text-on-surface-variant">{match.domain}</span></span>
-                </button>
-              ))}
-              {logoUrl && !resolvingLogo && (
-                <div className="flex items-center gap-3 mt-3 p-3 bg-surface-container-lowest rounded-lg">
-                  <ResilientBrandImage name={name} src={logoUrl} />
-                  <span className="text-xs text-on-surface-variant">Logo preview</span>
-                </div>
-              )}
             </div>
 
             <div>
-              <label htmlFor="subscription-renewal" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Renewal date *</label>
-              <input id="subscription-renewal" type="date" required value={renewalDate} onChange={e => setRenewalDate(e.target.value)}
-                className="m3-field w-full rounded-lg px-4 py-3 text-on-surface" />
+              <M3DateField
+                id="subscription-renewal"
+                label="Renewal date"
+                required
+                error={renewalDateFieldError || undefined}
+                value={renewalDate}
+                onChange={value => { setRenewalDate(value); if (value) setRenewalDateFieldError('') }}
+              />
             </div>
 
             <div className="m3-subscription-billing-grid">
               <div>
-                <label htmlFor="subscription-amount" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Amount</label>
-                <input id="subscription-amount" type="number" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)}
-                  className="m3-field w-full rounded-lg px-4 py-3 text-on-surface" />
+                <M3TextField id="subscription-amount" label="Amount" type="number" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)} />
               </div>
               <div>
-                <label htmlFor="subscription-currency" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Currency</label>
-                <select id="subscription-currency" value={billingCurrency} onChange={e => setBillingCurrency(e.target.value)}
-                  className="m3-field w-full rounded-lg px-4 py-3 text-on-surface">
+                <label htmlFor="subscription-currency" className="m3-type-label-large mb-2 block text-on-surface-variant">Currency</label>
+                <M3SelectField id="subscription-currency" value={billingCurrency} onChange={e => setBillingCurrency(e.target.value)}>
                   <option value="USD">USD</option>
                   <option value="EUR">EUR</option>
                   <option value="GBP">GBP</option>
-                </select>
+                </M3SelectField>
               </div>
               <div className="m3-subscription-cycle">
-                <label htmlFor="subscription-cycle" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Cycle</label>
-                <select id="subscription-cycle" value={cycle} onChange={e => setCycle(e.target.value as 'weekly' | 'monthly' | 'yearly')}
-                  className="m3-field w-full rounded-lg px-4 py-3 text-on-surface">
+                <label htmlFor="subscription-cycle" className="m3-type-label-large mb-2 block text-on-surface-variant">Cycle</label>
+                <M3SelectField id="subscription-cycle" value={cycle} onChange={e => setCycle(e.target.value as 'weekly' | 'monthly' | 'yearly')}>
                   <option value="weekly">Weekly</option>
                   <option value="monthly">Monthly</option>
                   <option value="yearly">Yearly</option>
-                </select>
+                </M3SelectField>
               </div>
             </div>
 
             <div>
-              <label htmlFor="subscription-ends" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Repeat for</label>
+              <label htmlFor="subscription-ends" className="m3-type-label-large mb-2 block text-on-surface-variant">Repeat for</label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <select id="subscription-ends" value={ends} onChange={e => setEnds(e.target.value as typeof ends)}
-                  className="m3-field w-full rounded-lg px-4 py-3 text-sm">
+                <M3SelectField id="subscription-ends" value={ends} onChange={e => setEnds(e.target.value as typeof ends)}>
                   <option value="never">Forever</option>
                   <option value="after_occurrences">Number of renewals</option>
                   <option value="on_date">Until date</option>
-                </select>
+                </M3SelectField>
                 {ends === 'after_occurrences' && (
-                  <input type="number" min="1" value={endsValue} onChange={e => setEndsValue(e.target.value)} placeholder="Number of renewals" aria-label="Number of renewals"
-                    className="m3-field w-full rounded-lg px-3 py-3 text-sm" />
+                  <M3TextField id="subscription-repeat-count" label="Number of renewals" type="number" min="1" value={endsValue} onChange={e => setEndsValue(e.target.value)} placeholder="Number of renewals" />
                 )}
                 {ends === 'on_date' && (
-                  <input type="date" value={endsValue} onChange={e => setEndsValue(e.target.value)} aria-label="Subscription end date"
-                    className="m3-field w-full rounded-lg px-3 py-3 text-sm" />
+                  <M3DateField
+                    id="subscription-ends-date"
+                    label="Subscription end date"
+                    value={endsValue}
+                    onChange={setEndsValue}
+                  />
                 )}
               </div>
             </div>
 
             <div>
-              <label htmlFor="subscription-notes" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Notes</label>
-              <textarea id="subscription-notes" value={notes} onChange={e => setNotes(e.target.value)} rows={2}
-                className="m3-field w-full resize-none rounded-lg px-4 py-3 text-on-surface" />
+              <M3TextField as="textarea" id="subscription-notes" label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={2} />
             </div>
           </section>
 
-          <section className="m3-card grid gap-5 p-5">
-            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Notification preferences</h3>
+          <section className="grid gap-4">
+            <h3 className="m3-type-title-medium text-on-surface">Notification preferences</h3>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <button type="submit" disabled={loading}
-            className="m3-button w-full disabled:opacity-50">
+          <M3Button type="submit" disabled={loading} className="w-full">
             {loading ? 'Saving...' : 'Add Subscription'}
-          </button>
+          </M3Button>
         </form>
       </div>
     </AppShell>
+  )
+}
+
+export default function NewSubscriptionPage() {
+  return (
+    <Suspense fallback={<AppShell title="Add Subscription"><div className="m3-loading-state" role="status">Loading form…</div></AppShell>}>
+      <NewSubscriptionForm />
+    </Suspense>
   )
 }

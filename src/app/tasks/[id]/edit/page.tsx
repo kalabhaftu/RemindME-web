@@ -1,25 +1,23 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { M3SelectField } from '@/components/ui/M3SelectField'
+
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '@/components/ui/MaterialIcons'
 import { getReminder, updateReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { NotificationPrefsForm, prefsMatrixToPayload, PrefsMatrix } from '@/components/forms/NotificationPrefs'
 import { prefsFromItem } from '@/lib/prefs-utils'
 import { TASK_ICONS } from '@/components/tasks/TasksTable'
-import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
-import { cn } from '@/lib/cn'
+import { M3IconChoiceGroup } from '@/components/ui/M3IconChoiceGroup'
+import { M3DateTimeField } from '@/components/ui/M3DateTimeField'
+import { M3TextField } from '@/components/ui/M3TextField'
+import { M3Button } from '@/components/ui/Button'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
-import { format, parseISO } from 'date-fns'
 import { localTimeZone } from '@/lib/local-time'
-
-function toDatetimeLocal(iso: string): string {
-  const d = parseISO(iso)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
+import { isCompleteLocalDateTime } from '@/lib/date-time-local'
 
 export default function EditTaskPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter()
@@ -28,12 +26,16 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
   const [name, setName] = useState('')
   const [iconKey, setIconKey] = useState('trash')
   const [dueAt, setDueAt] = useState('')
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const dueAtFieldRef = useRef<HTMLFieldSetElement>(null)
   const [notes, setNotes] = useState('')
-  const [frequency, setFrequency] = useState<'none' | 'daily' | 'weekly' | 'monthly'>('none')
+  const [frequency, setFrequency] = useState<'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'>('none')
   const [ends, setEnds] = useState<'never' | 'after_occurrences' | 'on_date'>('never')
   const [endsValue, setEndsValue] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [nameFieldError, setNameFieldError] = useState('')
+  const [dueAtFieldError, setDueAtFieldError] = useState('')
 
   useEffect(() => {
     params.then(({ id }) => {
@@ -63,17 +65,23 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!item || !name.trim() || !dueAt) {
-      setError('Name and due date are required.')
+    if (!item || !name.trim() || !isCompleteLocalDateTime(dueAt)) {
+      setNameFieldError(name.trim() ? '' : 'Enter a task name.')
+      setDueAtFieldError(isCompleteLocalDateTime(dueAt) ? '' : 'Choose a due date and time.')
+      setError('Name, due date, and time are required.')
+      if (!name.trim()) nameInputRef.current?.focus()
+      else if (!isCompleteLocalDateTime(dueAt)) dueAtFieldRef.current?.focus()
       return
     }
+    setNameFieldError('')
+    setDueAtFieldError('')
     setLoading(true)
     setError('')
     try {
       await updateReminder(item.id, {
         name: name.trim(),
         icon_key: iconKey,
-        notes: notes || undefined,
+        notes,
         timezone: localTimeZone(),
         task_details: { due_at: new Date(dueAt).toISOString() },
         recurrence_rules: {
@@ -85,7 +93,6 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
         notification_preferences: prefsMatrix ? prefsMatrixToPayload(prefsMatrix) : [],
       })
       router.push('/tasks')
-      router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update')
     } finally {
@@ -112,92 +119,81 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
 
         <h1 className="m3-page-title mb-8">Edit {item.name}</h1>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit} className="space-y-6">
           {error && <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>}
 
-          <section className="m3-card grid gap-5 p-5">
+          <section className="grid gap-4">
             <div>
-              <label htmlFor="task-name" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Task name *</label>
-              <input id="task-name" type="text" required value={name} onChange={e => setName(e.target.value)}
-                className="m3-field w-full rounded-lg px-4 py-3" />
+              <M3TextField id="task-name" label="Task name" inputRef={nameInputRef} required value={name} error={nameFieldError || undefined}
+                onChange={e => { setName(e.target.value); if (e.target.value.trim()) setNameFieldError('') }} />
             </div>
 
             <div>
-              <span id="task-icon-label" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-3">Icon</span>
-              <div role="group" aria-labelledby="task-icon-label" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                {TASK_ICONS.map(({ key, label, icon }) => (
-                  <button key={key} type="button" aria-pressed={iconKey === key} onClick={() => setIconKey(key)}
-                    className={cn(
-                      'flex flex-col items-center gap-1 p-3 rounded-lg border transition-colors',
-                      iconKey === key ? 'border-primary bg-primary-container' : 'border-outline-variant hover:bg-surface-container-high'
-                    )}>
-                    <MaterialSymbol name={icon} size={24} className="text-primary" />
-                    <span className="text-xs text-on-surface-variant">{label}</span>
-                  </button>
-                ))}
-              </div>
+              <M3IconChoiceGroup
+                legend="Icon"
+                name="task-icon"
+                value={iconKey}
+                options={TASK_ICONS.map(({ key, label, icon }) => ({ value: key, label, icon }))}
+                onChange={setIconKey}
+              />
             </div>
 
             <div>
-              <label htmlFor="task-due-at" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Due date & time *</label>
-              <input id="task-due-at" type="datetime-local" required value={dueAt} onChange={e => setDueAt(e.target.value)}
-                className="m3-field w-full rounded-lg px-4 py-3" />
-              <p className="mt-2 text-xs text-on-surface-variant">Uses your device time zone: {localTimeZone()}</p>
+              <M3DateTimeField id="task-due-at" label="Due date and time" focusRef={dueAtFieldRef} required value={dueAt} error={dueAtFieldError || undefined}
+                onChange={value => { setDueAt(value); if (isCompleteLocalDateTime(value)) setDueAtFieldError('') }} />
+              <p className="m3-type-body-small mt-2 text-on-surface-variant">Uses your device time zone: {localTimeZone()}</p>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="task-frequency" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Repeat</label>
-                <select id="task-frequency" value={frequency} onChange={e => setFrequency(e.target.value as typeof frequency)}
-                  className="m3-field w-full rounded-lg px-4 py-3 text-sm">
+                <label htmlFor="task-frequency" className="m3-type-label-large mb-2 block text-on-surface-variant">Repeat</label>
+                <M3SelectField id="task-frequency" value={frequency} onChange={e => setFrequency(e.target.value as typeof frequency)}>
                   <option value="none">Once</option>
                   <option value="daily">Daily</option>
                   <option value="weekly">Weekly</option>
                   <option value="monthly">Monthly</option>
-                </select>
+                  <option value="yearly">Yearly</option>
+                </M3SelectField>
               </div>
               {frequency !== 'none' && (
                 <div>
-                  <label htmlFor="task-ends" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Ends</label>
-                  <select id="task-ends" value={ends} onChange={e => setEnds(e.target.value as typeof ends)}
-                    className="m3-field w-full rounded-lg px-4 py-3 text-sm">
+                  <label htmlFor="task-ends" className="m3-type-label-large mb-2 block text-on-surface-variant">Ends</label>
+                  <M3SelectField id="task-ends" value={ends} onChange={e => setEnds(e.target.value as typeof ends)}>
                     <option value="never">Forever</option>
                     <option value="after_occurrences">After N times</option>
                     <option value="on_date">On date</option>
-                  </select>
+                  </M3SelectField>
                 </div>
               )}
             </div>
 
             {frequency !== 'none' && ends !== 'never' && (
-              <input
-                aria-label={ends === 'on_date' ? 'Repeat end date' : 'Number of repetitions'}
+              <M3TextField
+                id="task-repeat-end"
+                label={ends === 'on_date' ? 'Repeat end date' : 'Number of repetitions'}
                 type={ends === 'on_date' ? 'date' : 'number'}
                 min={ends === 'after_occurrences' ? 1 : undefined}
                 required
                 value={endsValue}
                 onChange={e => setEndsValue(e.target.value)}
                 placeholder={ends === 'after_occurrences' ? 'Number of times' : undefined}
-                className="m3-field w-full rounded-lg px-4 py-3 text-sm"
               />
             )}
 
             <div>
-              <label htmlFor="task-notes" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Notes</label>
-              <textarea id="task-notes" value={notes} onChange={e => setNotes(e.target.value)} rows={2}
-                className="m3-field w-full resize-none rounded-lg px-4 py-3" />
+              <M3TextField as="textarea" id="task-notes" label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={2} />
             </div>
           </section>
 
-          <section className="m3-card grid gap-5 p-5">
-            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Notification preferences</h3>
+          <section className="grid gap-4">
+            <h3 className="m3-type-title-medium-emphasized text-on-surface">Notification preferences</h3>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <button type="submit" disabled={loading}
-            className="m3-button w-full disabled:opacity-50">
+          <M3Button type="submit" disabled={loading}
+            className="m3-button w-full">
             {loading ? 'Saving...' : 'Save Changes'}
-          </button>
+          </M3Button>
         </form>
       </div>
     </AppShell>

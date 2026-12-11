@@ -1,6 +1,6 @@
 # Implementation Plan
 
-Baseline: preview d3530cc. Preserve auth/data contracts; keep current framework unless measured evidence requires migration.
+Baseline for this continuation: preview 46a4aad. Preserve auth/data contracts; keep current framework unless measured evidence requires migration.
 
 1. Baseline/safety: confirm clean branch, backend boundary and build/type/lint/test baseline.
 2. Inventory all pages/APIs/components/dialogs/forms/preferences/integrations/hidden states; trace interactions to persistence/feedback.

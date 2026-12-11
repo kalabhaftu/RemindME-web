@@ -2,7 +2,7 @@
 
 Snapshot: preview d3530cc. No comparable production measurements exist; a successful build is not performance evidence.
 
-Current stack includes Next App Router, Roboto Flex/Mono, self-hosted Material Symbols, Tailwind and the MCU expressive theme generator; the app also retains Supabase, Firebase, Cloudinary, Brandfetch, Nager.Date and Lucide on secondary screens. Route JS/CSS, startup requests and Core Web Vitals have not been measured.
+Current stack includes Next App Router, Roboto/Roboto Mono, self-hosted Material Symbols, Tailwind and the MCU expressive theme generator; the app also retains Supabase, Firebase, Cloudinary, Brandfetch and Nager.Date. Route JS/CSS, startup requests and Core Web Vitals have not been measured.
 
 Measure comparable builds: LCP/INP/CLS on login/dashboard/list/form/settings; per-route JS/CSS transfer and gzip; startup/third-party requests; font/image shifts; Brandfetch fallback; realistic list/realtime render cost; low-end Android and throttled CPU/network.
 

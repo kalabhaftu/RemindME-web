@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowLeft, Home, SearchX } from 'lucide-react'
+import { ArrowLeft, Home, SearchX } from '@/components/ui/MaterialIcons'
 
 export default function NotFound() {
   return (

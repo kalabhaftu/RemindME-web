@@ -13,5 +13,5 @@ export default async function PeoplePage() {
     if (message === 'Unauthorized' || message.toLowerCase().includes('log in')) redirect('/login')
     return <RouteLoadError title="Could not load people" message={message || 'The people list could not be loaded.'} />
   }
-  return <PeopleClient initialItems={items} />
+  return <PeopleClient initialItems={items} initialNow={new Date().toISOString()} />
 }

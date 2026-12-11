@@ -1,12 +1,19 @@
 'use client'
 
+import { M3SelectField } from '@/components/ui/M3SelectField'
+
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '@/components/ui/MaterialIcons'
+import { M3DateField } from '@/components/ui/M3DateField'
+import { M3TextField } from '@/components/ui/M3TextField'
+import { M3Button } from '@/components/ui/Button'
 import { getReminder, updateReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
+import { BrandPicker } from '@/components/subscriptions/BrandPicker'
 import { NotificationPrefsForm, prefsMatrixToPayload, PrefsMatrix } from '@/components/forms/NotificationPrefs'
+import { getBrandfetchLogoUrl } from '@/lib/brandfetch'
 import { prefsFromItem } from '@/lib/prefs-utils'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
 
@@ -22,6 +29,7 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
   const [notes, setNotes] = useState('')
   const [logoUrl, setLogoUrl] = useState('')
   const [logoDomain, setLogoDomain] = useState('')
+  const [logoPreviewUrl, setLogoPreviewUrl] = useState('')
   const [colorAccent, setColorAccent] = useState('')
   const [ends, setEnds] = useState<'never' | 'after_occurrences' | 'on_date'>('never')
   const [endsValue, setEndsValue] = useState('')
@@ -46,6 +54,7 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
           setCycle((s.cycle as 'weekly' | 'monthly' | 'yearly') ?? 'monthly')
           setLogoUrl(s.logo_url ?? '')
           setLogoDomain(s.logo_domain ?? '')
+          setLogoPreviewUrl('')
           setColorAccent(data.color_accent ?? '')
         }
         const rr = data.recurrence_rules
@@ -70,10 +79,10 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
       const freq = cycle === 'weekly' ? 'weekly' : cycle === 'yearly' ? 'yearly' : 'monthly'
       await updateReminder(item.id, {
         name: name.trim(),
-        notes: notes || undefined,
+        notes,
         color_accent: colorAccent || undefined,
         subscription_details: {
-          logo_url: logoUrl || undefined,
+          logo_url: getBrandfetchLogoUrl(logoDomain) ?? (logoUrl || undefined),
           logo_domain: logoDomain || undefined,
           billing_amount: billingAmount ? parseFloat(billingAmount) : undefined,
           billing_currency: billingCurrency,
@@ -89,7 +98,6 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
         notification_preferences: prefsMatrix ? prefsMatrixToPayload(prefsMatrix) : [],
       })
       router.push('/subscriptions')
-      router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update')
     } finally {
@@ -119,82 +127,87 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>}
 
-          <section className="m3-card grid gap-5 p-5">
-            {logoUrl && (
-              <div className="flex items-center gap-3 p-3 bg-surface-container-lowest rounded-lg">
-                <img src={logoUrl} alt="" className="w-10 h-10 rounded-lg object-contain" />
-              </div>
-            )}
+          <section className="grid gap-4">
             <div>
-              <label htmlFor="subscription-name" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Name *</label>
-              <input id="subscription-name" type="text" required value={name} onChange={e => setName(e.target.value)}
-                className="m3-field w-full rounded-lg px-4 py-3" />
+              <M3TextField id="subscription-name" label="Name" required value={name} onChange={e => { setName(e.target.value); setLogoUrl(''); setLogoDomain(''); setLogoPreviewUrl('') }} />
+              <BrandPicker
+                name={name}
+                logoUrl={logoUrl}
+                logoDomain={logoDomain}
+                previewUrl={logoPreviewUrl}
+                onSelect={({ domain, icon }) => {
+                  setLogoDomain(domain)
+                  setLogoPreviewUrl(icon)
+                  setLogoUrl(getBrandfetchLogoUrl(domain) ?? icon)
+                }}
+              />
             </div>
             <div>
-              <label htmlFor="subscription-renewal" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Renewal date & time *</label>
-              <input id="subscription-renewal" type="date" required value={renewalDate} onChange={e => setRenewalDate(e.target.value)}
-                className="m3-field w-full rounded-lg px-4 py-3" />
+              <M3DateField
+                id="subscription-renewal"
+                label="Renewal date"
+                required
+                value={renewalDate}
+                onChange={setRenewalDate}
+              />
             </div>
             <div className="m3-subscription-billing-grid">
               <div>
-                <label htmlFor="subscription-amount" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Amount</label>
-                <input id="subscription-amount" type="number" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)}
-                  className="m3-field w-full rounded-lg px-4 py-3" />
+                <M3TextField id="subscription-amount" label="Amount" type="number" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)} />
               </div>
               <div>
-                <label htmlFor="subscription-currency" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Currency</label>
-                <select id="subscription-currency" value={billingCurrency} onChange={e => setBillingCurrency(e.target.value)}
-                  className="m3-field w-full rounded-lg px-4 py-3">
+                <label htmlFor="subscription-currency" className="m3-type-label-large mb-2 block text-on-surface-variant">Currency</label>
+                <M3SelectField id="subscription-currency" value={billingCurrency} onChange={e => setBillingCurrency(e.target.value)}>
                   <option value="USD">USD</option>
                   <option value="EUR">EUR</option>
                   <option value="GBP">GBP</option>
-                </select>
+                </M3SelectField>
               </div>
               <div className="m3-subscription-cycle">
-                <label htmlFor="subscription-cycle" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Cycle</label>
-                <select id="subscription-cycle" value={cycle} onChange={e => setCycle(e.target.value as typeof cycle)}
-                  className="m3-field w-full rounded-lg px-4 py-3">
+                <label htmlFor="subscription-cycle" className="m3-type-label-large mb-2 block text-on-surface-variant">Cycle</label>
+                <M3SelectField id="subscription-cycle" value={cycle} onChange={e => setCycle(e.target.value as typeof cycle)}>
                   <option value="weekly">Weekly</option>
                   <option value="monthly">Monthly</option>
                   <option value="yearly">Yearly</option>
-                </select>
+                </M3SelectField>
               </div>
             </div>
             <div>
-              <label htmlFor="subscription-ends" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Repeat for</label>
+              <label htmlFor="subscription-ends" className="m3-type-label-large mb-2 block text-on-surface-variant">Repeat for</label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <select id="subscription-ends" value={ends} onChange={e => setEnds(e.target.value as typeof ends)}
-                  className="m3-field w-full rounded-lg px-4 py-3 text-sm">
+                <M3SelectField id="subscription-ends" value={ends} onChange={e => setEnds(e.target.value as typeof ends)}>
                   <option value="never">Forever</option>
                   <option value="after_occurrences">Number of renewals</option>
                   <option value="on_date">Until date</option>
-                </select>
+                </M3SelectField>
                 {ends === 'after_occurrences' && (
-                  <input type="number" min="1" required value={endsValue} onChange={e => setEndsValue(e.target.value)} placeholder="Number of renewals" aria-label="Number of renewals"
-                    className="m3-field w-full rounded-lg px-3 py-3 text-sm" />
+                  <M3TextField id="subscription-repeat-count" label="Number of renewals" type="number" min="1" required value={endsValue} onChange={e => setEndsValue(e.target.value)} placeholder="Number of renewals" />
                 )}
                 {ends === 'on_date' && (
-                  <input type="date" required value={endsValue} onChange={e => setEndsValue(e.target.value)} aria-label="Subscription end date"
-                    className="m3-field w-full rounded-lg px-3 py-3 text-sm" />
+                  <M3DateField
+                    id="subscription-ends-date"
+                    label="Subscription end date"
+                    required
+                    value={endsValue}
+                    onChange={setEndsValue}
+                  />
                 )}
               </div>
             </div>
             <div>
-              <label htmlFor="subscription-notes" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Notes</label>
-              <textarea id="subscription-notes" value={notes} onChange={e => setNotes(e.target.value)} rows={2}
-                className="m3-field w-full resize-none rounded-lg px-4 py-3" />
+              <M3TextField as="textarea" id="subscription-notes" label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={2} />
             </div>
           </section>
 
-          <section className="m3-card grid gap-5 p-5">
-            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Notification preferences</h3>
+          <section className="grid gap-4">
+            <h3 className="m3-type-title-medium-emphasized text-on-surface">Notification preferences</h3>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <button type="submit" disabled={loading}
-            className="m3-button w-full disabled:opacity-50">
+          <M3Button type="submit" disabled={loading}
+            className="m3-button w-full">
             {loading ? 'Saving...' : 'Save Changes'}
-          </button>
+          </M3Button>
         </form>
       </div>
     </AppShell>

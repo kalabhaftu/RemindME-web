@@ -1,34 +1,48 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { Suspense } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '@/components/ui/MaterialIcons'
+import { M3DateField } from '@/components/ui/M3DateField'
+import { M3TextField } from '@/components/ui/M3TextField'
 import { createReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
-import { NotificationPrefsForm, useDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
+import { NotificationPrefsForm, useDefaultPrefs, useEditableDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
+import { applyTemplateNotificationDefaults } from '@/lib/notification-preferences'
+import { M3Button } from '@/components/ui/Button'
 
 function NewCustomHolidayForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const defaultPrefs = useDefaultPrefs()
-  const [prefsMatrix, setPrefsMatrix] = useState(defaultPrefs)
-
-  useEffect(() => { setPrefsMatrix(defaultPrefs) }, [defaultPrefs])
+  const templateChannels = searchParams.get('channels')
+  const templateLeadTime = searchParams.get('lead_time')
+  const templatePrefs = useMemo(() => applyTemplateNotificationDefaults(
+    defaultPrefs,
+    templateChannels === null ? null : templateChannels.split(',').filter(Boolean),
+    templateLeadTime,
+  ), [defaultPrefs, templateChannels, templateLeadTime])
+  const [prefsMatrix, setPrefsMatrix] = useEditableDefaultPrefs(templatePrefs)
 
   const [name, setName] = useState(() => searchParams.get('name') ?? '')
   const [date, setDate] = useState('')
   const [notes, setNotes] = useState(() => searchParams.get('notes') ?? '')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [nameFieldError, setNameFieldError] = useState('')
+  const [dateFieldError, setDateFieldError] = useState('')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !date) {
+      setNameFieldError(name.trim() ? '' : 'Enter an event name.')
+      setDateFieldError(date ? '' : 'Choose a date.')
       setError('Name and date are required.')
       return
     }
+    setNameFieldError('')
+    setDateFieldError('')
     setLoading(true)
     setError('')
     try {
@@ -50,7 +64,6 @@ function NewCustomHolidayForm() {
         notification_preferences: prefsMatrixToPayload(prefsMatrix),
       })
       router.push('/holidays')
-      router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create holiday')
     } finally {
@@ -75,55 +88,39 @@ function NewCustomHolidayForm() {
 
           <section className="m3-card grid gap-5 p-5">
             <div>
-              <label htmlFor="holiday-name" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Event name *</label>
-              <input
-                id="holiday-name"
-                type="text"
-                required
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder="Event name"
-                className="m3-field w-full rounded-lg px-4 py-3 text-on-surface placeholder:text-on-surface-variant placeholder:opacity-70"
-              />
+              <M3TextField id="holiday-name" label="Event name" required value={name} error={nameFieldError || undefined}
+                onInvalid={() => setNameFieldError('Enter an event name.')}
+                onChange={e => { setName(e.target.value); if (e.target.value.trim()) setNameFieldError('') }} placeholder="Event name" />
             </div>
 
             <div>
-              <label htmlFor="holiday-date" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Date *</label>
-              <input
+              <M3DateField
                 id="holiday-date"
-                type="date"
+                label="Date"
                 required
+                error={dateFieldError || undefined}
                 value={date}
-                onChange={e => setDate(e.target.value)}
-                className="m3-field w-full rounded-lg px-4 py-3 text-on-surface"
+                onChange={value => { setDate(value); if (value) setDateFieldError('') }}
               />
             </div>
 
             <div>
-              <label htmlFor="holiday-notes" className="block text-sm uppercase tracking-wide font-medium text-on-surface-variant mb-2">Notes</label>
-              <textarea
-                id="holiday-notes"
-                value={notes}
-                onChange={e => setNotes(e.target.value)}
-                rows={3}
-                placeholder="Gift ideas, plans..."
-                className="m3-field w-full resize-none rounded-lg px-4 py-3 text-on-surface placeholder:text-on-surface-variant placeholder:opacity-70"
-              />
+              <M3TextField as="textarea" id="holiday-notes" label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={3} placeholder="Gift ideas, plans..." />
             </div>
           </section>
 
-          <section className="m3-card grid gap-5 p-5">
-            <h3 className="text-sm uppercase tracking-wide font-medium text-on-surface-variant">Notification preferences</h3>
+          <section className="grid gap-4">
+            <h3 className="m3-type-title-medium text-on-surface">Notification preferences</h3>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <button
+          <M3Button
             type="submit"
             disabled={loading}
-            className="m3-button w-full disabled:opacity-50"
+            className="w-full"
           >
             {loading ? 'Saving...' : 'Add Event'}
-          </button>
+          </M3Button>
         </form>
       </div>
     </AppShell>

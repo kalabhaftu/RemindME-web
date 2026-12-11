@@ -1,16 +1,72 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { M3SelectField } from '@/components/ui/M3SelectField'
+import { CustomCheckbox } from '@/components/forms/CustomCheckbox'
+
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
-import { Save, Send, Trash2, ShieldAlert, Mail, Bell, LogOut, Download, CalendarDays, Copy, ExternalLink, Upload, Share2, MessageSquare, ShieldCheck, Users, RefreshCw, Palette, ChevronRight } from 'lucide-react'
+import type { User } from '@supabase/supabase-js'
+import { Save, Send, Trash2, ShieldAlert, Mail, Bell, LogOut, Download, CalendarDays, Copy, ExternalLink, Upload, Share2, MessageSquare, ShieldCheck, Users, RefreshCw, Palette, ChevronRight } from '@/components/ui/MaterialIcons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Modal } from '@/components/ui/Modal'
 import { AppShell } from '@/components/AppShell'
+import { M3TimeField } from '@/components/ui/M3TimeField'
+import { M3TextField } from '@/components/ui/M3TextField'
+import { M3Button } from '@/components/ui/Button'
 
 type BulkContact = { name: string; birthdate?: string }
 const TELEGRAM_STATUS_CACHE = 'remindme.telegram.status.v1'
 const TELEGRAM_STATUS_TTL = 5 * 60 * 1000
+
+type DeliveryLogEntry = {
+  channel: string
+  status: string
+  created_at: string | null
+  scheduled_for: string
+}
+
+type TelegramStatus =
+  | {
+      hasToken: true
+      maskedToken: string
+      botUsername: string | null
+      hasChatId: boolean
+      maskedChatId: string | null
+    }
+  | { hasToken: false; needsReconnect?: boolean; botUsername?: string | null }
+
+type PushPermissionState = 'checking' | 'unsupported' | NotificationPermission
+
+const pushPermissionListeners = new Set<() => void>()
+
+function getPushPermissionSnapshot(): PushPermissionState {
+  if (typeof window === 'undefined') return 'checking'
+  if (!('serviceWorker' in navigator) || !('Notification' in window)) return 'unsupported'
+  return Notification.permission
+}
+
+function subscribeToPushPermission(onChange: () => void) {
+  if (typeof window === 'undefined') return () => {}
+  pushPermissionListeners.add(onChange)
+  window.addEventListener('focus', onChange)
+  return () => {
+    pushPermissionListeners.delete(onChange)
+    window.removeEventListener('focus', onChange)
+  }
+}
+
+function notifyPushPermissionChanged() {
+  for (const listener of pushPermissionListeners) listener()
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof Error) return error.message
+  if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
+    return error.message
+  }
+  return fallback
+}
 
 function parseVCardDate(value: string): string | undefined {
   const normalized = value.trim().replace(/^[^:]*:/, '').replace(/T.*$/, '')
@@ -51,12 +107,17 @@ export default function SettingsPage() {
   const [chatIdInput, setChatIdInput] = useState('')
   const [detectingChatId, setDetectingChatId] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [logs, setLogs] = useState<Record<string, any>[]>([])
+  const [loadingAccountSettings, setLoadingAccountSettings] = useState(true)
+  const [accountSettingsError, setAccountSettingsError] = useState(false)
+  const [logs, setLogs] = useState<DeliveryLogEntry[]>([])
   const [nudgeDelayHours, setNudgeDelayHours] = useState(4)
   const [toast, setToast] = useState<{message: string, type: 'success' | 'error'} | null>(null)
-  const [currentUser, setCurrentUser] = useState<any>(null)
+  const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [calendarUrl, setCalendarUrl] = useState<string | null>(null)
   const [loadingCalendar, setLoadingCalendar] = useState(false)
+  const pushPermission = useSyncExternalStore(subscribeToPushPermission, getPushPermissionSnapshot, () => 'checking')
+  const [registeringPush, setRegisteringPush] = useState(false)
+  const [pushRegisteredHere, setPushRegisteredHere] = useState(false)
   const importInputRef = useRef<HTMLInputElement>(null)
   const contactInputRef = useRef<HTMLInputElement>(null)
   const [importingContacts, setImportingContacts] = useState(false)
@@ -99,35 +160,6 @@ export default function SettingsPage() {
 
     const supabase = supabaseRef.current
 
-    // Register service worker + FCM
-    const registerPush = async () => {
-      if (!('serviceWorker' in navigator) || !('Notification' in window)) return
-      try {
-        const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' })
-        await navigator.serviceWorker.ready
-
-
-        const { requestFcmToken } = await import('@/lib/firebase-client')
-        const token = await requestFcmToken(reg)
-        if (token) {
-          const { data: { user } } = await supabase.auth.getUser()
-          if (user) {
-            const { error: pushError } = await supabase.from('notification_channels').insert({
-              user_id: user.id,
-              channel: 'push',
-              encrypted_token: token,
-            })
-            if (pushError && pushError.code !== '23505') {
-              console.warn('Failed to save push token to DB:', pushError)
-            }
-          }
-        }
-      } catch (err) {
-        console.warn('FCM registration failed:', err)
-      }
-    }
-    registerPush()
-
     fetch('/api/calendar/feed-url')
       .then(res => res.ok ? res.json() : null)
       .then(data => setCalendarUrl(data?.webcalUrl ?? null))
@@ -138,7 +170,7 @@ export default function SettingsPage() {
         if (data) setLogs(data)
       })
 
-    const applyTelegramStatus = (data: any) => {
+    const applyTelegramStatus = (data: TelegramStatus) => {
         if (data.hasToken) {
           setHasTelegramToken(true)
           setMaskedTelegramToken(data.maskedToken)
@@ -176,31 +208,99 @@ export default function SettingsPage() {
 
     // Load defaults from local storage (fallback), then from Supabase
     const storedChannels = localStorage.getItem('defaultChannels');
-    if (storedChannels) setDefaultChannels(JSON.parse(storedChannels));
+    if (storedChannels) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Restore client-persisted values before the async Supabase load overrides them; a client initializer would break SSR hydration parity.
+      setDefaultChannels(JSON.parse(storedChannels));
+    }
     const storedLeadTime = localStorage.getItem('defaultLeadTime');
-    if (storedLeadTime) setDefaultLeadTime(storedLeadTime);
+    if (storedLeadTime) {
+      setDefaultLeadTime(storedLeadTime);
+    }
     const storedCustomTime = localStorage.getItem('defaultCustomTime');
-    if (storedCustomTime) setDefaultCustomTime(storedCustomTime);
+    if (storedCustomTime) {
+      setDefaultCustomTime(storedCustomTime);
+    }
 
-    // Load user settings from Supabase (overrides local storage)
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) {
+    // Load account values before allowing a save; fallback values must not overwrite a slow remote read.
+    const loadAccountSettings = async () => {
+      try {
+        const { data: { user }, error: userError } = await supabase.auth.getUser()
+        if (userError || !user) throw userError ?? new Error('No authenticated user')
+
         setCurrentUser(user)
-        supabase.from('user_settings').select('*').eq('user_id', user.id).single()
-          .then(({ data }) => {
-            if (data) {
-              if (data.nudge_delay_hours) setNudgeDelayHours(data.nudge_delay_hours)
-              if (data.default_channels) setDefaultChannels(data.default_channels)
-              if (data.default_lead_time) setDefaultLeadTime(data.default_lead_time)
-              if (data.default_custom_time) setDefaultCustomTime(data.default_custom_time)
-            }
-          })
+        const { data, error } = await supabase
+          .from('user_settings')
+          .select('*')
+          .eq('user_id', user.id)
+          .maybeSingle()
+        if (error) throw error
+
+        if (data) {
+          if (data.timezone) setTimezone(data.timezone)
+          if (data.nudge_delay_hours != null) setNudgeDelayHours(data.nudge_delay_hours)
+          if (data.default_channels) setDefaultChannels(data.default_channels)
+          if (data.default_lead_time) setDefaultLeadTime(data.default_lead_time)
+          if (data.default_custom_time) setDefaultCustomTime(data.default_custom_time)
+        }
+      } catch {
+        setAccountSettingsError(true)
+      } finally {
+        setLoadingAccountSettings(false)
       }
-    })
+    }
+    void loadAccountSettings()
   }, [])
+
+  const enablePushNotifications = async () => {
+    if (!('serviceWorker' in navigator) || !('Notification' in window)) {
+      notifyPushPermissionChanged()
+      return
+    }
+    if (Notification.permission === 'denied') {
+      notifyPushPermissionChanged()
+      return
+    }
+
+    setRegisteringPush(true)
+    try {
+      // Request permission directly from this click, before any async setup.
+      const permission = Notification.permission === 'granted'
+        ? 'granted'
+        : await Notification.requestPermission()
+      notifyPushPermissionChanged()
+      if (permission !== 'granted') return
+
+      const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' })
+      await navigator.serviceWorker.ready
+      const { requestFcmToken } = await import('@/lib/firebase-client')
+      const token = await requestFcmToken(registration)
+      if (!token) throw new Error('Push registration did not return a device token.')
+
+      const { data: { user } } = await supabaseRef.current.auth.getUser()
+      if (!user) throw new Error('Sign in again before enabling push notifications.')
+
+      const { error } = await supabaseRef.current.from('notification_channels').insert({
+        user_id: user.id,
+        channel: 'push',
+        encrypted_token: token,
+      })
+      if (error && error.code !== '23505') throw error
+
+      setPushRegisteredHere(true)
+      showToast('Push notifications are ready on this browser.', 'success')
+    } catch (error) {
+      showToast(getErrorMessage(error, 'Could not enable push notifications.'), 'error')
+    } finally {
+      setRegisteringPush(false)
+    }
+  }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (loadingAccountSettings || accountSettingsError) {
+      showToast('Saved settings could not be loaded. Reload before saving.', 'error')
+      return
+    }
     setLoading(true)
     const supabase = supabaseRef.current
     try {
@@ -265,8 +365,8 @@ export default function SettingsPage() {
         throw new Error(errorData.error || 'Failed to send test notification')
       }
       showToast(`Test notification sent via ${channel}!`, 'success')
-    } catch (err: any) {
-      showToast(err.message, 'error')
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Failed to send test notification'), 'error')
     }
   }
 
@@ -329,8 +429,8 @@ export default function SettingsPage() {
           setTelegramToken('');
           sessionStorage.removeItem(TELEGRAM_STATUS_CACHE)
           showToast('Telegram token deleted', 'success');
-        } catch (err: any) {
-          showToast(err.message, 'error');
+        } catch (err: unknown) {
+          showToast(getErrorMessage(err, 'Failed to delete Telegram token'), 'error');
         } finally {
           setLoading(false);
         }
@@ -359,7 +459,7 @@ export default function SettingsPage() {
             const errorData = await res.json().catch(() => ({}))
             showToast(errorData.error || 'Failed to delete account', 'error')
           }
-        } catch (err) {
+        } catch {
           showToast('Error deleting account', 'error')
         }
       }
@@ -398,11 +498,18 @@ export default function SettingsPage() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Import failed')
-      if (!data.imported && !data.skipped) {
+      const imported = typeof data.imported === 'number' ? data.imported : 0
+      const skipped = typeof data.skipped === 'number' ? data.skipped : 0
+      const errorCount = Array.isArray(data.errors) ? data.errors.length : 0
+      if (!imported && !skipped && !errorCount) {
         showToast('This JSON file contains no reminders.', 'error')
         return
       }
-      showToast(`Imported ${data.imported} reminders; skipped ${data.skipped} duplicates`, 'success')
+      const summary = `Imported ${imported} reminders; skipped ${skipped} duplicates`
+      showToast(
+        errorCount ? `${summary}; ${errorCount} items could not be restored.` : summary,
+        errorCount ? 'error' : 'success',
+      )
       router.refresh()
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Import failed', 'error')
@@ -497,8 +604,8 @@ export default function SettingsPage() {
         <Link className="m3-card m3-appearance-entry" href="/settings/appearance">
           <span className="m3-appearance-entry-icon"><Palette size={21} aria-hidden="true" /></span>
           <span className="min-w-0 flex-1">
-            <span className="block font-semibold text-on-surface">Appearance</span>
-            <span className="mt-1 block text-sm text-on-surface-variant">Theme, color, density, motion, and navigation</span>
+            <span className="m3-type-title-medium-emphasized block text-on-surface">Appearance</span>
+            <span className="m3-type-body-medium mt-1 block text-on-surface-variant">Theme, color, density, motion, and navigation</span>
           </span>
           <ChevronRight size={20} aria-hidden="true" />
         </Link>
@@ -521,14 +628,14 @@ export default function SettingsPage() {
             <div className="space-y-4">
               <div className="grid min-w-0 gap-4 rounded-2xl border border-outline-variant bg-surface-container p-4 sm:grid-cols-[1fr_auto] sm:items-center">
                 <div className="grid min-w-0 gap-1">
-                  <div className="text-sm font-semibold text-on-surface-variant">Saved token</div>
+                  <div className="m3-type-label-large-emphasized text-on-surface-variant">Saved token</div>
                   <div className="font-mono text-sm text-on-surface">{maskedTelegramToken}</div>
                   {botUsername && (
                     <a
                       href={`https://t.me/${botUsername}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                      className="m3-type-label-large-emphasized inline-flex min-h-12 items-center gap-2 text-primary underline-offset-4 hover:underline"
                     >
                       <span>@{botUsername}</span>
                       <ExternalLink size={15} aria-hidden="true" />
@@ -536,19 +643,19 @@ export default function SettingsPage() {
                     </a>
                   )}
                 </div>
-                <button
+                <M3Button
                   type="button"
                   onClick={deleteTelegramToken}
                   disabled={loading}
                   className="m3-button m3-button-danger w-full sm:w-auto"
                 >
                   <Trash2 size={18} aria-hidden="true" /> Delete token
-                </button>
+                </M3Button>
               </div>
               <p className="text-sm text-on-surface-variant">To update your token, delete the existing one first.</p>
 
               <div className="grid gap-4 border-t border-outline-variant pt-5">
-                <h3 className="text-base font-semibold text-on-surface">Chat ID</h3>
+                <h3 className="m3-type-title-medium-emphasized text-on-surface">Chat ID</h3>
                 <p className="text-sm leading-relaxed text-on-surface-variant">
                   4. Open your bot in Telegram and send <code>/start</code>.<br/>
                   5. Click Detect below, or paste your Chat ID manually.
@@ -556,41 +663,41 @@ export default function SettingsPage() {
                 {hasChatId ? (
                   <div className="grid gap-3 rounded-2xl border border-outline-variant bg-surface-container p-4 sm:grid-cols-[1fr_auto] sm:items-center">
                     <div className="grid gap-1">
-                      <div className="text-sm font-semibold text-on-surface-variant">Saved Chat ID</div>
+                      <div className="m3-type-label-large-emphasized text-on-surface-variant">Saved Chat ID</div>
                       <div className="mt-1 font-mono text-sm text-on-surface">{maskedChatId}</div>
                     </div>
-                    <button type="button" onClick={detectChatId} disabled={detectingChatId}
+                    <M3Button type="button" onClick={detectChatId} disabled={detectingChatId}
                       className="m3-button m3-button-outlined w-full sm:w-auto">
                       {detectingChatId ? 'Detecting…' : 'Re-detect'}
-                    </button>
+                    </M3Button>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <button 
+                    <M3Button
                       type="button" 
                       onClick={detectChatId} 
                       disabled={detectingChatId}
                       className="m3-button m3-button-outlined w-full"
                     >
                       {detectingChatId ? 'Detecting Chat ID…' : 'Detect Chat ID from /start message'}
-                    </button>
+                    </M3Button>
                     <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                      <input
-                        type="text"
+                      <M3TextField
+                        id="telegram-chat-id"
+                        label="Telegram Chat ID"
                         value={chatIdInput}
                         onChange={e => setChatIdInput(e.target.value)}
                         placeholder="Or paste Chat ID manually"
-                        aria-label="Telegram Chat ID"
-                        className="m3-field min-w-0 w-full px-4 font-mono text-sm"
+                        controlClassName="font-mono"
                       />
-                      <button 
+                      <M3Button
                         type="button" 
                         onClick={saveChatId} 
                         disabled={loading || !chatIdInput.trim()}
                         className="m3-button w-full sm:w-auto"
                       >
                         Save
-                      </button>
+                      </M3Button>
                     </div>
                   </div>
                 )}
@@ -598,26 +705,24 @@ export default function SettingsPage() {
             </div>
           ) : (
             <form onSubmit={handleSave} className="space-y-6">
-              <div>
-                <label htmlFor="telegram-token" className="text-sm font-medium text-on-surface">Telegram Bot Token</label>
-                <input
-                  id="telegram-token"
-                  type="text"
-                  value={telegramToken}
-                  onChange={(e) => setTelegramToken(e.target.value)}
-                  placeholder="123456789:ABCdefGHIjklmNOPqrstUVwxyZ"
-                  className="m3-field w-full px-4 font-mono text-sm"
-                />
-              </div>
+              <M3TextField
+                id="telegram-token"
+                label="Telegram Bot Token"
+                type="text"
+                value={telegramToken}
+                onChange={(e) => setTelegramToken(e.target.value)}
+                placeholder="123456789:ABCdefGHIjklmNOPqrstUVwxyZ"
+                controlClassName="font-mono"
+              />
 
-              <button
+              <M3Button
                 type="submit"
-                disabled={loading || !telegramToken}
+                disabled={loading || loadingAccountSettings || accountSettingsError || !telegramToken}
                 className="m3-button w-full sm:w-fit"
               >
                 <Save size={14} />
                 {loading ? 'Saving...' : 'Save Token'}
-              </button>
+              </M3Button>
             </form>
           )}
         </section>
@@ -628,27 +733,26 @@ export default function SettingsPage() {
           <p className="m3-section-supporting">
             Used to resolve reminder times. Auto-detected from your browser.
           </p>
-          <label htmlFor="settings-timezone" className="grid gap-2 text-sm font-medium text-on-surface">
+          <label htmlFor="settings-timezone" className="grid gap-2 m3-type-label-large text-on-surface">
             Timezone
-            <select
+            <M3SelectField
               id="settings-timezone"
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
-              className="m3-field w-full px-4 text-sm"
             >
               {Intl.supportedValuesOf('timeZone').map(tz => (
                 <option key={tz} value={tz}>{tz}</option>
               ))}
-            </select>
+            </M3SelectField>
           </label>
-          <button
+          <M3Button
             onClick={handleSave}
-            disabled={loading}
+            disabled={loading || loadingAccountSettings || accountSettingsError}
             type="button"
             className="m3-button mt-2 w-full sm:w-fit"
           >
             {loading ? 'Saving...' : 'Save Timezone'}
-          </button>
+          </M3Button>
         </section>
 
         {/* Global Notification Defaults */}
@@ -657,101 +761,140 @@ export default function SettingsPage() {
           <p className="m3-section-supporting">
             These settings will be inherited by new reminders unless you override them per-item.
           </p>
+          {loadingAccountSettings ? (
+            <p role="status" className="m3-section-supporting">Loading your saved account settings…</p>
+          ) : accountSettingsError ? (
+            <p role="alert" className="m3-section-supporting">Saved account settings could not be loaded. Reload before saving.</p>
+          ) : null}
           
           <div className="space-y-6">
             <div>
               <fieldset className="grid gap-3 border-0 p-0">
-                <legend className="text-sm font-semibold text-on-surface">Default channels</legend>
+                <legend className="m3-type-label-large-emphasized text-on-surface">Default channels</legend>
                 <div className="grid gap-2 sm:grid-cols-2">
                 {['email', 'push', 'telegram', 'in_app'].map(ch => (
-                  <label key={ch} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-2 text-sm text-on-surface">
-                    <input 
-                      type="checkbox" 
-                      checked={defaultChannels[ch] || false}
-                      onChange={(e) => setDefaultChannels({...defaultChannels, [ch]: e.target.checked})}
-                      className="size-5 accent-primary"
-                    />
-                    <span className="capitalize">{ch.replace('_', '-')}</span>
-                  </label>
+                  <CustomCheckbox
+                    key={ch}
+                    checked={defaultChannels[ch] || false}
+                    label={ch.replace('_', '-').replace(/^./, (letter) => letter.toUpperCase())}
+                    onChange={(checked) => setDefaultChannels({ ...defaultChannels, [ch]: checked })}
+                    className="w-full rounded-xl border border-outline-variant bg-surface-container-low px-4 py-2 text-on-surface"
+                  />
                 ))}
                 </div>
               </fieldset>
             </div>
 
             <div>
-              <label htmlFor="default-lead-time" className="grid gap-2 text-sm font-semibold text-on-surface">
+              <label htmlFor="default-lead-time" className="m3-type-label-large-emphasized grid gap-2 text-on-surface">
                 Default timing
-                <select
+                <M3SelectField
                   id="default-lead-time"
                   value={defaultLeadTime}
                   onChange={(e) => setDefaultLeadTime(e.target.value)}
-                  className="m3-field w-full px-4 text-sm"
                 >
                   <option value="at_time">At time of event</option>
                   <option value="morning_of">Morning of</option>
                   <option value="noon_of">Noon of</option>
                   <option value="evening_of">Evening of</option>
                   <option value="custom">Custom Time</option>
-                </select>
+                </M3SelectField>
               </label>
               {defaultLeadTime === 'custom' && (
-                <label htmlFor="default-custom-time" className="grid gap-2 text-sm font-medium text-on-surface">
-                  Custom reminder time
-                  <input id="default-custom-time" type="time" value={defaultCustomTime} onChange={(e) => setDefaultCustomTime(e.target.value)} className="m3-field w-full px-4 text-sm" />
-                </label>
+                <div className="grid gap-2 m3-type-label-large text-on-surface">
+                  <M3TimeField
+                    id="default-custom-time"
+                    label="Custom reminder time"
+                    value={defaultCustomTime}
+                    onChange={setDefaultCustomTime}
+                  />
+                </div>
               )}
             </div>
 
             <div>
-              <label htmlFor="settings-nudge-delay" className="text-sm font-semibold text-on-surface">Escalation nudge delay (hours)</label>
-              <input
+              <M3TextField
                 id="settings-nudge-delay"
+                label="Escalation nudge delay (hours)"
                 type="number"
                 min="1"
                 max="72"
                 value={nudgeDelayHours}
                 onChange={(e) => setNudgeDelayHours(parseInt(e.target.value) || 4)}
-                className="m3-field w-full px-4 text-sm sm:max-w-xs"
+                controlClassName="sm:max-w-xs"
               />
               <p className="text-sm text-on-surface-variant">Time to wait before sending a follow-up nudge if a task is not marked done.</p>
             </div>
             
-            <button
+            <M3Button
               onClick={handleSave}
-              disabled={loading}
+              disabled={loading || loadingAccountSettings || accountSettingsError}
               type="button"
               className="m3-button w-full sm:w-fit"
             >
               {loading ? 'Saving...' : 'Save Defaults'}
-            </button>
+            </M3Button>
           </div>
+        </section>
+
+        <section aria-labelledby="browser-push-heading" className="m3-card grid gap-4 p-4 sm:p-6">
+          <div>
+            <h2 id="browser-push-heading" className="m3-section-title">Browser push notifications</h2>
+            <p role="status" className="mt-2 text-sm text-on-surface-variant">
+              {pushPermission === 'checking' && 'Checking browser notification support…'}
+              {pushPermission === 'unsupported' && 'This browser does not support push notifications.'}
+              {pushPermission === 'default' && 'Push permission is off. Choose Enable to ask this browser for permission.'}
+              {pushPermission === 'denied' && 'Notifications are blocked in browser settings. Change that permission before enabling push.'}
+              {pushPermission === 'granted' && (pushRegisteredHere
+                ? 'Push notifications are registered for this browser.'
+                : 'Notification permission is allowed on this browser.')}
+            </p>
+          </div>
+          {pushPermission !== 'unsupported' && pushPermission !== 'denied' && (
+            <M3Button
+              type="button"
+              className="m3-button m3-button-outlined w-full sm:w-fit"
+              onClick={enablePushNotifications}
+              disabled={registeringPush || pushPermission === 'checking'}
+              aria-busy={registeringPush}
+            >
+              <Bell size={18} aria-hidden="true" />
+              {registeringPush
+                ? 'Enabling push…'
+                : pushRegisteredHere
+                  ? 'Refresh this browser'
+                  : pushPermission === 'granted'
+                    ? 'Register this browser'
+                    : 'Enable push notifications'}
+            </M3Button>
+          )}
         </section>
 
         {/* Testing & Diagnostics */}
         <section aria-labelledby="test-notifications-heading" className="m3-card grid gap-4 p-4 sm:p-6">
           <h2 id="test-notifications-heading" className="m3-section-title">Test Notifications</h2>
           <div className="grid gap-3 sm:grid-cols-3">
-            <button
+            <M3Button
               type="button"
               onClick={() => testChannel('email')}
               className="m3-button m3-button-outlined w-full"
             >
               <Mail size={18} aria-hidden="true" /> Email
-            </button>
-            <button
+            </M3Button>
+            <M3Button
               type="button"
               onClick={() => testChannel('push')}
               className="m3-button m3-button-outlined w-full"
             >
               <Bell size={18} aria-hidden="true" /> Push
-            </button>
-            <button
+            </M3Button>
+            <M3Button
               type="button"
               onClick={() => testChannel('telegram')}
               className="m3-button m3-button-outlined w-full"
             >
               <Send size={18} aria-hidden="true" /> Telegram
-            </button>
+            </M3Button>
           </div>
         </section>
 
@@ -782,13 +925,13 @@ export default function SettingsPage() {
           <h2 id="calendar-heading" className="m3-section-title flex items-center gap-2"><CalendarDays size={20} aria-hidden="true" /> Calendar subscription</h2>
           <p className="m3-section-supporting">Subscribe once; calendar apps refresh this read-only feed with your reminder dates.</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <button type="button" onClick={copyCalendarUrl} disabled={!calendarUrl} className="m3-button m3-button-outlined w-full"><Copy size={18} aria-hidden="true" /> Copy webcal link</button>
+            <M3Button type="button" onClick={copyCalendarUrl} disabled={!calendarUrl} className="m3-button m3-button-outlined w-full"><Copy size={18} aria-hidden="true" /> Copy webcal link</M3Button>
             {calendarUrl && <a href={calendarUrl} className="m3-button m3-button-outlined w-full"><ExternalLink size={18} aria-hidden="true" /> Open calendar app</a>}
-            <button type="button" onClick={rotateCalendarUrl} disabled={loadingCalendar} className="m3-button m3-button-tonal w-full"><RefreshCw size={18} aria-hidden="true" /> {loadingCalendar ? 'Regenerating…' : 'Regenerate link'}</button>
+            <M3Button type="button" onClick={rotateCalendarUrl} disabled={loadingCalendar} className="m3-button m3-button-tonal w-full"><RefreshCw size={18} aria-hidden="true" /> {loadingCalendar ? 'Regenerating…' : 'Regenerate link'}</M3Button>
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <details className="rounded-2xl border border-outline bg-surface-container-high p-4">
-              <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-on-surface">Google Calendar setup</summary>
+              <summary className="m3-type-label-large-emphasized min-h-12 cursor-pointer content-center text-on-surface">Google Calendar setup</summary>
               <ol className="mt-2 list-decimal space-y-1 ps-5 text-sm leading-relaxed text-on-surface-variant">
                 <li>Open Google Calendar.</li>
                 <li>Open Other calendars and choose Add by URL.</li>
@@ -796,7 +939,7 @@ export default function SettingsPage() {
               </ol>
             </details>
             <details className="rounded-2xl border border-outline bg-surface-container-high p-4">
-              <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-on-surface">Outlook Calendar setup</summary>
+              <summary className="m3-type-label-large-emphasized min-h-12 cursor-pointer content-center text-on-surface">Outlook Calendar setup</summary>
               <ol className="mt-2 list-decimal space-y-1 ps-5 text-sm leading-relaxed text-on-surface-variant">
                 <li>Open Outlook Calendar.</li>
                 <li>Choose Add calendar and Subscribe from web.</li>
@@ -810,9 +953,9 @@ export default function SettingsPage() {
           <h2 id="contact-import-heading" className="m3-section-title flex items-center gap-2"><Users size={20} aria-hidden="true" /> Import all contacts</h2>
           <p className="m3-section-supporting">Export your contacts once as a vCard file, then import the whole file here. RemindME checks every contact for a birthday, creates people with or without birthday data, and skips duplicate names.</p>
           <input ref={contactInputRef} type="file" accept=".vcf,.vcard,text/vcard" className="hidden" onChange={e => e.target.files?.[0] && importContacts(e.target.files[0])} />
-          <button type="button" disabled={importingContacts} onClick={() => contactInputRef.current?.click()} className="m3-button m3-button-outlined w-full sm:w-fit">
+          <M3Button type="button" disabled={importingContacts} onClick={() => contactInputRef.current?.click()} className="m3-button m3-button-outlined w-full sm:w-fit">
             <Upload size={18} aria-hidden="true" /> {importingContacts ? 'Importing contacts…' : 'Choose contact export'}
-          </button>
+          </M3Button>
           <p className="text-sm leading-relaxed text-on-surface-variant">The web app accepts vCard files so your browser never grants RemindME access to your full address book.</p>
         </section>
 
@@ -821,7 +964,7 @@ export default function SettingsPage() {
           <p className="m3-section-supporting">RemindME keeps important dates close without making them noisy.</p>
           <p className="text-sm text-on-surface-variant">Version {process.env.NEXT_PUBLIC_APP_VERSION || 'web'}</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <button type="button" onClick={shareApp} className="m3-button m3-button-outlined w-full"><Share2 size={18} aria-hidden="true" /> Share RemindME</button>
+            <M3Button type="button" onClick={shareApp} className="m3-button m3-button-outlined w-full"><Share2 size={18} aria-hidden="true" /> Share RemindME</M3Button>
             <a href="mailto:kalabhaftu1@gmail.com?subject=RemindME%20feedback" className="m3-button m3-button-outlined w-full"><MessageSquare size={18} aria-hidden="true" /> Send feedback</a>
             <a href="/terms" className="m3-button m3-button-outlined w-full">Terms</a>
             <a href="/privacy" className="m3-button m3-button-outlined w-full">Privacy</a>
@@ -839,7 +982,7 @@ export default function SettingsPage() {
             {currentUser && (
               <div className="grid gap-3 rounded-2xl border border-outline-variant bg-surface-container p-4 sm:grid-cols-[1fr_auto] sm:items-center">
                 <div className="grid min-w-0 gap-1">
-                  <div className="text-sm font-semibold text-on-surface">Current session</div>
+                  <div className="m3-type-title-medium-emphasized text-on-surface">Current session</div>
                   <div className="break-all text-sm text-on-surface">{currentUser.email}</div>
                   <div className="text-sm text-on-surface-variant">
                     Last signed in: {currentUser.last_sign_in_at ? new Date(currentUser.last_sign_in_at).toLocaleString() : 'Unknown'}
@@ -852,17 +995,17 @@ export default function SettingsPage() {
             )}
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <button type="button" onClick={exportData} className="m3-button m3-button-outlined w-full">
+              <M3Button type="button" onClick={exportData} className="m3-button m3-button-outlined w-full">
                 <Download size={18} aria-hidden="true" /> Export Data
-              </button>
+              </M3Button>
               <input ref={importInputRef} type="file" accept="application/json,.json" className="hidden" onChange={e => e.target.files?.[0] && importData(e.target.files[0])} />
-              <button type="button" onClick={() => importInputRef.current?.click()} className="m3-button m3-button-outlined w-full">
+              <M3Button type="button" onClick={() => importInputRef.current?.click()} className="m3-button m3-button-outlined w-full">
                 <Upload size={18} aria-hidden="true" /> Import JSON
-              </button>
-              <button type="button" onClick={logoutAllDevices} className="m3-button m3-button-tonal w-full">
+              </M3Button>
+              <M3Button type="button" onClick={logoutAllDevices} className="m3-button m3-button-tonal w-full">
                 <LogOut size={18} aria-hidden="true" /> Sign Out All Devices
-              </button>
-              <button type="button"
+              </M3Button>
+              <M3Button type="button"
                 onClick={async () => {
                   try {
                     localStorage.removeItem('defaultPrefsMatrix')
@@ -876,27 +1019,27 @@ export default function SettingsPage() {
                 }}
                 className="m3-button m3-button-outlined w-full">
                 <LogOut size={18} aria-hidden="true" /> Sign Out Current
-              </button>
+              </M3Button>
             </div>
           </div>
         </section>
 
         {/* Danger Zone */}
         <section aria-labelledby="danger-zone-heading" className="grid gap-4 rounded-3xl border border-error bg-error-container p-4 sm:p-6">
-          <h2 id="danger-zone-heading" className="flex items-center gap-2 text-lg font-semibold text-on-error-container">
+          <h2 id="danger-zone-heading" className="m3-type-title-large-emphasized flex items-center gap-2 text-on-error-container">
             <ShieldAlert size={20} aria-hidden="true" /> Danger Zone
           </h2>
           <p className="text-sm leading-relaxed text-on-error-container">
             Permanently delete your account, all reminders, and revoke all external tokens. This action cannot be undone.
           </p>
-          <button
+          <M3Button
             onClick={deleteAccount}
             type="button"
             className="m3-button m3-button-danger w-full sm:w-fit"
           >
             <Trash2 size={18} aria-hidden="true" />
             Delete Account
-          </button>
+          </M3Button>
         </section>
 
       </div>
@@ -917,14 +1060,14 @@ export default function SettingsPage() {
       >
         <p id="settings-confirm-description" className="mb-6 text-sm text-on-surface-variant">{confirmModal.message}</p>
         <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
-          <button
+          <M3Button
             onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
             type="button"
             className="m3-button m3-button-text w-full sm:w-auto"
           >
             Cancel
-          </button>
-          <button
+          </M3Button>
+          <M3Button
             onClick={confirmModal.onConfirm}
             type="button"
             className={`m3-button w-full sm:w-auto ${
@@ -934,7 +1077,7 @@ export default function SettingsPage() {
             }`}
           >
             Confirm
-          </button>
+          </M3Button>
         </div>
       </Modal>
     </AppShell>

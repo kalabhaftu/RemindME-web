@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import type { AriaAttributes, CSSProperties } from 'react'
 
 type MaterialSymbolProps = {
   name: string
@@ -7,6 +7,8 @@ type MaterialSymbolProps = {
   filled?: boolean
   className?: string
   style?: CSSProperties
+  ariaHidden?: AriaAttributes['aria-hidden']
+  ariaLabel?: string
 }
 
 /** Google Material Symbols, supplied from the self-hosted Google Fonts build. */
@@ -17,6 +19,8 @@ export function MaterialSymbol({
   filled = false,
   className = '',
   style: customStyle,
+  ariaHidden,
+  ariaLabel,
 }: MaterialSymbolProps) {
   const style = {
     ...customStyle,
@@ -26,7 +30,13 @@ export function MaterialSymbol({
   } as CSSProperties
 
   return (
-    <span className={`m3-symbol ${className}`.trim()} style={style} aria-hidden="true">
+    <span
+      className={`m3-symbol ${className}`.trim()}
+      style={style}
+      aria-hidden={ariaHidden ?? (ariaLabel ? undefined : true)}
+      aria-label={ariaLabel}
+      role={ariaLabel ? 'img' : undefined}
+    >
       {name}
     </span>
   )

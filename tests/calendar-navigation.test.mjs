@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getCalendarNavigationDate } from "../src/lib/design/calendar-navigation.ts";
+import { getCalendarNavigationDate, getCalendarPeriodNavigationDate } from "../src/lib/design/calendar-navigation.ts";
 
 const date = (value) => new Date(`${value}T12:00:00Z`);
 const asDay = (value) => value?.toISOString().slice(0, 10);
@@ -25,6 +25,11 @@ test("PageUp and PageDown move by month, or by year with Shift", () => {
   assert.equal(asDay(getCalendarNavigationDate(current, "PageDown")), "2027-01-31");
   assert.equal(asDay(getCalendarNavigationDate(current, "PageUp", true)), "2025-12-31");
   assert.equal(asDay(getCalendarNavigationDate(current, "PageDown", true)), "2027-12-31");
+});
+
+test("calendar month navigation never skips a month when current day is the 29th through 31st", () => {
+  assert.equal(asDay(getCalendarPeriodNavigationDate(date("2026-01-31"), 1, "month")), "2026-02-01");
+  assert.equal(asDay(getCalendarPeriodNavigationDate(date("2026-03-31"), -1, "month")), "2026-02-01");
 });
 
 test("unhandled keys do not change the focused date", () => {

@@ -13,5 +13,5 @@ export default async function SubscriptionsPage() {
     if (message === 'Unauthorized' || message.toLowerCase().includes('log in')) redirect('/login')
     return <RouteLoadError title="Could not load subscriptions" message={message || 'The subscription list could not be loaded.'} />
   }
-  return <SubscriptionsClient initialItems={items} />
+  return <SubscriptionsClient initialItems={items} initialNow={new Date().toISOString()} />
 }

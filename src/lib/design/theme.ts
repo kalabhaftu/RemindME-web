@@ -1,4 +1,4 @@
-import { argbFromHex, hexFromArgb, Hct, SchemeExpressive } from '@material/material-color-utilities'
+import { argbFromHex, hexFromArgb, Hct, SchemeExpressive, TonalPalette } from '@material/material-color-utilities'
 
 export type ThemeMode = 'system' | 'light' | 'dark' | 'amoled'
 export type ContrastMode = 'standard' | 'medium' | 'high'
@@ -93,6 +93,35 @@ const cssRoleNames = {
 
 export function normalizeSeed(seed: string): string {
   return /^#[\da-f]{6}$/i.test(seed) ? seed.toLowerCase() : DEFAULT_APPEARANCE.seed
+}
+
+function relativeLuminance(argb: number): number {
+  const channels = [16, 8, 0].map((shift) => ((argb >> shift) & 0xff) / 255)
+  const [red, green, blue] = channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
+function contrastRatio(first: number, second: number): number {
+  const [lighter, darker] = [relativeLuminance(first), relativeLuminance(second)].sort((a, b) => b - a)
+  return (lighter + 0.05) / (darker + 0.05)
+}
+
+function accessibleSemanticTone(
+  palette: TonalPalette,
+  preferredTone: number,
+  isDark: boolean,
+  backgrounds: number[],
+  minimumContrast: number,
+): { tone: number; color: number } {
+  for (let step = 0; step <= 100; step += 1) {
+    const tone = preferredTone + (isDark ? step : -step)
+    if (tone < 0 || tone > 100) continue
+    const color = palette.tone(tone)
+    if (backgrounds.every((background) => contrastRatio(color, background) >= minimumContrast)) {
+      return { tone, color }
+    }
+  }
+  throw new Error('Unable to generate a readable semantic status color for this theme')
 }
 
 export function normalizeAppearance(value: unknown): AppearancePreferences {
@@ -192,13 +221,40 @@ export function createMaterialTheme(seed: string, isDark: boolean, contrast: Con
     Object.assign(tokens, {
       '--m3-background': '#000000',
       '--m3-surface': '#000000',
+      '--m3-surface-variant': '#000000',
+      '--m3-surface-bright': '#000000',
       '--m3-surface-container-lowest': '#000000',
-      '--m3-surface-container-low': '#050505',
-      '--m3-surface-container': '#0a0a0a',
-      '--m3-surface-container-high': '#101010',
-      '--m3-surface-container-highest': '#161616',
+      '--m3-surface-container-low': '#000000',
+      '--m3-surface-container': '#000000',
+      '--m3-surface-container-high': '#000000',
+      '--m3-surface-container-highest': '#000000',
       '--m3-surface-dim': '#000000',
     })
+  }
+
+  const statusBackgrounds = [
+    '--m3-background',
+    '--m3-surface',
+    '--m3-surface-variant',
+    '--m3-surface-dim',
+    '--m3-surface-bright',
+    '--m3-surface-container-lowest',
+    '--m3-surface-container-low',
+    '--m3-surface-container',
+    '--m3-surface-container-high',
+    '--m3-surface-container-highest',
+  ].map((role) => argbFromHex(tokens[role]))
+  const minimumStatusContrast = contrast === 'high' ? 7 : contrast === 'medium' ? 5 : 4.5
+  const statusPalettes = [
+    { name: 'success', palette: TonalPalette.fromHueAndChroma(145, 36) },
+    { name: 'warning', palette: TonalPalette.fromHueAndChroma(82, 40) },
+  ]
+
+  for (const { name, palette } of statusPalettes) {
+    const status = accessibleSemanticTone(palette, isDark ? 80 : 40, isDark, statusBackgrounds, minimumStatusContrast)
+    const onStatus = palette.tone(status.tone >= 50 ? 0 : 100)
+    tokens[`--m3-${name}`] = hexFromArgb(status.color)
+    tokens[`--m3-on-${name}`] = hexFromArgb(onStatus)
   }
 
   return tokens as Record<string, string>

@@ -1,15 +1,18 @@
-import { ReactNode, useEffect, useRef } from 'react'
-import { X } from 'lucide-react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { X } from '@/components/ui/MaterialIcons'
+import { M3IconButton } from './Button'
 
 interface ModalProps {
   isOpen: boolean
   onClose: () => void
   title: string
   descriptionId?: string
+  variant?: 'basic' | 'fullscreen' | 'responsive'
   children: ReactNode
 }
 
-export function Modal({ isOpen, onClose, title, descriptionId, children }: ModalProps) {
+export function Modal({ isOpen, onClose, title, descriptionId, variant = 'basic', children }: ModalProps) {
+  const titleId = `m3-dialog-title-${useId()}`
   const dialogRef = useRef<HTMLDialogElement>(null)
   const onCloseRef = useRef(onClose)
   useEffect(() => {
@@ -29,9 +32,14 @@ export function Modal({ isOpen, onClose, title, descriptionId, children }: Modal
       dialog?.addEventListener('cancel', handleCancel)
       document.body.style.overflow = 'hidden'
       const focusFrame = requestAnimationFrame(() => {
-        const firstFocusable = dialog?.querySelector<HTMLElement>(
+        const focusableCandidates = dialog?.querySelectorAll<HTMLElement>(
           'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]):not([aria-label="Close dialog"]), a[href], [tabindex]:not([tabindex="-1"])',
         )
+        const firstFocusable = Array.from(focusableCandidates ?? []).find((element) => {
+          if (element.closest('[hidden], [inert], [aria-hidden="true"]')) return false
+          const style = window.getComputedStyle(element)
+          return style.visibility !== 'hidden' && style.display !== 'none' && element.getClientRects().length > 0
+        })
         if (firstFocusable) firstFocusable.focus()
         else dialog?.focus()
       })
@@ -56,24 +64,20 @@ export function Modal({ isOpen, onClose, title, descriptionId, children }: Modal
         const outsideDialog = e.clientX < bounds.left || e.clientX > bounds.right || e.clientY < bounds.top || e.clientY > bounds.bottom
         if (outsideDialog) onCloseRef.current()
       }}
-      className="m3-dialog"
+      className={`m3-dialog${variant === 'fullscreen' ? ' m3-dialog-fullscreen' : variant === 'responsive' ? ' m3-dialog-responsive' : ''}`}
+      data-variant={variant}
       aria-modal="true"
-      aria-labelledby="m3-dialog-title"
+      aria-labelledby={titleId}
       aria-describedby={descriptionId}
       tabIndex={-1}
     >
-      <div className="flex items-center justify-between p-4 border-b border-[var(--glass-border)]">
-        <h2 className="text-lg font-medium text-on-surface" id="m3-dialog-title">{title}</h2>
-        <button
-          onClick={onClose}
-          className="m3-icon-button"
-          type="button"
-          aria-label="Close dialog"
-        >
+      <div className="m3-dialog-header">
+        <h2 className="m3-type-title-large text-on-surface" id={titleId}>{title}</h2>
+        <M3IconButton onClick={onClose} aria-label="Close dialog">
           <X size={20} />
-        </button>
+        </M3IconButton>
       </div>
-      <div className="p-4">
+      <div className="m3-dialog-content">
         {children}
       </div>
     </dialog>

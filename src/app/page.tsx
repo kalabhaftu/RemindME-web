@@ -14,5 +14,5 @@ export default async function Page() {
     }
     return <RouteLoadError title="Reminders could not be loaded" message={message || 'The reminder service returned an error.'} />
   }
-  return <DashboardClient initialReminders={reminders} />
+  return <DashboardClient initialReminders={reminders} initialNow={new Date().toISOString()} />
 }
