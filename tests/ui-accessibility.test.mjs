@@ -285,6 +285,8 @@ test("login password field does not repeat its visible label in placeholder copy
   const passwordField = loginSource.match(/<M3TextField\s+id="password"[\s\S]*?\/>/)?.[0] ?? "";
   assert.match(passwordField, /label="Password"/);
   assert.doesNotMatch(passwordField, /placeholder=/);
+  assert.match(loginSource, /<M3IconButton[\s\S]*?size="xs"[\s\S]*?aria-label=\{showPassword \? 'Hide password' : 'Show password'\}/);
+  assert.doesNotMatch(loginSource, /className="m3-icon-button size-10"/);
 });
 
 test("settled typeahead search announces result counts without nesting error controls in alerts", () => {
@@ -845,7 +847,7 @@ test("Templates actions use shared M3 buttons while keeping specialized controls
 });
 
 test("login and reminder create actions use shared M3 buttons", () => {
-  assert.match(loginSource, /import \{ M3Button \} from '@\/components\/ui\/Button'/);
+  assert.match(loginSource, /import \{ M3Button, M3IconButton \} from '@\/components\/ui\/Button'/);
   assert.match(loginSource, /<M3Button type="submit" disabled=\{loading\}/);
   assert.match(loginSource, /variant="outlined" onClick=\{handleGoogleLogin\}/);
   assert.match(loginSource, /variant="tonal" onClick=\{handleMagicLink\}/);

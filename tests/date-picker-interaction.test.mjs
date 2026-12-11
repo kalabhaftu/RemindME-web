@@ -11,6 +11,7 @@ test("person birthdate pickers expose direct year selection in create and edit",
   const dateField = read("../src/components/ui/M3DateField.tsx");
   const datepickerConfig = read("../node_modules/material/dist/components/datepicker/config.js");
   const materialDatepicker = read("../node_modules/material/dist/components/datepicker/render.js");
+  const materialDatepickerElement = read("../node_modules/material/dist/elements/datepicker.js");
   const datepickerSurface = read("../node_modules/material/dist/components/datepicker/surface.js");
 
   assert.match(createPage, /<M3DateTimeField[^>]*id="person-birthdate"[^>]*dateVariant="modal"/);
@@ -24,6 +25,8 @@ test("person birthdate pickers expose direct year selection in create and edit",
   assert.match(dateTimeField, /onChange\(joinLocalDateTime\(parts\.date, time\)\)/);
   assert.doesNotMatch(dateTimeField, /partsRef|previousValue/);
   assert.match(dateField, /const pickerVariant = variant \?\? \(compactViewport \? 'modal' : 'docked'\)/);
+  assert.match(dateField, /onChange=\{\(event\) => onChange\(event\.detail\.value\)\}/);
+  assert.match(materialDatepickerElement, /return \{ value: toValue\(value, rangeEndDate\), date \}/);
   assert.doesNotMatch(dateField, /closeOnSelect/);
   assert.match(datepickerConfig, /closeOnSelect: false/);
   assert.match(materialDatepicker, /footer\.append\(button\("cancel", "Cancel", "cancel"\), confirm\)/);

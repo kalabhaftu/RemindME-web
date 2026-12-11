@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { useRouter } from 'next/navigation'
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
-import { M3Button } from '@/components/ui/Button'
+import { M3Button, M3IconButton } from '@/components/ui/Button'
 import { M3TextField } from '@/components/ui/M3TextField'
 
 export default function LoginPage() {
@@ -135,15 +135,15 @@ export default function LoginPage() {
             required
             leadingIcon={<MaterialSymbol name="lock" size={20} />}
             trailingContent={(
-              <button
+              <M3IconButton
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="m3-icon-button size-10"
+                size="xs"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 aria-pressed={showPassword}
               >
                 <MaterialSymbol name={showPassword ? 'visibility_off' : 'visibility'} size={20} />
-              </button>
+              </M3IconButton>
             )}
           />
 
