@@ -2,7 +2,7 @@
 
 ## Scope and evidence legend
 
-Compared with `preview` at `46a4aad`. Current is `feat/web-material3-expressive-rewrite` at `6b967aa`, with incremental route evidence through 2026-12-11. All 23 original page routes remain; `/holidays/[id]/edit` is an additional page. `src/app/actions/reminders.ts`, `src/app/api/**`, Supabase helpers and middleware have no current diff against preview.
+Compared with `preview` at `46a4aad`. Current is `feat/web-material3-expressive-rewrite` at `32f7249`, with incremental route evidence through 2026-12-12. All 23 original page routes remain; `/holidays/[id]/edit` is an additional page. `src/app/actions/reminders.ts`, `src/app/api/**`, Supabase helpers and middleware have no current diff against preview.
 
 Each row is explicitly SOURCE_ONLY, PROVIDER_API_VERIFIED, or RUNTIME_VERIFIED. SOURCE_ONLY means that specific current local route/operation was not run. Automated results in docs/web-ui-rewrite/TESTING.md do not make a route runtime-verified. RUNTIME_VERIFIED applies only to the named environment and action. Trace order is interaction → handler/validation → service/API → persistence/external boundary → feedback. Read-only production account settings were loaded and one settings save/reload was exercised; the previous values were restored after an early fallback-save race. No reminder record was created, edited, or deleted. Brandfetch live queries were read-only.
 

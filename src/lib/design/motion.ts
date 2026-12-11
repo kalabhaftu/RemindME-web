@@ -7,6 +7,133 @@ export type SpringSpec = {
   stiffness: number;
 };
 
+export type SpringState = {
+  position: Float64Array;
+  velocity: Float64Array;
+};
+
+/**
+ * A dependency-free, unit-mass damped spring for interactive values.
+ * Retargeting changes only the destination; current position and velocity are
+ * retained so a new interaction continues from the motion already in flight.
+ */
+export class PhysicsSpring {
+  private readonly positions: Float64Array;
+  private readonly velocities: Float64Array;
+  private targets: Float64Array;
+  private springSpec: SpringSpec;
+
+  constructor(initial: readonly number[], spec: SpringSpec, initialVelocity?: readonly number[]) {
+    this.assertSpec(spec);
+    if (initial.length === 0) throw new Error("A spring needs at least one value");
+    if (initialVelocity && initialVelocity.length !== initial.length) {
+      throw new Error("Initial velocity must match the spring value count");
+    }
+
+    this.positions = Float64Array.from(initial);
+    this.velocities = initialVelocity ? Float64Array.from(initialVelocity) : new Float64Array(initial.length);
+    this.targets = Float64Array.from(initial);
+    this.springSpec = spec;
+  }
+
+  get state(): SpringState {
+    return { position: this.positions, velocity: this.velocities };
+  }
+
+  setSpec(spec: SpringSpec) {
+    this.assertSpec(spec);
+    this.springSpec = spec;
+  }
+
+  retarget(target: readonly number[], initialVelocity?: readonly number[]) {
+    if (target.length !== this.positions.length) throw new Error("Spring target must match the spring value count");
+    if (initialVelocity && initialVelocity.length !== this.velocities.length) {
+      throw new Error("Initial velocity must match the spring value count");
+    }
+
+    this.targets = Float64Array.from(target);
+    if (initialVelocity) this.velocities.set(initialVelocity);
+  }
+
+  /** Advance by elapsed seconds using the exact damped-oscillator solution. */
+  advance(deltaSeconds: number): SpringState {
+    if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0) {
+      throw new Error("Spring time step must be a finite non-negative number");
+    }
+    if (deltaSeconds === 0) return this.state;
+
+    const omega = Math.sqrt(this.springSpec.stiffness);
+    const damping = this.springSpec.dampingRatio;
+    const seconds = deltaSeconds;
+
+    for (let index = 0; index < this.positions.length; index += 1) {
+      const displacement = this.positions[index] - this.targets[index];
+      const velocity = this.velocities[index];
+      let nextDisplacement: number;
+      let nextVelocity: number;
+
+      if (damping < 1 - 1e-6) {
+        const alpha = damping * omega;
+        const dampedOmega = omega * Math.sqrt(1 - damping * damping);
+        const envelope = Math.exp(-alpha * seconds);
+        const cosine = Math.cos(dampedOmega * seconds);
+        const sine = Math.sin(dampedOmega * seconds);
+        const sineCoefficient = (velocity + alpha * displacement) / dampedOmega;
+        nextDisplacement = envelope * (displacement * cosine + sineCoefficient * sine);
+        nextVelocity = envelope * (
+          velocity * cosine
+          - ((alpha * velocity + omega * omega * displacement) / dampedOmega) * sine
+        );
+      } else if (damping <= 1 + 1e-6) {
+        const envelope = Math.exp(-omega * seconds);
+        const coefficient = velocity + omega * displacement;
+        nextDisplacement = envelope * (displacement + coefficient * seconds);
+        nextVelocity = envelope * (velocity - omega * coefficient * seconds);
+      } else {
+        const root = Math.sqrt(damping * damping - 1);
+        const slowRoot = -omega * (damping - root);
+        const fastRoot = -omega * (damping + root);
+        const slowCoefficient = (velocity - fastRoot * displacement) / (slowRoot - fastRoot);
+        const fastCoefficient = displacement - slowCoefficient;
+        const slowTerm = slowCoefficient * Math.exp(slowRoot * seconds);
+        const fastTerm = fastCoefficient * Math.exp(fastRoot * seconds);
+        nextDisplacement = slowTerm + fastTerm;
+        nextVelocity = slowRoot * slowTerm + fastRoot * fastTerm;
+      }
+
+      this.positions[index] = this.targets[index] + nextDisplacement;
+      this.velocities[index] = nextVelocity;
+    }
+
+    return this.state;
+  }
+
+  isSettled(positionTolerance = 0.01, velocityTolerance = 0.02) {
+    for (let index = 0; index < this.positions.length; index += 1) {
+      if (
+        Math.abs(this.targets[index] - this.positions[index]) > positionTolerance
+        || Math.abs(this.velocities[index]) > velocityTolerance
+      ) return false;
+    }
+    return true;
+  }
+
+  finish() {
+    this.positions.set(this.targets);
+    this.velocities.fill(0);
+    return this.state;
+  }
+
+  private assertSpec(spec: SpringSpec) {
+    if (!Number.isFinite(spec.stiffness) || spec.stiffness <= 0) {
+      throw new Error("Spring stiffness must be a positive finite number");
+    }
+    if (!Number.isFinite(spec.dampingRatio) || spec.dampingRatio < 0) {
+      throw new Error("Spring damping ratio must be a non-negative finite number");
+    }
+  }
+}
+
 // Material 3 Compose spring tokens v0_14_0, sampled into CSS timing functions.
 // CSS transitions cannot carry spring velocity across interruption, so this is
 // a rest-to-rest approximation using the published damping and stiffness.

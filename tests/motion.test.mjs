@@ -7,9 +7,12 @@ import {
   getSpringSettleDurationMs,
   getSpringEasingSamples,
   MOTION_SPRINGS,
+  PhysicsSpring,
 } from "../src/lib/design/motion.ts";
 
 const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+const expressiveShape = readFileSync(new URL("../src/components/ui/ExpressiveShape.tsx", import.meta.url), "utf8");
+const buttonSource = readFileSync(new URL("../src/components/ui/Button.tsx", import.meta.url), "utf8");
 
 test("spring parameters match the pinned Material 3 token source", () => {
   const expected = {
@@ -79,6 +82,67 @@ test("spatial spring curves preserve the published scheme differences", () => {
     const standard = getSpringEasingSamples(MOTION_SPRINGS.standard[speed].spatial);
     assert.notDeepEqual(expressive, standard);
   }
+});
+
+test("physics spring converges to its target and settles at rest", () => {
+  const spring = new PhysicsSpring([0], MOTION_SPRINGS.expressive.default.spatial);
+  spring.retarget([1]);
+
+  for (let frame = 0; frame < 240 && !spring.isSettled(); frame += 1) spring.advance(1 / 120);
+
+  assert.ok(spring.isSettled());
+  spring.finish();
+  assert.equal(spring.state.position[0], 1);
+  assert.equal(spring.state.velocity[0], 0);
+});
+
+test("retargeting preserves the in-flight position and velocity", () => {
+  const spring = new PhysicsSpring([0], MOTION_SPRINGS.expressive.default.spatial);
+  spring.retarget([1]);
+  spring.advance(0.05);
+  const position = spring.state.position[0];
+  const velocity = spring.state.velocity[0];
+
+  spring.retarget([0]);
+
+  assert.equal(spring.state.position[0], position);
+  assert.equal(spring.state.velocity[0], velocity);
+  spring.advance(0.001);
+  assert.ok(spring.state.position[0] > position, "the retained positive velocity continues through the retarget");
+
+  for (let frame = 0; frame < 360 && !spring.isSettled(); frame += 1) spring.advance(1 / 120);
+  assert.ok(spring.isSettled());
+  spring.finish();
+  assert.equal(spring.state.position[0], 0);
+});
+
+test("physics spring accepts an explicit initial velocity", () => {
+  const spec = MOTION_SPRINGS.expressive.default.spatial;
+  const moving = new PhysicsSpring([0], spec, [4]);
+  const resting = new PhysicsSpring([0], spec);
+  moving.retarget([1]);
+  resting.retarget([1]);
+  moving.advance(0.01);
+  resting.advance(0.01);
+
+  assert.ok(moving.state.position[0] > resting.state.position[0]);
+  assert.ok(moving.state.velocity[0] > resting.state.velocity[0]);
+});
+
+test("expressive shapes use the interactive spring and honor motion preferences", () => {
+  assert.match(expressiveShape, /new PhysicsSpring\(initial, getDefaultSpatialSpring\(scheme\)\)/);
+  assert.match(expressiveShape, /spring\.retarget\(target\)/);
+  assert.match(expressiveShape, /if \(reduced\)[\s\S]*?spring\.finish\(\)/);
+  assert.match(expressiveShape, /useMotionPreference\(\)/);
+});
+
+test("M3 buttons and both icon-button layers use spring-driven shape radii", () => {
+  assert.match(buttonSource, /useButtonShapeSpring\(elementRef, 'button', scheme, reduced\)/);
+  assert.match(buttonSource, /useButtonShapeSpring\(elementRef, 'icon-button', scheme, reduced\)/);
+  assert.match(buttonSource, /spring\.retarget\(\[buttonTargetRadius\(element, kind\)\]\)/);
+  assert.match(css, /border-radius:\s*var\(--m3-button-spring-radius,/);
+  assert.match(css, /border-radius:\s*var\(--m3-icon-button-spring-radius,/);
+  assert.doesNotMatch(css.match(/\.m3-button\s*\{([\s\S]*?)\n\}/)?.[1] ?? '', /border-radius\s+var\(/);
 });
 
 test("active motion selectors do not override supported spring curves", () => {

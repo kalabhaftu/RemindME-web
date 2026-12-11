@@ -2,7 +2,7 @@
 
 ## Scope and evidence rules
 
-Baseline: `preview` at `46a4aad`. Current: `feat/web-material3-expressive-rewrite` at `b03a1b4`, rechecked 2026-12-11. This is a route/source audit, not a completion claim.
+Baseline: `preview` at `46a4aad`. Current: `feat/web-material3-expressive-rewrite` at `32f7249`, rechecked 2026-12-12. This is a route/source audit, not a completion claim.
 
 All 23 original App Router page routes remain at the same paths as preview. The new `/holidays/[id]/edit` route brings the current total to 24. Each row names the preview and current route/source; current line anchors refer to the worktree. src/app/actions/reminders.ts, src/app/api/**, Supabase helpers and middleware have no current diff against preview, so the rewrite has not changed those backend contracts in source.
 

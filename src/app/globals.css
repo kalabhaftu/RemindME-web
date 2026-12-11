@@ -853,11 +853,11 @@ textarea {
   inset-inline-start: 50%;
   width: var(--m3-icon-button-width);
   height: var(--m3-icon-button-height);
-  border-radius: var(--m3-icon-button-shape);
+  border-radius: var(--m3-icon-button-spring-radius, var(--m3-icon-button-shape));
   content: '';
   pointer-events: none;
   transform: translate(-50%, -50%);
-  transition: background-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects), border-radius var(--m3-motion-duration-default-spatial) var(--m3-motion-default-spatial), opacity var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects);
+  transition: background-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects), opacity var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects);
 }
 
 .m3-icon-button::before {
@@ -1099,7 +1099,7 @@ textarea {
   inset-block-end: auto;
   width: var(--m3-icon-button-width);
   height: var(--m3-icon-button-height);
-  border-radius: var(--m3-icon-button-shape);
+  border-radius: var(--m3-icon-button-spring-radius, var(--m3-icon-button-shape));
   transform: translate(-50%, -50%);
 }
 
@@ -1323,7 +1323,7 @@ textarea {
   padding: 0 var(--m3-space-4);
   border: 1px solid transparent;
   --m3-button-round-radius: 50%;
-  border-radius: var(--m3-button-round-radius);
+  border-radius: var(--m3-button-spring-radius, var(--m3-button-round-radius));
   background: var(--m3-primary);
   color: var(--m3-on-primary);
   cursor: pointer;
@@ -1334,13 +1334,12 @@ textarea {
   text-decoration: none;
   transition:
     background-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects),
-    border-radius var(--m3-motion-duration-fast-spatial) var(--m3-motion-fast-spatial),
     box-shadow var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects),
     transform var(--m3-motion-duration-fast-spatial) var(--m3-motion-fast-spatial);
 }
 
 .m3-button[data-shape="square"] {
-  border-radius: var(--m3-button-square-radius, var(--m3-shape-corner-small));
+  border-radius: var(--m3-button-spring-radius, var(--m3-button-square-radius, var(--m3-shape-corner-small)));
 }
 
 .m3-button[data-size="xs"] { --m3-button-pressed-radius: var(--m3-button-pressed-radius-xs); }
@@ -1410,15 +1409,15 @@ textarea {
 }
 
 .m3-button[data-shape="round"][data-toggle="true"][aria-pressed="true"] {
-  border-radius: var(--m3-button-square-radius, var(--m3-shape-corner-small));
+  border-radius: var(--m3-button-spring-radius, var(--m3-button-square-radius, var(--m3-shape-corner-small)));
 }
 
 .m3-button[data-shape="square"][data-toggle="true"][aria-pressed="true"] {
-  border-radius: var(--m3-button-round-radius);
+  border-radius: var(--m3-button-spring-radius, var(--m3-button-round-radius));
 }
 
 .m3-button[data-size]:active:not(:disabled) {
-  border-radius: var(--m3-button-pressed-radius, var(--m3-button-pressed-radius-s));
+  border-radius: var(--m3-button-spring-radius, var(--m3-button-pressed-radius, var(--m3-button-pressed-radius-s)));
 }
 
 .m3-button-elevated {
