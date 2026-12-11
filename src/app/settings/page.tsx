@@ -14,6 +14,7 @@ import { AppShell } from '@/components/AppShell'
 import { M3TimeField } from '@/components/ui/M3TimeField'
 import { M3TextField } from '@/components/ui/M3TextField'
 import { M3Button } from '@/components/ui/Button'
+import { M3Disclosure } from '@/components/ui/M3Disclosure'
 
 type BulkContact = { name: string; birthdate?: string }
 const TELEGRAM_STATUS_CACHE = 'remindme.telegram.status.v1'
@@ -930,22 +931,20 @@ export default function SettingsPage() {
             <M3Button type="button" onClick={rotateCalendarUrl} disabled={loadingCalendar} className="m3-button m3-button-tonal w-full"><RefreshCw size={18} aria-hidden="true" /> {loadingCalendar ? 'Regenerating…' : 'Regenerate link'}</M3Button>
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <details className="rounded-2xl border border-outline bg-surface-container-high p-4">
-              <summary className="m3-type-label-large-emphasized min-h-12 cursor-pointer content-center text-on-surface">Google Calendar setup</summary>
-              <ol className="mt-2 list-decimal space-y-1 ps-5 text-sm leading-relaxed text-on-surface-variant">
+            <M3Disclosure summary="Google Calendar setup">
+              <ol className="list-decimal space-y-1 ps-5 m3-type-body-medium text-on-surface-variant">
                 <li>Open Google Calendar.</li>
                 <li>Open Other calendars and choose Add by URL.</li>
                 <li>Paste the copied webcal link and add the calendar.</li>
               </ol>
-            </details>
-            <details className="rounded-2xl border border-outline bg-surface-container-high p-4">
-              <summary className="m3-type-label-large-emphasized min-h-12 cursor-pointer content-center text-on-surface">Outlook Calendar setup</summary>
-              <ol className="mt-2 list-decimal space-y-1 ps-5 text-sm leading-relaxed text-on-surface-variant">
+            </M3Disclosure>
+            <M3Disclosure summary="Outlook Calendar setup">
+              <ol className="list-decimal space-y-1 ps-5 m3-type-body-medium text-on-surface-variant">
                 <li>Open Outlook Calendar.</li>
                 <li>Choose Add calendar and Subscribe from web.</li>
                 <li>Paste the copied webcal link and subscribe.</li>
               </ol>
-            </details>
+            </M3Disclosure>
           </div>
         </section>
 

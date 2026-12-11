@@ -9,7 +9,7 @@ import { M3TextField } from "../src/components/ui/M3TextField.tsx";
 import { M3Snackbar } from "../src/components/ui/M3Snackbar.tsx";
 import { M3Toolbar } from "../src/components/ui/Toolbar.tsx";
 import { M3SelectField } from "../src/components/ui/M3SelectField.tsx";
-import { M3ListItemButton } from "../src/components/ui/List.tsx";
+import { M3ListItemButton, M3SelectableCardButton } from "../src/components/ui/List.tsx";
 import { M3MasterDetail } from "../src/components/ui/M3MasterDetail.tsx";
 import { M3IconChoiceGroup } from "../src/components/ui/M3IconChoiceGroup.tsx";
 import { CustomCheckbox } from "../src/components/forms/CustomCheckbox.tsx";
@@ -36,6 +36,7 @@ const personEditSource = readFileSync(new URL("../src/app/people/[id]/edit/page.
 const subscriptionEditSource = readFileSync(new URL("../src/app/subscriptions/[id]/edit/page.tsx", import.meta.url), "utf8");
 const reminderActionsSource = readFileSync(new URL("../src/app/actions/reminders.ts", import.meta.url), "utf8");
 const settingsSource = readFileSync(new URL("../src/app/settings/page.tsx", import.meta.url), "utf8");
+const disclosureSource = readFileSync(new URL("../src/components/ui/M3Disclosure.tsx", import.meta.url), "utf8");
 const templatesSource = readFileSync(new URL("../src/app/templates/page.tsx", import.meta.url), "utf8");
 const notificationsSource = readFileSync(new URL("../src/app/notifications/NotificationsClient.tsx", import.meta.url), "utf8");
 const newHolidaySource = readFileSync(new URL("../src/app/holidays/new/page.tsx", import.meta.url), "utf8");
@@ -68,6 +69,16 @@ test("custom appearance seed keeps the visible label in the input name", () => {
   assert.match(page, /<label className="m3-color-picker-row" htmlFor="custom-seed-color">/);
   assert.match(customColorInput, /type="color"/);
   assert.doesNotMatch(customColorInput, /aria-label=/);
+});
+
+test("calendar setup disclosures use native expandable summaries with shared M3 styling", () => {
+  assert.match(settingsSource, /<M3Disclosure summary="Google Calendar setup">/);
+  assert.match(settingsSource, /<M3Disclosure summary="Outlook Calendar setup">/);
+  assert.match(disclosureSource, /<details \{\.\.\.props\} className=\{cn\('m3-disclosure', className\)\}>/);
+  assert.match(disclosureSource, /<summary className="m3-disclosure-trigger m3-interactive-card m3-type-label-large-emphasized">/);
+  assert.match(disclosureSource, /<ChevronDown className="m3-disclosure-chevron" size=\{20\} aria-hidden="true" \/>/);
+  assert.match(appearanceCss, /\.m3-disclosure-trigger\s*\{[^}]*min-height:\s*3\.5rem/s);
+  assert.match(appearanceCss, /\.m3-disclosure\[open\] \.m3-disclosure-chevron\s*\{[^}]*transform:\s*rotate\(180deg\)/);
 });
 
 test("custom checkboxes use Material geometry and separate disabled state colors", () => {
@@ -304,7 +315,9 @@ test("notification empty states use a Material expressive shape and templates st
   assert.match(appearanceCss, /\.m3-empty-state-icon\.m3-expressive-shape\s*\{[^}]*border-radius:\s*0/s);
 });
 
-test("compact dashboard stat cards keep long labels inside equal-width cards", () => {
+test("dashboard stat cards center their content and keep long labels inside equal-width cards", () => {
+  assert.match(appearanceCss, /\.m3-stat-card\s*\{[^}]*align-content:\s*center;[^}]*justify-items:\s*center;[^}]*text-align:\s*center;/s);
+  assert.match(appearanceCss, /\.m3-stat-copy\s*\{[^}]*justify-items:\s*center;/s);
   assert.match(appearanceCss, /@media\s*\(max-width:\s*420px\)\s*\{[\s\S]*?\.m3-stat-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(appearanceCss, /\.m3-stat-card:last-child\s*\{\s*grid-column:\s*1\s*\/\s*-1;\s*justify-self:\s*center;/);
 });
@@ -804,6 +817,14 @@ test("disabled M3 list actions use native button semantics", () => {
   assert.match(appearanceCss, /\.m3-list-row-interactive:disabled\s*\{[^}]*opacity:\s*var\(--m3-opacity-disabled\)/);
 });
 
+test("selectable M3 cards centralize pressed state and disabled semantics", () => {
+  const markup = renderToStaticMarkup(createElement(M3SelectableCardButton, { selected: true, disabled: true, "aria-label": "Holiday reminder" }, "New Year"));
+  assert.match(markup, /<button[^>]*aria-pressed="true"[^>]*disabled=""/);
+  assert.match(markup, /data-selected="true"/);
+  assert.match(markup, /class="m3-selectable-card m3-interactive-card"/);
+  assert.match(appearanceCss, /\.m3-selectable-card:disabled\s*\{[^}]*--m3-opacity-disabled-outline[\s\S]*?--m3-opacity-disabled-content/);
+});
+
 test("holiday navigation uses the event symbol rather than the gift symbol", () => {
   const appShell = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
   assert.match(appShell, /href: '\/holidays', label: 'Holidays', icon: 'event'/);
@@ -886,9 +907,9 @@ test("system, notifications, and holiday actions use shared M3 buttons", () => {
   assert.match(notificationsSource, /<M3Button[^>]*variant="text"[^>]*onClick=\{markAllRead\}/);
   assert.match(notificationsSource, /<M3IconButton[\s\S]*?aria-label=\{`Mark \$\{notification\.title\} as read`\}/);
   assert.doesNotMatch(notificationsSource, /<button\b/);
-  assert.equal((holidaysSource.match(/<button\b/g) ?? []).length, 1, "the only native holiday button is the selectable holiday row");
-  assert.match(holidaysSource, /aria-pressed=\{active\}/);
-  assert.match(holidaysSource, /m3-selectable-card m3-interactive-card/);
+  assert.doesNotMatch(holidaysSource, /<button\b/);
+  assert.match(holidaysSource, /<M3SelectableCardButton[\s\S]*?selected=\{active\}/);
+  assert.match(holidaysSource, /from '@\/components\/ui\/List'/);
   assert.doesNotMatch(holidaysSource, /disabled:opacity-60/);
   assert.match(appearanceCss, /\.m3-selectable-card:disabled[\s\S]*?--m3-opacity-disabled-outline[\s\S]*?--m3-opacity-disabled-content/);
   assert.match(holidaysSource, /<M3Button[^>]*variant="outlined"[^>]*onClick=\{\(\) => void loadSubscribed\(\)\}/);

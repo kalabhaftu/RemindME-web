@@ -12,6 +12,7 @@ import { createReminder, deleteReminder } from '@/app/actions/reminders'
 import { useRouter } from 'next/navigation'
 import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
 import { M3Button, M3IconButton } from '@/components/ui/Button'
+import { M3SelectableCardButton } from '@/components/ui/List'
 
 type NagerHoliday = {
   date: string
@@ -273,15 +274,13 @@ export default function HolidaysPage() {
             const key = holidayKey(h)
             const active = subscribedKeys.has(key)
             return (
-              <button
+              <M3SelectableCardButton
                 key={key}
-                type="button"
+                selected={active}
                 onClick={() => toggleHoliday(h)}
                 disabled={toggling === key}
-                aria-pressed={active}
                 aria-label={`${h.localName || h.name} reminder`}
-                className="m3-selectable-card m3-interactive-card flex w-full items-center justify-between gap-4 p-4 text-start transition-colors"
-                data-selected={active}
+                className="flex w-full items-center justify-between gap-4 p-4 transition-colors"
               >
                 <span className="min-w-0">
                   <span className="m3-selectable-card-title m3-type-title-medium-emphasized block truncate">{h.localName || h.name}</span>
@@ -292,7 +291,7 @@ export default function HolidaysPage() {
                 <span className="m3-selectable-card-check grid h-8 w-8 shrink-0 place-items-center rounded-full" aria-hidden="true">
                   <Check size={17} />
                 </span>
-              </button>
+              </M3SelectableCardButton>
             )
           })}
           {holidays.length === 0 && <div className="m3-card"><p className="p-5 text-on-surface-variant">No public holidays found for this country and year.</p></div>}

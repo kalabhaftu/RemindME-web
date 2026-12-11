@@ -117,3 +117,24 @@ export function M3ListItemButton({ children, className, style, type = 'button', 
     </li>
   )
 }
+
+export interface M3SelectableCardButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-pressed'> {
+  children: ReactNode
+  selected: boolean
+}
+
+/** A stateful M3 Expressive card action with a native pressed-button contract. */
+export function M3SelectableCardButton({ children, className, style, type = 'button', selected, ...props }: M3SelectableCardButtonProps) {
+  return (
+    <button
+      type={type}
+      className={cn('m3-selectable-card m3-interactive-card', className)}
+      data-selected={selected}
+      aria-pressed={selected}
+      style={{ appearance: 'none', font: 'inherit', textAlign: 'start', ...style }}
+      {...props}
+    >
+      {children}
+    </button>
+  )
+}

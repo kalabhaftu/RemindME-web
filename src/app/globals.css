@@ -1889,6 +1889,44 @@ textarea {
   color: color-mix(in srgb, var(--m3-on-surface) var(--m3-opacity-disabled-content), transparent);
 }
 
+.m3-disclosure {
+  overflow: hidden;
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-corner-extra-large);
+  background: var(--m3-surface-container-high);
+  color: var(--m3-on-surface);
+}
+
+.m3-disclosure-trigger {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m3-space-3);
+  padding: var(--m3-space-3) var(--m3-space-4);
+  border-radius: inherit;
+  color: inherit;
+  cursor: pointer;
+  list-style: none;
+}
+
+.m3-disclosure-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.m3-disclosure-chevron {
+  flex: none;
+  transition: transform var(--m3-motion-duration-default-spatial) var(--m3-motion-default-spatial);
+}
+
+.m3-disclosure[open] .m3-disclosure-chevron {
+  transform: rotate(180deg);
+}
+
+.m3-disclosure-content {
+  padding: 0 var(--m3-space-4) var(--m3-space-4);
+}
+
 .m3-icon-choice-group {
   min-width: 0;
   border: 0;
