@@ -1,5 +1,7 @@
 # Remaining Work
 
+- Date-field validation text is now mirrored into the date picker's shadow tree, keeping `aria-describedby` references in the input's tree scope. Source regression, focused UI accessibility suite, type-check, and touched-file lint pass. Verify the live accessibility tree and actual error announcement with assistive technology before considering this complete.
+
 Baseline: `preview` at `46a4aad`; active worktree branch is `feat/web-material3-expressive-rewrite`. Continuation status is in PROGRESS.md.
 
 - Continue mapping actual app components and routes to M3E specs and gaps.

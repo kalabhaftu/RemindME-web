@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { Datepicker } from 'material/react'
 import type { DatepickerElement } from 'material/elements'
 import { APP_LOCALE } from '@/lib/date-time-local'
-import { mergeDateFieldDescriptionIds } from '@/lib/date-field-description'
+import { mergeDateFieldDescriptionIds, resolveDateFieldDescriptionText } from '@/lib/date-field-description'
 
 type M3DateFieldProps = {
   id: string
@@ -17,6 +17,7 @@ type M3DateFieldProps = {
   max?: string
   supportingText?: string
   error?: string
+  descriptionText?: string
   invalid?: boolean
   describedBy?: string
   variant?: 'docked' | 'modal' | 'modal-input' | 'fullscreen'
@@ -50,6 +51,7 @@ export function M3DateField({
   max,
   supportingText,
   error,
+  descriptionText,
   invalid = false,
   describedBy,
   variant,
@@ -78,14 +80,42 @@ export function M3DateField({
 
   useLayoutEffect(() => {
     const input = pickerRef.current?.shadowRoot?.querySelector<HTMLInputElement>('.mtrl-datepicker__input')
-    if (!input) return
+    const shadow = pickerRef.current?.shadowRoot
+    if (!input || !shadow) return
     if (invalid || error) input.setAttribute('aria-invalid', 'true')
     else input.removeAttribute('aria-invalid')
     if (originalDescriptionRef.current === undefined) originalDescriptionRef.current = input.getAttribute('aria-describedby')
-    const description = mergeDateFieldDescriptionIds(originalDescriptionRef.current, describedBy, error ? `${id}-error` : undefined)
-    if (description) input.setAttribute('aria-describedby', description)
+
+    const descriptionId = `${id}-external-description`
+    const externalDescription = resolveDateFieldDescriptionText(
+      describedBy,
+      error ? `${id}-error` : undefined,
+      (descriptionId) => document.getElementById(descriptionId)?.textContent,
+      descriptionText,
+    )
+    let description = shadow.getElementById(descriptionId)
+    if (externalDescription) {
+      if (!description) {
+        if (!shadow.querySelector('[data-m3-date-description-style]')) {
+          const style = document.createElement('style')
+          style.dataset.m3DateDescriptionStyle = ''
+          style.textContent = '[data-m3-date-description]{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}'
+          shadow.append(style)
+        }
+        description = document.createElement('span')
+        description.id = descriptionId
+        description.dataset.m3DateDescription = ''
+        shadow.append(description)
+      }
+      if (description.textContent !== externalDescription) description.textContent = externalDescription
+    } else {
+      description?.remove()
+    }
+
+    const mergedDescription = mergeDateFieldDescriptionIds(originalDescriptionRef.current, externalDescription ? descriptionId : undefined)
+    if (mergedDescription) input.setAttribute('aria-describedby', mergedDescription)
     else input.removeAttribute('aria-describedby')
-  }, [describedBy, error, id, invalid, value])
+  }, [describedBy, error, id, invalid, value, supportingText, variant, pickerVariant, descriptionText])
 
   return (
     <div className="grid min-w-0 gap-1">

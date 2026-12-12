@@ -13,7 +13,7 @@ import { M3ListItemButton, M3SelectableCardButton } from "../src/components/ui/L
 import { M3MasterDetail } from "../src/components/ui/M3MasterDetail.tsx";
 import { M3IconChoiceGroup } from "../src/components/ui/M3IconChoiceGroup.tsx";
 import { CustomCheckbox } from "../src/components/forms/CustomCheckbox.tsx";
-import { mergeDateFieldDescriptionIds } from "../src/lib/date-field-description.ts";
+import { mergeDateFieldDescriptionIds, resolveDateFieldDescriptionText } from "../src/lib/date-field-description.ts";
 import { GENDER_LABELS, RELATIONSHIP_LABELS, ZODIAC_META } from "../src/lib/constants.ts";
 
 const splitButtonCss = readFileSync(new URL("../src/components/ui/SplitButton.module.css", import.meta.url), "utf8");
@@ -547,15 +547,23 @@ test("shared date fields use compact modal and larger docked Material picker var
 
 test("date-field descriptions drop a cleared error while preserving original and supporting IDs", () => {
   const originalDescription = null;
-  const withError = mergeDateFieldDescriptionIds(originalDescription, "renewal-help", "renewal-date-error");
-  const afterClear = mergeDateFieldDescriptionIds(originalDescription, "renewal-help");
+  const withShadowDescription = mergeDateFieldDescriptionIds(originalDescription, "renewal-picker-description");
+  const afterClear = mergeDateFieldDescriptionIds(originalDescription, undefined);
   const dateFieldSource = readFileSync(new URL("../src/components/ui/M3DateField.tsx", import.meta.url), "utf8");
 
-  assert.equal(withError, "renewal-help renewal-date-error");
-  assert.equal(afterClear, "renewal-help");
+  assert.equal(withShadowDescription, "renewal-picker-description");
+  assert.equal(afterClear, null);
   assert.equal(mergeDateFieldDescriptionIds(null, undefined, undefined), null);
+  assert.equal(
+    resolveDateFieldDescriptionText("renewal-help", "renewal-error", (id) => ({ "renewal-help": "Choose a date", "renewal-error": "Date is required" })[id]),
+    "Choose a date Date is required",
+  );
+  assert.equal(resolveDateFieldDescriptionText("missing-description", undefined, () => null), null);
   assert.match(dateFieldSource, /useRef<string \| null \| undefined>\(undefined\)/);
   assert.match(dateFieldSource, /originalDescriptionRef\.current === undefined/);
+  assert.match(dateFieldSource, /resolveDateFieldDescriptionText\(/);
+  assert.match(dateFieldSource, /data-m3-date-description/);
+  assert.match(dateFieldSource, /aria-describedby', mergedDescription/);
 });
 
 test("time fields use the expressive scroll picker inline and retain modal dial/input variants", () => {
@@ -584,7 +592,8 @@ test("date/time validation reaches the native date input and internal time contr
 
   assert.match(dateField, /\.mtrl-datepicker__input/);
   assert.match(dateField, /setAttribute\('aria-invalid', 'true'\)/);
-  assert.match(dateField, /setAttribute\('aria-describedby', description\)/);
+  assert.match(dateField, /setAttribute\('aria-describedby', mergedDescription\)/);
+  assert.match(dateTimeField, /descriptionText=\{error\}/);
   assert.match(dateTimeField, /role="alert"/);
   assert.match(dateTimeField, /error=\{error\}/);
   assert.match(timeField, /'\[role="spinbutton"\]'/);
