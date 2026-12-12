@@ -71,8 +71,9 @@ test('login fields and keyboard focus remain visible in forced colors', async ({
   await expect(email).toBeFocused()
 
   const appearance = await email.evaluate((input) => {
-    const style = getComputedStyle(input)
-    const label = input.labels?.[0]
+    const field = input as HTMLInputElement
+    const style = getComputedStyle(field)
+    const label = field.labels?.[0]
     return {
       background: getComputedStyle(document.body).backgroundColor,
       text: getComputedStyle(document.body).color,

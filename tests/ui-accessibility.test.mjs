@@ -795,6 +795,8 @@ test("list selection and disabled states are exposed and all M3 CSS tokens resol
   const runtimeM3Tokens = new Set([
     "--m3-expressive-shape",
     "--m3-expressive-shape-target",
+    "--m3-button-spring-radius",
+    "--m3-icon-button-spring-radius",
     "--m3-symbol-fill",
     "--m3-symbol-size",
     "--m3-symbol-weight",
@@ -828,6 +830,16 @@ test("selectable M3 cards centralize pressed state and disabled semantics", () =
 test("holiday navigation uses the event symbol rather than the gift symbol", () => {
   const appShell = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
   assert.match(appShell, /href: '\/holidays', label: 'Holidays', icon: 'event'/);
+});
+
+test("category list search controls use the shared M3 field treatment", () => {
+  for (const [name, source] of [
+    ["people", readFileSync(new URL("../src/components/people/PeopleTable.tsx", import.meta.url), "utf8")],
+    ["subscriptions", readFileSync(new URL("../src/components/subscriptions/SubscriptionsTable.tsx", import.meta.url), "utf8")],
+    ["tasks", readFileSync(new URL("../src/components/tasks/TasksTable.tsx", import.meta.url), "utf8")],
+  ]) {
+    assert.match(source, /<input[\s\S]*?type="search"[\s\S]*?className="m3-field w-full ps-10 pe-3"/, `${name} search should use the shared M3 field tokens and icon inset`);
+  }
 });
 
 test("small icon actions keep the shared 48px hit target", () => {
@@ -960,9 +972,9 @@ test("M3 Expressive buttons morph to size-specific pressed corners and invert to
     assert.match(appearanceCss, new RegExp(`--m3-button-pressed-radius-${size}:\\s*${radius.replace(".", "\\.")}`));
     assert.match(appearanceCss, new RegExp(`\\.m3-button\\[data-size="${size}"\\]\\s*\\{\\s*--m3-button-pressed-radius:\\s*var\\(--m3-button-pressed-radius-${size}\\)`));
   }
-  assert.match(appearanceCss, /\.m3-button\[data-shape="round"\]\[data-toggle="true"\]\[aria-pressed="true"\]\s*\{\s*border-radius:\s*var\(--m3-button-square-radius/);
-  assert.match(appearanceCss, /\.m3-button\[data-shape="square"\]\[data-toggle="true"\]\[aria-pressed="true"\]\s*\{\s*border-radius:\s*var\(--m3-button-round-radius\)/);
-  assert.match(appearanceCss, /\.m3-button\[data-size\]:active:not\(:disabled\)\s*\{\s*border-radius:\s*var\(--m3-button-pressed-radius/);
+  assert.match(appearanceCss, /\.m3-button\[data-shape="round"\]\[data-toggle="true"\]\[aria-pressed="true"\]\s*\{\s*border-radius:\s*var\(--m3-button-spring-radius,\s*var\(--m3-button-square-radius/);
+  assert.match(appearanceCss, /\.m3-button\[data-shape="square"\]\[data-toggle="true"\]\[aria-pressed="true"\]\s*\{\s*border-radius:\s*var\(--m3-button-spring-radius,\s*var\(--m3-button-round-radius\)/);
+  assert.match(appearanceCss, /\.m3-button\[data-size\]:active:not\(:disabled\)\s*\{\s*border-radius:\s*var\(--m3-button-spring-radius,\s*var\(--m3-button-pressed-radius/);
   assert.match(appearanceCss, /\.m3-icon-button\[data-shape='round'\]\[aria-pressed='true'\]\s*\{\s*--m3-icon-button-shape:\s*var\(--m3-icon-button-square-shape\)/);
   assert.match(appearanceCss, /\.m3-icon-button\[data-shape='square'\]\[aria-pressed='true'\]\s*\{\s*--m3-icon-button-shape:\s*50%/);
   assert.match(appearanceCss, /\.m3-icon-button\[data-size\]:active:not\(:disabled\)\s*\{\s*--m3-icon-button-shape:\s*var\(--m3-icon-button-pressed-shape\)/);

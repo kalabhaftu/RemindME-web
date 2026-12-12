@@ -118,6 +118,7 @@ export function PeopleTable({ items, now }: { items: ReminderItemWithDetails[]; 
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Name"
+              className="m3-field w-full ps-10 pe-3"
             />
           </span>
         </label>
