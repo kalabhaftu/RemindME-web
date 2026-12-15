@@ -1,5 +1,7 @@
 # Remaining Work
 
+- People add/edit follow-up: custom relationships now validate when “Other” is selected; edit load failures expose retry or sign-in recovery; password, Google, signup, and magic-link auth preserve a safe same-origin `next` path. Avatar upload failure copy is consistent and same-file retry is enabled. Source regressions, type-check and touched-file lint pass. The exact local callback entry does not cover the added query string; user confirmed they will add `http://localhost:3020/**`. Verify that configuration, rendered error/focus states, and post-auth return in a browser; no save/upload operation was run.
+
 - Date-field validation text is now mirrored into the date picker's shadow tree, keeping `aria-describedby` references in the input's tree scope. Source regression, focused UI accessibility suite, type-check, and touched-file lint pass. Verify the live accessibility tree and actual error announcement with assistive technology before considering this complete.
 
 Baseline: `preview` at `46a4aad`; active worktree branch is `feat/web-material3-expressive-rewrite`. Continuation status is in PROGRESS.md.

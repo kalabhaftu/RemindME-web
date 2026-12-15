@@ -1,7 +1,8 @@
 'use client'
 
-import { Suspense, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowLeft } from '@/components/ui/MaterialIcons'
 import { createReminder } from '@/app/actions/reminders'
@@ -13,6 +14,7 @@ import { NotificationPrefsForm, useDefaultPrefs, useEditableDefaultPrefs, prefsM
 import { CustomSelect } from '@/components/forms/CustomSelect'
 import { RELATIONSHIP_LABELS, GENDER_OPTIONS } from '@/lib/constants'
 import { isCompleteLocalDateTime } from '@/lib/date-time-local'
+import { validatePersonForm } from '@/lib/people-form-validation'
 import { applyTemplateNotificationDefaults } from '@/lib/notification-preferences'
 
 function NewPersonForm() {
@@ -32,6 +34,7 @@ function NewPersonForm() {
   const [birthdate, setBirthdate] = useState('')
   const nameInputRef = useRef<HTMLInputElement>(null)
   const birthdateFieldRef = useRef<HTMLFieldSetElement>(null)
+  const customRelationshipInputRef = useRef<HTMLInputElement>(null)
   const [gender, setGender] = useState('male')
   const [relationship, setRelationship] = useState('friend')
   const [customRelationship, setCustomRelationship] = useState('')
@@ -42,19 +45,34 @@ function NewPersonForm() {
   const [error, setError] = useState('')
   const [nameFieldError, setNameFieldError] = useState('')
   const [birthdateFieldError, setBirthdateFieldError] = useState('')
+  const [customRelationshipFieldError, setCustomRelationshipFieldError] = useState('')
+  const [pendingFocus, setPendingFocus] = useState<{ field: 'name' | 'birthdate' | 'customRelationship'; sequence: number } | null>(null)
+
+  useEffect(() => {
+    if (!pendingFocus) return
+    const target = pendingFocus.field === 'name'
+      ? nameInputRef.current
+      : pendingFocus.field === 'birthdate'
+        ? birthdateFieldRef.current
+        : customRelationshipInputRef.current
+    target?.focus()
+  }, [pendingFocus])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || !isCompleteLocalDateTime(birthdate)) {
-      setNameFieldError(name.trim() ? '' : 'Enter a name.')
-      setBirthdateFieldError(isCompleteLocalDateTime(birthdate) ? '' : 'Choose the birth date and time.')
-      setError('Name, birthdate, and time are required.')
-      if (!name.trim()) nameInputRef.current?.focus()
-      else if (!isCompleteLocalDateTime(birthdate)) birthdateFieldRef.current?.focus()
+    const fieldErrors = validatePersonForm({ name, birthdate, relationship, customRelationship })
+    if (Object.keys(fieldErrors).length > 0) {
+      setNameFieldError(fieldErrors.name ?? '')
+      setBirthdateFieldError(fieldErrors.birthdate ?? '')
+      setCustomRelationshipFieldError(fieldErrors.customRelationship ?? '')
+      setError('')
+      const field = fieldErrors.name ? 'name' : fieldErrors.birthdate ? 'birthdate' : 'customRelationship'
+      setPendingFocus(current => ({ field, sequence: (current?.sequence ?? 0) + 1 }))
       return
     }
     setNameFieldError('')
     setBirthdateFieldError('')
+    setCustomRelationshipFieldError('')
     setLoading(true)
     setError('')
     try {
@@ -105,7 +123,7 @@ function NewPersonForm() {
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center overflow-hidden shrink-0">
                 {avatarUrl ? (
-                  <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                  <Image src={avatarUrl} alt="Avatar" width={64} height={64} unoptimized className="h-full w-full object-cover" />
                 ) : (
                   <span className="text-on-surface-variant text-xs">No image</span>
                 )}
@@ -118,7 +136,9 @@ function NewPersonForm() {
                   accept="image/*"
                   disabled={uploadingAvatar}
                   onChange={async e => {
-                    const file = e.target.files?.[0];
+                    const input = e.currentTarget
+                    const file = input.files?.[0]
+                    input.value = ''
                     if (!file) return;
                     setUploadingAvatar(true);
                     try {
@@ -130,12 +150,17 @@ function NewPersonForm() {
                       });
                       if (res.ok) {
                         const data = await res.json();
-                        if (data.url) setAvatarUrl(data.url);
+                        if (typeof data.url === 'string' && data.url) {
+                          setAvatarUrl(data.url)
+                          setError('')
+                        } else {
+                          setError('Image upload failed. Choose the image again to retry.')
+                        }
                       } else {
-                        setError('Failed to upload image');
+                        setError('Image upload failed. Choose the image again to retry.')
                       }
                     } catch {
-                      setError('Error uploading image');
+                      setError('Image upload failed. Choose the image again to retry.')
                     } finally {
                       setUploadingAvatar(false);
                     }
@@ -169,7 +194,10 @@ function NewPersonForm() {
                 <CustomSelect
                   id="person-relationship"
                   value={relationship}
-                  onChange={setRelationship}
+                  onChange={value => {
+                    setRelationship(value)
+                    if (value !== 'other') setCustomRelationshipFieldError('')
+                  }}
                   options={Object.entries(RELATIONSHIP_LABELS).map(([value, { label }]) => ({ value, label }))}
                 />
               </div>
@@ -181,9 +209,14 @@ function NewPersonForm() {
                   id="person-custom-relationship"
                   label="Custom relationship"
                   type="text"
+                  inputRef={customRelationshipInputRef}
                   required
                   value={customRelationship}
-                  onChange={e => setCustomRelationship(e.target.value)}
+                  error={customRelationshipFieldError || undefined}
+                  onChange={e => {
+                    setCustomRelationship(e.target.value)
+                    if (e.target.value.trim()) setCustomRelationshipFieldError('')
+                  }}
                   placeholder="Relationship"
                 />
               </div>

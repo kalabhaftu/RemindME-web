@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 import { M3Button, M3IconButton } from '@/components/ui/Button'
 import { M3TextField } from '@/components/ui/M3TextField'
+import { getSafeInternalRedirectPath } from '@/lib/auth-redirect'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -17,6 +18,10 @@ export default function LoginPage() {
   const router = useRouter()
   const supabase = createClient()
 
+  const getPostAuthPath = () => getSafeInternalRedirectPath(
+    new URLSearchParams(window.location.search).get('next'),
+  )
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!email.trim() || !password.trim()) {
@@ -25,6 +30,7 @@ export default function LoginPage() {
     }
     setLoading(true)
     setErrorMsg('')
+    const nextPath = getPostAuthPath()
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -33,7 +39,7 @@ export default function LoginPage() {
     if (error) {
       setErrorMsg(error.message)
     } else {
-      router.push('/')
+      router.push(nextPath)
       router.refresh()
     }
   }
@@ -46,11 +52,12 @@ export default function LoginPage() {
     }
     setLoading(true)
     setErrorMsg('')
+    const nextPath = getPostAuthPath()
     const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
       },
     })
     setLoading(false)
@@ -62,10 +69,11 @@ export default function LoginPage() {
   }
 
   const handleGoogleLogin = async () => {
+    const nextPath = getPostAuthPath()
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
       },
     })
   }
@@ -78,9 +86,10 @@ export default function LoginPage() {
     setLoading(true)
     setErrorMsg('')
     setMagicLinkSent(false)
+    const nextPath = getPostAuthPath()
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim().toLowerCase(),
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}` },
     })
     setLoading(false)
     if (error) setErrorMsg(error.message)

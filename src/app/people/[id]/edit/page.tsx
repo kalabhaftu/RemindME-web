@@ -4,6 +4,7 @@ import { M3SelectField } from '@/components/ui/M3SelectField'
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowLeft } from '@/components/ui/MaterialIcons'
 import { getReminder, updateReminder } from '@/app/actions/reminders'
@@ -15,16 +16,19 @@ import { NotificationPrefsForm, prefsMatrixToPayload, PrefsMatrix } from '@/comp
 import { prefsFromItem } from '@/lib/prefs-utils'
 import { RELATIONSHIP_LABELS, GENDER_OPTIONS } from '@/lib/constants'
 import { isCompleteLocalDateTime } from '@/lib/date-time-local'
+import { validatePersonForm } from '@/lib/people-form-validation'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
 
 export default function EditPersonPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter()
   const [item, setItem] = useState<ReminderItemWithDetails | null>(null)
+  const [personEditPath, setPersonEditPath] = useState('/people')
   const [prefsMatrix, setPrefsMatrix] = useState<PrefsMatrix | null>(null)
   const [name, setName] = useState('')
   const [birthdate, setBirthdate] = useState('')
   const nameInputRef = useRef<HTMLInputElement>(null)
   const birthdateFieldRef = useRef<HTMLFieldSetElement>(null)
+  const customRelationshipInputRef = useRef<HTMLInputElement>(null)
   const [gender, setGender] = useState('male')
   const [relationship, setRelationship] = useState('friend')
   const [customRelationship, setCustomRelationship] = useState('')
@@ -33,13 +37,29 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [loadRequiresSignIn, setLoadRequiresSignIn] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [nameFieldError, setNameFieldError] = useState('')
   const [birthdateFieldError, setBirthdateFieldError] = useState('')
+  const [customRelationshipFieldError, setCustomRelationshipFieldError] = useState('')
+  const [pendingFocus, setPendingFocus] = useState<{ field: 'name' | 'birthdate' | 'customRelationship'; sequence: number } | null>(null)
 
   useEffect(() => {
-    params.then(({ id }) => {
-      getReminder(id).then(data => {
-        if (!data || data.category !== 'person') {
+    let active = true
+    const loadPerson = async () => {
+      setLoadError('')
+      setLoadRequiresSignIn(false)
+      try {
+        const { id } = await params
+        if (active) setPersonEditPath(`/people/${encodeURIComponent(id)}/edit`)
+        const data = await getReminder(id)
+        if (!active) return
+        if (!data) {
+          setLoadError('This person could not be found or loaded. Check your connection and try again.')
+          return
+        }
+        if (data.category !== 'person') {
           router.push('/people')
           return
         }
@@ -55,22 +75,44 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
           setAvatarUrl(p.avatar_url ?? '')
         }
         setPrefsMatrix(prefsFromItem(data))
-      })
-    })
-  }, [params, router])
+      } catch (loadErr) {
+        if (!active) return
+        const unauthorized = loadErr instanceof Error && loadErr.message === 'Unauthorized'
+        setLoadRequiresSignIn(unauthorized)
+        setLoadError(unauthorized
+          ? 'Your session may have expired. Sign in again, then retry loading this person.'
+          : 'This person could not be loaded. Check your connection and try again.')
+      }
+    }
+    void loadPerson()
+    return () => { active = false }
+  }, [params, router, loadAttempt])
+
+  useEffect(() => {
+    if (!pendingFocus) return
+    const target = pendingFocus.field === 'name'
+      ? nameInputRef.current
+      : pendingFocus.field === 'birthdate'
+        ? birthdateFieldRef.current
+        : customRelationshipInputRef.current
+    target?.focus()
+  }, [pendingFocus])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!item || !name.trim() || !isCompleteLocalDateTime(birthdate)) {
-      setNameFieldError(name.trim() ? '' : 'Enter a name.')
-      setBirthdateFieldError(isCompleteLocalDateTime(birthdate) ? '' : 'Choose the birth date and time.')
-      setError('Name, birthdate, and time are required.')
-      if (!name.trim()) nameInputRef.current?.focus()
-      else if (!isCompleteLocalDateTime(birthdate)) birthdateFieldRef.current?.focus()
+    const fieldErrors = validatePersonForm({ name, birthdate, relationship, customRelationship })
+    if (!item || Object.keys(fieldErrors).length > 0) {
+      setNameFieldError(fieldErrors.name ?? '')
+      setBirthdateFieldError(fieldErrors.birthdate ?? '')
+      setCustomRelationshipFieldError(fieldErrors.customRelationship ?? '')
+      setError('')
+      const field = fieldErrors.name ? 'name' : fieldErrors.birthdate ? 'birthdate' : 'customRelationship'
+      setPendingFocus(current => ({ field, sequence: (current?.sequence ?? 0) + 1 }))
       return
     }
     setNameFieldError('')
     setBirthdateFieldError('')
+    setCustomRelationshipFieldError('')
     setLoading(true)
     setError('')
     try {
@@ -92,6 +134,25 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
     } finally {
       setLoading(false)
     }
+  }
+
+  if (loadError) {
+    return (
+      <AppShell title="Edit Person">
+        <section className="m3-card mx-auto grid w-full max-w-3xl justify-items-start gap-4 p-5" aria-labelledby="person-load-error-title">
+          <h1 id="person-load-error-title" className="m3-section-heading">Couldn&apos;t load this person</h1>
+          <p className="m3-system-state-description" role="alert">{loadError}</p>
+          <div className="flex flex-wrap gap-3">
+            {loadRequiresSignIn ? (
+              <Link href={`/login?next=${encodeURIComponent(personEditPath)}`} className="m3-button m3-button-tonal">Sign in</Link>
+            ) : (
+              <M3Button variant="tonal" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Try again</M3Button>
+            )}
+            <Link href="/people" className="m3-button m3-button-text">Back to People</Link>
+          </div>
+        </section>
+      </AppShell>
+    )
   }
 
   if (!item || !prefsMatrix) {
@@ -120,7 +181,7 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
             <div className="flex items-center gap-4 mb-4">
               <div className="w-16 h-16 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center overflow-hidden shrink-0">
                 {avatarUrl ? (
-                  <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                  <Image src={avatarUrl} alt="Avatar" width={64} height={64} unoptimized className="h-full w-full object-cover" />
                 ) : (
                   <span className="text-on-surface-variant text-xs">No image</span>
                 )}
@@ -133,7 +194,9 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
                   accept="image/*"
                   disabled={uploadingAvatar}
                   onChange={async e => {
-                    const file = e.target.files?.[0];
+                    const input = e.currentTarget
+                    const file = input.files?.[0]
+                    input.value = ''
                     if (!file) return;
                     setUploadingAvatar(true);
                     try {
@@ -145,12 +208,17 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
                       });
                       if (res.ok) {
                         const data = await res.json();
-                        if (data.url) setAvatarUrl(data.url);
+                        if (typeof data.url === 'string' && data.url) {
+                          setAvatarUrl(data.url)
+                          setError('')
+                        } else {
+                          setError('Image upload failed. Choose the image again to retry.')
+                        }
                       } else {
-                        setError('Failed to upload image');
+                        setError('Image upload failed. Choose the image again to retry.')
                       }
-                    } catch (err) {
-                      setError('Error uploading image');
+                    } catch {
+                      setError('Image upload failed. Choose the image again to retry.')
                     } finally {
                       setUploadingAvatar(false);
                     }
@@ -177,7 +245,10 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
               </div>
               <div>
                 <label htmlFor="person-relationship" className="m3-type-label-large mb-2 block text-on-surface-variant">Relationship</label>
-                <M3SelectField id="person-relationship" value={relationship} onChange={e => setRelationship(e.target.value)}>
+                <M3SelectField id="person-relationship" value={relationship} onChange={e => {
+                  setRelationship(e.target.value)
+                  if (e.target.value !== 'other') setCustomRelationshipFieldError('')
+                }}>
                   {Object.entries(RELATIONSHIP_LABELS).map(([key, { label }]) => (
                     <option key={key} value={key}>{label}</option>
                   ))}
@@ -191,9 +262,14 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
                   id="person-custom-relationship"
                   label="Custom relationship"
                   type="text"
+                  inputRef={customRelationshipInputRef}
                   required
                   value={customRelationship}
-                  onChange={e => setCustomRelationship(e.target.value)}
+                  error={customRelationshipFieldError || undefined}
+                  onChange={e => {
+                    setCustomRelationship(e.target.value)
+                    if (e.target.value.trim()) setCustomRelationshipFieldError('')
+                  }}
                   placeholder="Relationship"
                 />
               </div>

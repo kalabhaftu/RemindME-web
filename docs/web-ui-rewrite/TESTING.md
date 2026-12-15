@@ -1,5 +1,7 @@
 # Testing and Verification
 
+People add/edit recovery follow-up (2026-12-15): focused `tests/ui-accessibility.test.mjs` passes 87/87; `npm run type-check`, ESLint on the changed routes/helpers/test, and `git diff --check` pass. Tests cover shared custom-relationship validation, deferred focus wiring, load recovery, same-file retry reset and safe post-auth redirects. No browser runtime, upload, auth or production-data operation was performed. The local Supabase allowlist wildcard needed for query-bearing callbacks is awaiting the user's dashboard update.
+
 Date-picker shadow description follow-up (2026-12-12): `tests/ui-accessibility.test.mjs` passes; `npm run type-check`, ESLint on the changed date fields/helper/test, and `git diff --check` pass. Light-DOM helper/error text is copied into a visually hidden node within the date picker's shadow tree so the native input's `aria-describedby` references remain same-tree. No live accessibility-tree or screen-reader announcement was verified.
 
 Public-form browser follow-up (2026-12-12): the focused login Playwright suite passes 4/4 on installed Chrome. Checks cover responsive containment, accessible names, keyboard focus, password reveal, XS icon-button release-outside recovery with standard and reduced motion, and forced-colors emulation where the field label/border and a 3px+ focus outline remained visible. No sign-in or reminder-data access/mutation occurred. Other button sizes/styles, themes, native Windows high contrast, assistive technology, and authenticated routes remain outside this run.

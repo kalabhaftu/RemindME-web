@@ -14,6 +14,8 @@ import { M3MasterDetail } from "../src/components/ui/M3MasterDetail.tsx";
 import { M3IconChoiceGroup } from "../src/components/ui/M3IconChoiceGroup.tsx";
 import { CustomCheckbox } from "../src/components/forms/CustomCheckbox.tsx";
 import { mergeDateFieldDescriptionIds, resolveDateFieldDescriptionText } from "../src/lib/date-field-description.ts";
+import { validatePersonForm } from "../src/lib/people-form-validation.ts";
+import { getSafeInternalRedirectPath } from "../src/lib/auth-redirect.ts";
 import { GENDER_LABELS, RELATIONSHIP_LABELS, ZODIAC_META } from "../src/lib/constants.ts";
 
 const splitButtonCss = readFileSync(new URL("../src/components/ui/SplitButton.module.css", import.meta.url), "utf8");
@@ -448,6 +450,48 @@ test("person, subscription, and task edits pass blank notes so saved notes can b
   assert.match(reminderActionsSource, /update\(\{[\s\S]*?notes:\s*parsedPayload\.notes/);
 });
 
+test("People add and edit validate custom relationships when Other is selected", () => {
+  const valid = { name: " Alex ", birthdate: "2000-01-02T09:30", relationship: "other", customRelationship: "Partner" };
+  assert.deepEqual(validatePersonForm(valid), {});
+  assert.deepEqual(validatePersonForm({ ...valid, customRelationship: "  " }), {
+    customRelationship: "Enter the custom relationship.",
+  });
+  assert.deepEqual(validatePersonForm({ ...valid, relationship: "friend", customRelationship: "" }), {});
+  assert.deepEqual(validatePersonForm({ ...valid, name: "", birthdate: "", customRelationship: "" }), {
+    name: "Enter a name.",
+    birthdate: "Choose the birth date and time.",
+    customRelationship: "Enter the custom relationship.",
+  });
+  for (const source of [personCreateSource, personEditSource]) {
+    assert.match(source, /validatePersonForm\(/);
+    assert.match(source, /customRelationshipFieldError/);
+    assert.match(source, /setPendingFocus\(current => \(\{ field, sequence: \(current\?\.sequence \?\? 0\) \+ 1 \}\)\)/);
+    assert.match(source, /target\?\.focus\(\)/);
+    assert.match(source, /input\.value = ''/);
+    assert.match(source, /Image upload failed\. Choose the image again to retry\./);
+  }
+});
+
+test("Person edit loading failures expose retry or sign-in recovery instead of a permanent spinner", () => {
+  assert.match(personEditSource, /catch \(loadErr\)/);
+  assert.match(personEditSource, /setLoadError\(/);
+  assert.match(personEditSource, /setLoadAttempt\(attempt => attempt \+ 1\)/);
+  assert.match(personEditSource, /setLoadRequiresSignIn\(unauthorized\)/);
+  assert.match(personEditSource, /href=\{`\/login\?next=\$\{encodeURIComponent\(personEditPath\)\}`\}/);
+  assert.match(personEditSource, /Back to People/);
+});
+
+test("post-auth redirects stay within the app and survive all login methods", () => {
+  assert.equal(getSafeInternalRedirectPath("/people/person-1/edit"), "/people/person-1/edit");
+  assert.equal(getSafeInternalRedirectPath("/people/person-1/edit?tab=details"), "/people/person-1/edit?tab=details");
+  assert.equal(getSafeInternalRedirectPath("//attacker.example/path"), "/");
+  assert.equal(getSafeInternalRedirectPath("/\\\\attacker.example/path"), "/");
+  assert.equal(getSafeInternalRedirectPath("https://attacker.example/path"), "/");
+  assert.equal(getSafeInternalRedirectPath(null), "/");
+  assert.match(loginSource, /router\.push\(nextPath\)/);
+  assert.equal((loginSource.match(/auth\/callback\?next=\$\{encodeURIComponent\(nextPath\)\}/g) ?? []).length, 3);
+});
+
 test("compact create menu moves focus on open and lets Tab leave", () => {
   assert.match(fabMenuSource, /if \(!open\) return;?\s*focusMenuItem\(initialFocusIndex\.current\)/);
   assert.match(fabMenuSource, /else if \(event\.key === 'Tab'\) \{\s*setOpen\(false\)/);
@@ -519,8 +563,8 @@ test("invalid date/time submissions focus the first invalid field across create 
   assert.match(dateTimeField, /<fieldset ref=\{focusRef\} tabIndex=\{-1\} className=\{`m3-date-time-fieldset/);
   for (const source of dateTimeRouteSources) {
     assert.match(source, /<form noValidate onSubmit=\{handleSubmit\}/);
-    assert.match(source, /nameInputRef\.current\?\.focus\(\)/);
-    assert.match(source, /FieldRef\.current\?\.focus\(\)/);
+    assert.ok(/nameInputRef\.current\?\.focus\(\)/.test(source) || /setPendingFocus\(/.test(source));
+    assert.ok(/FieldRef\.current\?\.focus\(\)/.test(source) || /setPendingFocus\(/.test(source));
     assert.match(source, /error=\{\w+FieldError \|\| undefined\}/);
   }
   assert.match(appearanceCss, /\.m3-date-time-fieldset:focus-visible\s*\{[^}]*outline: 3px solid var\(--m3-primary\)/s);
