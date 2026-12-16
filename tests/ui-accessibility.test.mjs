@@ -451,6 +451,21 @@ test("account restore feedback distinguishes partial import failures", () => {
   assert.match(settingsSource, /errorCount \? 'error' : 'success'/);
 });
 
+test("account backup supports settings-only exports and optional settings restoration", () => {
+  assert.doesNotMatch(settingsSource, /payload\.reminders\.length\s*===\s*0/);
+  assert.match(settingsSource, /restoreSettings: restoreImportedSettings/);
+  assert.match(settingsSource, /Also restore account settings from the backup/);
+  assert.match(settingsSource, /settingsRestored \? '; account settings restored' : ''/);
+  assert.match(settingsSource, /if \(settingsRestored && backup\.settings\)/);
+  assert.match(settingsSource, /setTimezone\(backup\.settings\.timezone\)/);
+  assert.match(settingsSource, /setDefaultChannels\(backup\.settings\.default_channels\)/);
+  const importRoute = readFileSync(new URL("../src/app/api/account/import/route.ts", import.meta.url), "utf8");
+  assert.match(importRoute, /settings: accountSettingsSchema\.nullable\(\)\.optional\(\)/);
+  assert.match(importRoute, /if \(restoreSettings && settings\)/);
+  assert.match(importRoute, /from\('user_settings'\)\.upsert\(\{\s*user_id: user\.id/);
+  assert.match(importRoute, /settingsRestored: Boolean\(restoreSettings && settings\)/);
+});
+
 test("person, subscription, and task edits pass blank notes so saved notes can be cleared", () => {
   for (const source of [personEditSource, subscriptionEditSource, taskEditSource]) {
     assert.match(source, /notes,\s*(?:\n|})/);

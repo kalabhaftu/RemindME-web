@@ -123,6 +123,7 @@ export default function SettingsPage() {
   const importInputRef = useRef<HTMLInputElement>(null)
   const contactInputRef = useRef<HTMLInputElement>(null)
   const [importingContacts, setImportingContacts] = useState(false)
+  const [restoreImportedSettings, setRestoreImportedSettings] = useState(false)
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -472,10 +473,7 @@ export default function SettingsPage() {
       const res = await fetch('/api/account/export')
       if (!res.ok) throw new Error('Export failed')
       const payload = await res.json()
-      if (!Array.isArray(payload.reminders) || payload.reminders.length === 0) {
-        showToast('There are no reminders to export yet.', 'error')
-        return
-      }
+      if (!Array.isArray(payload.reminders)) throw new Error('The account export could not be read')
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -492,21 +490,45 @@ export default function SettingsPage() {
   const importData = async (file: File) => {
     try {
       if (!file.name.toLowerCase().endsWith('.json')) throw new Error('Only JSON exports are supported')
+      const backup = JSON.parse(await file.text()) as {
+        settings?: {
+          timezone: string
+          nudge_delay_hours: number
+          default_channels: Record<string, boolean>
+          default_lead_time: string
+          default_custom_time: string
+        } | null
+      }
       const res = await fetch('/api/account/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: await file.text(),
+        body: JSON.stringify({ ...backup, restoreSettings: restoreImportedSettings }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Import failed')
       const imported = typeof data.imported === 'number' ? data.imported : 0
       const skipped = typeof data.skipped === 'number' ? data.skipped : 0
       const errorCount = Array.isArray(data.errors) ? data.errors.length : 0
-      if (!imported && !skipped && !errorCount) {
+      const settingsRestored = data.settingsRestored === true
+      if (settingsRestored && backup.settings) {
+        setTimezone(backup.settings.timezone)
+        setNudgeDelayHours(backup.settings.nudge_delay_hours)
+        setDefaultChannels(backup.settings.default_channels)
+        setDefaultLeadTime(backup.settings.default_lead_time)
+        setDefaultCustomTime(backup.settings.default_custom_time)
+        try {
+          localStorage.setItem('defaultChannels', JSON.stringify(backup.settings.default_channels))
+          localStorage.setItem('defaultLeadTime', backup.settings.default_lead_time)
+          localStorage.setItem('defaultCustomTime', backup.settings.default_custom_time)
+        } catch {
+          // The account-level settings were restored remotely; local cache may be unavailable.
+        }
+      }
+      if (!imported && !skipped && !errorCount && !settingsRestored) {
         showToast('This JSON file contains no reminders.', 'error')
         return
       }
-      const summary = `Imported ${imported} reminders; skipped ${skipped} duplicates`
+      const summary = `Imported ${imported} reminders; skipped ${skipped} duplicates${settingsRestored ? '; account settings restored' : ''}`
       showToast(
         errorCount ? `${summary}; ${errorCount} items could not be restored.` : summary,
         errorCount ? 'error' : 'success',
@@ -1001,6 +1023,14 @@ export default function SettingsPage() {
               <M3Button type="button" onClick={() => importInputRef.current?.click()} className="m3-button m3-button-outlined w-full">
                 <Upload size={18} aria-hidden="true" /> Import JSON
               </M3Button>
+              <div className="sm:col-span-2">
+                <CustomCheckbox
+                  checked={restoreImportedSettings}
+                  onChange={setRestoreImportedSettings}
+                  label="Also restore account settings from the backup"
+                />
+                <p className="m3-section-supporting">When enabled, importing a backup replaces your current timezone and reminder defaults with the saved values.</p>
+              </div>
               <M3Button type="button" onClick={logoutAllDevices} className="m3-button m3-button-tonal w-full">
                 <LogOut size={18} aria-hidden="true" /> Sign Out All Devices
               </M3Button>

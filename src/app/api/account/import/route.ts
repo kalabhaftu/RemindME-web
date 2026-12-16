@@ -2,10 +2,25 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getAuthenticatedUser } from '@/lib/auth-helper'
 
+const accountSettingsSchema = z.object({
+  timezone: z.string().min(1).max(128),
+  nudge_delay_hours: z.number().int().min(1).max(72),
+  default_channels: z.object({
+    email: z.boolean(),
+    push: z.boolean(),
+    telegram: z.boolean(),
+    in_app: z.boolean(),
+  }),
+  default_lead_time: z.enum(['at_time', 'morning_of', 'noon_of', 'evening_of', 'custom']),
+  default_custom_time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+})
+
 const importSchema = z.object({
   format: z.literal('remindme-export').optional(),
   version: z.number().int().min(1).max(1).optional(),
   reminders: z.array(z.record(z.string(), z.unknown())).max(5000),
+  settings: accountSettingsSchema.nullable().optional(),
+  restoreSettings: z.boolean().optional(),
 })
 
 function first(value: unknown): Record<string, unknown> | null {
@@ -26,18 +41,39 @@ export async function POST(request: Request) {
     const parsed = importSchema.safeParse(raw)
     if (!parsed.success) return NextResponse.json({ error: 'Invalid RemindME JSON export' }, { status: 400 })
 
+    const { settings, reminders, restoreSettings } = parsed.data
+    if (restoreSettings && settings) {
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: settings.timezone })
+      } catch {
+        return NextResponse.json({ error: 'The backup contains an invalid timezone' }, { status: 400 })
+      }
+    }
+
     const { data: existing, error: existingError } = await supabase
       .from('reminder_items')
       .select('id, name, category')
       .eq('user_id', user.id)
     if (existingError) return NextResponse.json({ error: existingError.message }, { status: 500 })
 
+    if (restoreSettings && settings) {
+      const { error: settingsError } = await supabase.from('user_settings').upsert({
+        user_id: user.id,
+        timezone: settings.timezone,
+        nudge_delay_hours: settings.nudge_delay_hours,
+        default_channels: settings.default_channels,
+        default_lead_time: settings.default_lead_time,
+        default_custom_time: settings.default_custom_time,
+      })
+      if (settingsError) return NextResponse.json({ error: 'Account settings could not be restored' }, { status: 500 })
+    }
+
     const existingKeys = new Set((existing ?? []).map(item => `${item.category}:${item.name.trim().toLowerCase()}`))
     let imported = 0
     let skipped = 0
     const errors: string[] = []
 
-    for (const source of parsed.data.reminders) {
+    for (const source of reminders) {
       const name = text(source.name)
       const category = source.category
       if (!name || !['person', 'subscription', 'task', 'custom_holiday'].includes(String(category))) {
@@ -75,14 +111,18 @@ export async function POST(request: Request) {
         : category === 'task' ? 'task_details' : 'holiday_details'
       const detail = first(source[detailKey])
       if (detail) {
-        const { reminder_item_id: _ignored, id: _detailId, ...safeDetail } = detail
+        const safeDetail = { ...detail }
+        delete safeDetail.reminder_item_id
+        delete safeDetail.id
         const { error } = await supabase.from(detailTable).insert({ reminder_item_id: item.id, ...safeDetail })
         if (error) errors.push(`Imported ${name}, but its details could not be restored`)
       }
 
       const recurrence = first(source.recurrence_rules)
       if (recurrence) {
-        const { reminder_item_id: _ignored, id: _ruleId, ...safeRecurrence } = recurrence
+        const safeRecurrence = { ...recurrence }
+        delete safeRecurrence.reminder_item_id
+        delete safeRecurrence.id
         await supabase.from('recurrence_rules').insert({ reminder_item_id: item.id, ...safeRecurrence })
       }
 
@@ -106,7 +146,7 @@ export async function POST(request: Request) {
       imported++
     }
 
-    return NextResponse.json({ imported, skipped, errors })
+    return NextResponse.json({ imported, skipped, errors, settingsRestored: Boolean(restoreSettings && settings) })
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Import failed' }, { status: 500 })
   }
