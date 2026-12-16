@@ -22,7 +22,7 @@ function cssLengthInPixels(value: string, rootFontSize: number, referenceSize: n
 function shapeCornerToken(kind: ShapeSpringKind, size: string, pressed: boolean) {
   if (kind === 'button') {
     if (pressed) return `--m3-button-pressed-radius-${size}`
-    const corner = { xs: 'extra-small', s: 'small', m: 'medium', l: 'large', xl: 'extra-large' }[size] ?? 'small'
+    const corner = { xs: 'medium', s: 'medium', m: 'large', l: 'extra-large', xl: 'extra-large' }[size] ?? 'medium'
     return `--m3-shape-corner-${corner}`
   }
 

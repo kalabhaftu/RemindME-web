@@ -1397,10 +1397,10 @@ textarea {
   --m3-button-type-tracking: var(--m3-type-headline-large-tracking);
 }
 
-.m3-button[data-size="xs"] { --m3-button-square-radius: var(--m3-shape-corner-extra-small); }
-.m3-button[data-size="s"] { --m3-button-square-radius: var(--m3-shape-corner-small); }
-.m3-button[data-size="m"] { --m3-button-square-radius: var(--m3-shape-corner-medium); }
-.m3-button[data-size="l"] { --m3-button-square-radius: var(--m3-shape-corner-large); }
+.m3-button[data-size="xs"] { --m3-button-square-radius: var(--m3-shape-corner-medium); }
+.m3-button[data-size="s"] { --m3-button-square-radius: var(--m3-shape-corner-medium); }
+.m3-button[data-size="m"] { --m3-button-square-radius: var(--m3-shape-corner-large); }
+.m3-button[data-size="l"] { --m3-button-square-radius: var(--m3-shape-corner-extra-large); }
 .m3-button[data-size="xl"] { --m3-button-square-radius: var(--m3-shape-corner-extra-large); }
 
 .m3-button[data-size="xs"]::before,

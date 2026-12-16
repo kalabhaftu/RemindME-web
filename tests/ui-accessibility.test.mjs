@@ -23,6 +23,7 @@ import { GENDER_LABELS, RELATIONSHIP_LABELS, ZODIAC_META } from "../src/lib/cons
 const splitButtonCss = readFileSync(new URL("../src/components/ui/SplitButton.module.css", import.meta.url), "utf8");
 const splitButtonSource = readFileSync(new URL("../src/components/ui/SplitButton.tsx", import.meta.url), "utf8");
 const appearanceCss = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+const buttonSource = readFileSync(new URL("../src/components/ui/Button.tsx", import.meta.url), "utf8");
 const calendarCss = appearanceCss;
 const fabMenuSource = readFileSync(new URL("../src/components/ui/M3FabMenu.tsx", import.meta.url), "utf8");
 const fabMenuCss = readFileSync(new URL("../src/components/ui/M3FabMenu.module.css", import.meta.url), "utf8");
@@ -1145,6 +1146,21 @@ test("M3 Expressive buttons morph to size-specific pressed corners and invert to
   assert.match(appearanceCss, /\.m3-icon-button\[data-shape='round'\]\[aria-pressed='true'\]\s*\{\s*--m3-icon-button-shape:\s*var\(--m3-icon-button-square-shape\)/);
   assert.match(appearanceCss, /\.m3-icon-button\[data-shape='square'\]\[aria-pressed='true'\]\s*\{\s*--m3-icon-button-shape:\s*50%/);
   assert.match(appearanceCss, /\.m3-icon-button\[data-size\]:active:not\(:disabled\)\s*\{\s*--m3-icon-button-shape:\s*var\(--m3-icon-button-pressed-shape\)/);
+});
+
+test("M3 Expressive button square and selected shapes use the official size tokens", () => {
+  const corners = {
+    xs: "medium",
+    s: "medium",
+    m: "large",
+    l: "extra-large",
+    xl: "extra-large",
+  };
+  const rules = [
+    ...appearanceCss.matchAll(/\.m3-button\[data-size="(xs|s|m|l|xl)"\]\s*\{\s*--m3-button-square-radius:\s*var\(--m3-shape-corner-([a-z-]+)\);\s*\}/g),
+  ];
+  assert.deepEqual(Object.fromEntries(rules.map(([, size, corner]) => [size, corner])), corners);
+  assert.match(buttonSource, /const corner = \{ xs: 'medium', s: 'medium', m: 'large', l: 'extra-large', xl: 'extra-large' \}\[size\] \?\? 'medium'/);
 });
 
 test("M3 Expressive button sizes use the complete generated typography roles", () => {
