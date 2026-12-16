@@ -172,10 +172,19 @@ test("menu select uses the Expressive Material surface and preserves a named con
     "../src/components/people/PeopleTable.tsx",
     "../src/components/forms/CustomSelect.tsx",
   ];
+  let controlCount = 0;
   for (const path of selectCallsitePaths) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
     assert.doesNotMatch(source, /M3SelectField|<select\b/);
+    for (const match of source.matchAll(/<M3MenuSelectField\b([\s\S]*?)\/>/g)) {
+      controlCount += 1;
+      assert.match(match[1], /\blabel=/, `${path} select should have a visible accessible label`);
+      assert.match(match[1], /\bvalue=/, `${path} select should receive its current controlled value`);
+      assert.match(match[1], /\bonValueChange=/, `${path} select should be connected to its state update`);
+      assert.match(match[1], /\boptions=/, `${path} select should use the shared option model`);
+    }
   }
+  assert.ok(controlCount >= 15, `expected to cover all app select controls, found ${controlCount}`);
 });
 
 test("shared text inputs and textareas use the M3 body-large type role", () => {
