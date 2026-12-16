@@ -92,3 +92,23 @@ test('login fields and keyboard focus remain visible in forced colors', async ({
   expect(appearance.labelText).not.toBe('rgba(0, 0, 0, 0)')
   expect(appearance.background).not.toBe(appearance.text)
 })
+
+test('login remains reachable in compact landscape and RTL', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.goto('/login')
+
+  await expect(page.getByRole('heading', { name: 'Welcome to RemindME' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Email address' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  await page.evaluate(() => { document.documentElement.dir = 'rtl' })
+  await expect(page.getByRole('textbox', { name: 'Password' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send magic link' })).toBeVisible()
+  expect(await page.locator('html').getAttribute('dir')).toBe('rtl')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  await page.getByRole('textbox', { name: 'Email address' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('textbox', { name: 'Password' })).toBeFocused()
+})

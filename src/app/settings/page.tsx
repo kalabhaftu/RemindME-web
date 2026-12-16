@@ -15,6 +15,7 @@ import { M3TimeField } from '@/components/ui/M3TimeField'
 import { M3TextField } from '@/components/ui/M3TextField'
 import { M3Button } from '@/components/ui/Button'
 import { M3Disclosure } from '@/components/ui/M3Disclosure'
+import { M3Snackbar } from '@/components/ui/M3Snackbar'
 
 type BulkContact = { name: string; birthdate?: string }
 const TELEGRAM_STATUS_CACHE = 'remindme.telegram.status.v1'
@@ -137,7 +138,6 @@ export default function SettingsPage() {
 
   const showToast = (message: string, type: 'success' | 'error') => {
     setToast({ message, type })
-    setTimeout(() => setToast(null), 3000)
   }
   
   const [defaultChannels, setDefaultChannels] = useState<Record<string, boolean>>({
@@ -1043,13 +1043,12 @@ export default function SettingsPage() {
 
       </div>
 
-      {toast && (
-        <div role={toast.type === 'error' ? 'alert' : 'status'} aria-live={toast.type === 'error' ? 'assertive' : 'polite'} className={`fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[70] mx-auto w-fit max-w-[min(100%,32rem)] rounded-2xl border px-4 py-3 text-sm font-semibold shadow-lg sm:bottom-6 sm:right-6 sm:left-auto ${
-          toast.type === 'error' ? 'border-error bg-error-container text-on-error-container' : 'border-outline bg-secondary-container text-on-secondary-container'
-        }`}>
-          {toast.message}
-        </div>
-      )}
+      <M3Snackbar
+        message={toast?.message ?? ''}
+        tone={toast?.type ?? 'info'}
+        durationMs={3000}
+        onDismiss={() => setToast(null)}
+      />
 
       <Modal 
         isOpen={confirmModal.isOpen} 

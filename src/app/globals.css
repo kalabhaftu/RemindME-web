@@ -2430,6 +2430,18 @@ textarea {
   content: "";
 }
 
+.m3-palette-fieldset {
+  display: grid;
+  min-width: 0;
+  gap: var(--m3-space-3);
+  padding: 0;
+  border: 0;
+}
+
+.m3-palette-legend {
+  padding: 0;
+}
+
 .m3-palette-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2437,6 +2449,7 @@ textarea {
 }
 
 .m3-palette-choice {
+  position: relative;
   display: flex;
   min-width: 0;
   min-height: 3.5rem;
@@ -2453,6 +2466,21 @@ textarea {
   font-size: var(--m3-type-label-medium-size);
   font-weight: var(--m3-type-label-large-weight);
   text-align: center;
+}
+
+.m3-palette-choice input[type="radio"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.m3-palette-choice:has(input:focus-visible) {
+  outline: 3px solid var(--m3-primary);
+  outline-offset: 3px;
 }
 
 .m3-palette-choice:last-child:nth-child(odd) {

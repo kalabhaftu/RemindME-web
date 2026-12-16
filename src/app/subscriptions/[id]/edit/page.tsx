@@ -4,11 +4,11 @@ import { M3SelectField } from '@/components/ui/M3SelectField'
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import { ArrowLeft } from '@/components/ui/MaterialIcons'
+import { M3BackLink } from '@/components/ui/M3BackLink'
 import { M3DateField } from '@/components/ui/M3DateField'
 import { M3TextField } from '@/components/ui/M3TextField'
 import { M3Button } from '@/components/ui/Button'
+import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
 import { getReminder, updateReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { BrandPicker } from '@/components/subscriptions/BrandPicker'
@@ -108,8 +108,9 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
   if (!item || !prefsMatrix) {
     return (
       <AppShell title="Edit Subscription">
-        <div className="flex justify-center py-20">
-          <div role="status" aria-label="Loading subscription" className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+        <div className="flex justify-center py-20" role="status" aria-live="polite">
+          <span className="sr-only">Loading subscription details</span>
+          <M3WavyProgressIndicator label="Loading subscription details" />
         </div>
       </AppShell>
     )
@@ -118,9 +119,7 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
   return (
     <AppShell title="Edit Subscription">
       <div className="mx-auto w-full max-w-3xl">
-        <Link href="/subscriptions" className="inline-flex items-center gap-2 text-on-surface-variant hover:text-on-surface text-sm mb-8 transition-colors">
-          <ArrowLeft size={16} /> Back
-        </Link>
+        <M3BackLink href="/subscriptions" className="mb-8">Back</M3BackLink>
 
         <h1 className="m3-page-title mb-8">Edit {item.name}</h1>
 

@@ -2,7 +2,7 @@
 
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 import { M3Button } from '@/components/ui/Button'
-import Link from 'next/link'
+import { M3BackLink } from '@/components/ui/M3BackLink'
 
 interface RouteLoadErrorProps {
   title: string
@@ -23,7 +23,7 @@ export function RouteLoadError({ title, message = 'Check your connection and try
           <M3Button variant="tonal" onClick={() => window.location.reload()}>
             Try again
           </M3Button>
-          <Link href={backHref} className="m3-button m3-button-text">Back</Link>
+          <M3BackLink href={backHref}>Back</M3BackLink>
         </div>
       </section>
     </main>

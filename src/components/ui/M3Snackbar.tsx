@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MaterialSymbol } from './MaterialSymbol'
 import { M3IconButton } from './Button'
 
@@ -25,13 +25,31 @@ export function M3Snackbar({
   onDismiss,
 }: M3SnackbarProps) {
   const [paused, setPaused] = useState(false)
+  const onDismissRef = useRef(onDismiss)
+  const remainingMsRef = useRef(durationMs)
   const visible = message.length > 0
 
   useEffect(() => {
+    onDismissRef.current = onDismiss
+  }, [onDismiss])
+
+  useEffect(() => {
+    remainingMsRef.current = durationMs
+  }, [durationMs, message])
+
+  useEffect(() => {
     if (!visible || persistent || paused || durationMs <= 0) return
-    const timeout = window.setTimeout(onDismiss, durationMs)
-    return () => window.clearTimeout(timeout)
-  }, [durationMs, onDismiss, paused, persistent, visible, message])
+    const delayMs = remainingMsRef.current
+    const deadline = performance.now() + delayMs
+    const timeout = window.setTimeout(() => {
+      remainingMsRef.current = 0
+      onDismissRef.current()
+    }, delayMs)
+    return () => {
+      window.clearTimeout(timeout)
+      remainingMsRef.current = Math.max(0, deadline - performance.now())
+    }
+  }, [durationMs, paused, persistent, visible, message])
 
   return (
     <>

@@ -3,8 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Image from 'next/image'
-import Link from 'next/link'
-import { ArrowLeft } from '@/components/ui/MaterialIcons'
+import { M3BackLink } from '@/components/ui/M3BackLink'
 import { createReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { M3DateTimeField } from '@/components/ui/M3DateTimeField'
@@ -105,9 +104,7 @@ function NewPersonForm() {
   return (
     <AppShell title="Add Person">
       <div className="mx-auto w-full max-w-3xl">
-        <Link href="/people" className="inline-flex items-center gap-2 text-on-surface-variant hover:text-on-surface text-sm mb-8 transition-colors">
-          <ArrowLeft size={16} /> Back to People
-        </Link>
+        <M3BackLink href="/people" className="mb-8">Back to People</M3BackLink>
 
         <h1 className="m3-page-title mb-1">Add a person</h1>
         <p className="text-sm text-on-surface-variant mb-8">We&apos;ll track their age, zodiac sign, and days until their next birthday automatically.</p>

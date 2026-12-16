@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Trash2, CheckCircle2, Calendar, AlertTriangle } from '@/components/ui/MaterialIcons'
+import { Trash2, CheckCircle2, Calendar, AlertTriangle } from '@/components/ui/MaterialIcons'
+import { M3BackLink } from '@/components/ui/M3BackLink'
 import { useState } from 'react'
 import { AppShell } from '@/components/AppShell'
 import { Modal } from '@/components/ui/Modal'
@@ -37,9 +38,7 @@ export function TaskDetailClient({ item, items }: { item: ReminderItemWithDetail
     <AppShell title={item.name}>
       <M3MasterDetail category="task" items={items} selectedId={item.id}>
       <div className="m3-master-detail-main mx-auto grid w-full max-w-3xl gap-5">
-        <Link href="/tasks" className="m3-master-detail-back inline-flex min-h-11 items-center gap-2 text-sm text-on-surface-variant hover:text-on-surface transition-colors">
-          <ArrowLeft size={16} /> Back to Tasks
-        </Link>
+        <M3BackLink href="/tasks" className="m3-master-detail-back">Back to Tasks</M3BackLink>
 
         <section className="m3-card grid gap-6 p-4 sm:p-6" aria-labelledby="task-detail-heading">
           <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">

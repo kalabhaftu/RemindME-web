@@ -6,6 +6,8 @@ import { test } from "node:test";
 import { CheckCircle2, Circle, Search } from "../src/components/ui/MaterialIcons.tsx";
 import { Modal } from "../src/components/ui/Modal.tsx";
 import { M3TextField } from "../src/components/ui/M3TextField.tsx";
+import { M3BackLink } from "../src/components/ui/M3BackLink.tsx";
+import { RouteLoadError } from "../src/components/ui/RouteLoadError.tsx";
 import { M3Snackbar } from "../src/components/ui/M3Snackbar.tsx";
 import { M3Toolbar } from "../src/components/ui/Toolbar.tsx";
 import { M3SelectField } from "../src/components/ui/M3SelectField.tsx";
@@ -241,6 +243,12 @@ test("snackbars expose dismiss controls and keep errors persistent while tempora
   assert.match(snackbarSource, /persistent = tone === 'error'/);
   assert.match(snackbarSource, /clearTimeout\(timeout\)/);
   assert.match(snackbarSource, /onMouseEnter=\{\(\) => setPaused\(true\)\}/);
+  assert.match(snackbarSource, /onDismissRef = useRef\(onDismiss\)/);
+  assert.match(snackbarSource, /remainingMsRef\.current = Math\.max\(0, deadline - performance\.now\(\)\)/);
+
+  const settingsPage = readFileSync(new URL("../src/app/settings/page.tsx", import.meta.url), "utf8");
+  assert.match(settingsPage, /<M3Snackbar[\s\S]*?durationMs=\{3000\}/);
+  assert.doesNotMatch(settingsPage, /setTimeout\(\(\) => setToast\(null\), 3000\)/);
 
   const emptySnackbar = renderToStaticMarkup(createElement(M3Snackbar, { message: "", onDismiss: () => {} }));
   assert.match(emptySnackbar, /role="status"/);
@@ -670,6 +678,10 @@ test("selected appearance choices keep supporting text on the selected container
 test("appearance palettes keep equal tracks and center the final wide-screen row", () => {
   const appearancePage = readFileSync(new URL("../src/app/settings/appearance/page.tsx", import.meta.url), "utf8");
 
+  assert.match(appearancePage, /<fieldset className="m3-palette-fieldset">[\s\S]*?<legend[^>]*>Curated color palettes<\/legend>/);
+  assert.match(appearancePage, /type="radio"[\s\S]*?name="appearance-palette"[\s\S]*?checked=\{selected\}[\s\S]*?onChange=\{\(\) => updatePreferences\(\{ seed: palette\.seed \}\)\}/);
+  assert.match(appearanceCss, /\.m3-palette-choice:has\(input:focus-visible\)\s*\{[^}]*outline:\s*3px solid var\(--m3-primary\)/s);
+  assert.doesNotMatch(appearancePage, /aria-pressed=\{selected\}/);
   assert.match(appearanceCss, /\.m3-palette-grid\s*\{\s*display:\s*grid;\s*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(appearancePage, /m3-appearance-color-section/);
   assert.match(appearanceCss, /\.m3-appearance-color-section\s*\{\s*container:\s*appearance-palette \/ inline-size/);
@@ -901,6 +913,39 @@ test("small icon actions keep the shared 48px hit target", () => {
   assert.match(mobileAppHintSource, /<M3IconButton[\s\S]*?aria-label="Dismiss app suggestion"[\s\S]*?size="xs"/);
   assert.doesNotMatch(mobileAppHintSource, /m3-icon-button h-9 w-9/);
   assert.match(appearanceCss, /\.m3-icon-button\s*\{[\s\S]*?width:\s*max\(var\(--m3-target-min\), var\(--m3-icon-button-width\)\);[\s\S]*?height:\s*max\(var\(--m3-target-min\), var\(--m3-icon-button-height\)\);/);
+});
+
+test("back navigation uses the shared M3 text button and a 48px target", () => {
+  const markup = renderToStaticMarkup(createElement(M3BackLink, { href: "/people" }, "Back to People"));
+  const routeErrorMarkup = renderToStaticMarkup(createElement(RouteLoadError, { title: "Could not load", backHref: "/tasks" }));
+  const backLinkSource = readFileSync(new URL("../src/components/ui/M3BackLink.tsx", import.meta.url), "utf8");
+  const routes = [
+    "../src/app/people/new/page.tsx",
+    "../src/app/people/[id]/edit/page.tsx",
+    "../src/app/people/[id]/PersonDetailClient.tsx",
+    "../src/app/subscriptions/new/page.tsx",
+    "../src/app/subscriptions/[id]/edit/page.tsx",
+    "../src/app/subscriptions/[id]/SubscriptionDetailClient.tsx",
+    "../src/app/tasks/new/page.tsx",
+    "../src/app/tasks/[id]/edit/page.tsx",
+    "../src/app/tasks/[id]/TaskDetailClient.tsx",
+    "../src/app/holidays/new/page.tsx",
+    "../src/app/holidays/[id]/edit/page.tsx",
+    "../src/components/ui/RouteLoadError.tsx",
+  ].map((path) => readFileSync(new URL(path, import.meta.url), "utf8"));
+
+  assert.match(markup, /<a[^>]*data-size="s"[^>]*class="m3-button m3-button-text"[^>]*href="\/people"/);
+  assert.match(markup, /Back to People/);
+  assert.match(markup, /aria-hidden="true"/);
+  assert.match(routeErrorMarkup, /href="\/tasks"/);
+  assert.match(routeErrorMarkup, />Back<\/a>/);
+  assert.match(backLinkSource, /m3-button m3-button-text/);
+  assert.match(appearanceCss, /--m3-target-min:\s*3rem/);
+  assert.match(appearanceCss, /--m3-button-height-s:\s*2\.5rem/);
+  assert.match(appearanceCss, /--m3-button-target-inset-s:\s*0\.25rem/);
+  assert.match(appearanceCss, /\.m3-button\[data-size="s"\]::before\s*\{\s*inset-block:\s*calc\(-1 \* var\(--m3-button-target-inset-s\)\)/);
+  for (const source of routes) assert.match(source, /<M3BackLink/);
+  for (const source of routes) assert.doesNotMatch(source, /className="m3-button m3-button-text"/);
 });
 
 test("frequent reminder icon actions use the shared M3 icon button API", () => {

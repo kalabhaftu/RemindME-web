@@ -6,12 +6,13 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowLeft } from '@/components/ui/MaterialIcons'
+import { M3BackLink } from '@/components/ui/M3BackLink'
 import { getReminder, updateReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { M3DateTimeField } from '@/components/ui/M3DateTimeField'
 import { M3TextField } from '@/components/ui/M3TextField'
 import { M3Button } from '@/components/ui/Button'
+import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
 import { NotificationPrefsForm, prefsMatrixToPayload, PrefsMatrix } from '@/components/forms/NotificationPrefs'
 import { prefsFromItem } from '@/lib/prefs-utils'
 import { RELATIONSHIP_LABELS, GENDER_OPTIONS } from '@/lib/constants'
@@ -148,7 +149,7 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
             ) : (
               <M3Button variant="tonal" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Try again</M3Button>
             )}
-            <Link href="/people" className="m3-button m3-button-text">Back to People</Link>
+            <M3BackLink href="/people">Back to People</M3BackLink>
           </div>
         </section>
       </AppShell>
@@ -158,8 +159,9 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
   if (!item || !prefsMatrix) {
     return (
       <AppShell title="Edit Person">
-        <div className="flex justify-center py-20">
-          <div role="status" aria-label="Loading person" className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+        <div className="flex justify-center py-20" role="status" aria-live="polite">
+          <span className="sr-only">Loading person details</span>
+          <M3WavyProgressIndicator label="Loading person details" />
         </div>
       </AppShell>
     )
@@ -168,9 +170,7 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
   return (
     <AppShell title="Edit Person">
       <div className="mx-auto w-full max-w-3xl">
-        <Link href={`/people/${item.id}`} className="inline-flex items-center gap-2 text-on-surface-variant hover:text-on-surface text-sm mb-8 transition-colors">
-          <ArrowLeft size={16} /> Back
-        </Link>
+        <M3BackLink href={`/people/${item.id}`} className="mb-8">Back</M3BackLink>
 
         <h1 className="m3-page-title mb-8">Edit {item.name}</h1>
 

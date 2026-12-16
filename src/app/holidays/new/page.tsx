@@ -2,8 +2,7 @@
 
 import { Suspense, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import Link from 'next/link'
-import { ArrowLeft } from '@/components/ui/MaterialIcons'
+import { M3BackLink } from '@/components/ui/M3BackLink'
 import { M3DateField } from '@/components/ui/M3DateField'
 import { M3TextField } from '@/components/ui/M3TextField'
 import { createReminder } from '@/app/actions/reminders'
@@ -74,9 +73,7 @@ function NewCustomHolidayForm() {
   return (
     <AppShell title="Add Custom Event">
       <div className="mx-auto w-full max-w-3xl">
-        <Link href="/holidays" className="inline-flex items-center gap-2 text-on-surface-variant hover:text-on-surface text-sm mb-8 transition-colors">
-          <ArrowLeft size={16} /> Back to Holidays
-        </Link>
+        <M3BackLink href="/holidays" className="mb-8">Back to Holidays</M3BackLink>
 
         <h1 className="m3-page-title mb-1">Add a custom event</h1>
         <p className="text-sm text-on-surface-variant mb-8">Create your own repeating events like Anniversaries or Graduations.</p>

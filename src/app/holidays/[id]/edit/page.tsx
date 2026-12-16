@@ -1,14 +1,13 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { getReminder, ReminderItemWithDetails, updateReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { NotificationPrefsForm, prefsMatrixToPayload, PrefsMatrix } from '@/components/forms/NotificationPrefs'
 import { M3DateField } from '@/components/ui/M3DateField'
 import { M3TextField } from '@/components/ui/M3TextField'
-import { ArrowLeft } from '@/components/ui/MaterialIcons'
+import { M3BackLink } from '@/components/ui/M3BackLink'
 import { M3Button } from '@/components/ui/Button'
 import { prefsFromItem } from '@/lib/prefs-utils'
 
@@ -88,9 +87,7 @@ export default function EditCustomHolidayPage({ params }: { params: Promise<{ id
     return (
       <AppShell title="Edit Custom Event">
         <div className="mx-auto w-full max-w-3xl">
-          <Link href="/holidays" className="mb-8 inline-flex items-center gap-2 text-sm text-on-surface-variant transition-colors hover:text-on-surface">
-            <ArrowLeft size={16} /> Back to Holidays
-          </Link>
+          <M3BackLink href="/holidays" className="mb-8">Back to Holidays</M3BackLink>
           {pageError ? (
             <section className="m3-card grid gap-4 p-5" role="alert">
               <p className="text-on-error-container">{pageError}</p>
@@ -107,9 +104,7 @@ export default function EditCustomHolidayPage({ params }: { params: Promise<{ id
   return (
     <AppShell title="Edit Custom Event">
       <div className="mx-auto w-full max-w-3xl">
-        <Link href="/holidays" className="mb-8 inline-flex items-center gap-2 text-sm text-on-surface-variant transition-colors hover:text-on-surface">
-          <ArrowLeft size={16} /> Back to Holidays
-        </Link>
+        <M3BackLink href="/holidays" className="mb-8">Back to Holidays</M3BackLink>
 
         <h1 className="m3-page-title mb-1">Edit custom event</h1>
         <p className="mb-8 text-sm text-on-surface-variant">Update the event details and its reminder preferences.</p>

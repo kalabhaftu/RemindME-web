@@ -5,7 +5,7 @@ Baseline for this continuation: `preview` 46a4aad; see worktree code and PROGRES
 | ID | Finding | Status |
 |---|---|---|
 | M3E-01 | Full expressive component inventory and route-by-route conformance remain incomplete. | Open |
-| M3E-02 | Native React/CSS remains the app foundation; `material` 3.17.4 is integrated selectively for date/time picker controls and shape geometry. The library is independent of Google; its documented date-cell contrast gap is patched locally. | Partial |
+| M3E-02 | Native React/CSS remains the app foundation; `material` 3.18.7 is integrated selectively for date/time picker controls and shape geometry. The library is independent of Google; its documented date-cell contrast gap is patched locally. | Partial |
 | M3E-03 | MCU status colors now generate mode/contrast-aware success and warning tones. Tests verify 4.5:1, 5:1 and 7:1 text thresholds across seeds, themes and surfaces; non-text and rendered UI pairings still need audit. | Partial |
 | M3E-04 | Theme roles are cached and applied in the pre-interactive bootstrap; fresh no-preference browser first paint was checked, while stored legacy-seed first paint is covered by generated-bootstrap tests rather than browser storage simulation. | Partial runtime |
 | M3E-05 | CSS spring curves derive from published Google damping/stiffness tokens and now remain active in browsers supporting `linear()`; cubic-bezier easing is limited to unsupported-browser fallback. CSS transitions still lack gesture velocity/retarget continuity; computed browser motion remains unverified. | Partial |

@@ -4,8 +4,7 @@ import { M3SelectField } from '@/components/ui/M3SelectField'
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import { ArrowLeft } from '@/components/ui/MaterialIcons'
+import { M3BackLink } from '@/components/ui/M3BackLink'
 import { getReminder, updateReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { NotificationPrefsForm, prefsMatrixToPayload, PrefsMatrix } from '@/components/forms/NotificationPrefs'
@@ -15,6 +14,7 @@ import { M3IconChoiceGroup } from '@/components/ui/M3IconChoiceGroup'
 import { M3DateTimeField } from '@/components/ui/M3DateTimeField'
 import { M3TextField } from '@/components/ui/M3TextField'
 import { M3Button } from '@/components/ui/Button'
+import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { localTimeZone } from '@/lib/local-time'
 import { isCompleteLocalDateTime } from '@/lib/date-time-local'
@@ -103,8 +103,9 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
   if (!item || !prefsMatrix) {
     return (
       <AppShell title="Edit Task">
-        <div className="flex justify-center py-20">
-          <div role="status" aria-label="Loading task" className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+        <div className="flex justify-center py-20" role="status" aria-live="polite">
+          <span className="sr-only">Loading task details</span>
+          <M3WavyProgressIndicator label="Loading task details" />
         </div>
       </AppShell>
     )
@@ -113,9 +114,7 @@ export default function EditTaskPage({ params }: { params: Promise<{ id: string 
   return (
     <AppShell title="Edit Task">
       <div className="mx-auto w-full max-w-3xl">
-        <Link href="/tasks" className="inline-flex items-center gap-2 text-on-surface-variant hover:text-on-surface text-sm mb-8 transition-colors">
-          <ArrowLeft size={16} /> Back
-        </Link>
+        <M3BackLink href="/tasks" className="mb-8">Back</M3BackLink>
 
         <h1 className="m3-page-title mb-8">Edit {item.name}</h1>
 

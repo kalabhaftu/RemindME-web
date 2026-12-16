@@ -91,24 +91,30 @@ export default function AppearancePage() {
           <h2 id="color-heading" className="m3-section-title">Color and Material You</h2>
           <p className="m3-section-supporting">Choose a seed color. Material Color Utilities generates the accessible tonal roles for the whole app.</p>
 
-          <div className="m3-palette-grid" role="group" aria-label="Curated color palettes">
-            {CURATED_PALETTES.map((palette) => {
-              const selected = preferences.seed === palette.seed
-              return (
-                <button
-                  key={palette.name}
-                  type="button"
-                  aria-pressed={selected}
-                  className={`m3-palette-choice${selected ? ' m3-palette-choice-selected' : ''}`}
-                  onClick={() => updatePreferences({ seed: palette.seed })}
-                >
-                  <span className="m3-palette-swatch" style={{ backgroundColor: palette.seed }} aria-hidden="true" />
-                  <span className="m3-palette-label m3-type-label-large-emphasized">{palette.name}</span>
-                  {selected && <span className="sr-only">selected</span>}
-                </button>
-              )
-            })}
-          </div>
+          <fieldset className="m3-palette-fieldset">
+            <legend className="m3-palette-legend m3-type-title-small-emphasized text-on-surface">Curated color palettes</legend>
+            <div className="m3-palette-grid">
+              {CURATED_PALETTES.map((palette) => {
+                const selected = preferences.seed === palette.seed
+                return (
+                  <label
+                    key={palette.name}
+                    className={`m3-palette-choice${selected ? ' m3-palette-choice-selected' : ''}`}
+                  >
+                    <input
+                      type="radio"
+                      name="appearance-palette"
+                      value={palette.seed}
+                      checked={selected}
+                      onChange={() => updatePreferences({ seed: palette.seed })}
+                    />
+                    <span className="m3-palette-swatch" style={{ backgroundColor: palette.seed }} aria-hidden="true" />
+                    <span className="m3-palette-label m3-type-label-large-emphasized">{palette.name}</span>
+                  </label>
+                )
+              })}
+            </div>
+          </fieldset>
 
           <label className="m3-color-picker-row" htmlFor="custom-seed-color">
             <span>

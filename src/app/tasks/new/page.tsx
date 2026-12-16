@@ -4,8 +4,7 @@ import { M3SelectField } from '@/components/ui/M3SelectField'
 
 import { Suspense, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import Link from 'next/link'
-import { ArrowLeft } from '@/components/ui/MaterialIcons'
+import { M3BackLink } from '@/components/ui/M3BackLink'
 import { createReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { NotificationPrefsForm, useDefaultPrefs, useEditableDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
@@ -94,9 +93,7 @@ function NewTaskForm() {
   return (
     <AppShell title="Add Task">
       <div className="mx-auto w-full max-w-3xl">
-        <Link href="/tasks" className="inline-flex items-center gap-2 text-on-surface-variant hover:text-on-surface text-sm mb-8 transition-colors">
-          <ArrowLeft size={16} /> Back to Tasks
-        </Link>
+        <M3BackLink href="/tasks" className="mb-8">Back to Tasks</M3BackLink>
 
         <h1 className="m3-page-title mb-8">Add a task</h1>
 

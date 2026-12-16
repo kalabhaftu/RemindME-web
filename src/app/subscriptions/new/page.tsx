@@ -4,8 +4,7 @@ import { M3SelectField } from '@/components/ui/M3SelectField'
 
 import { Suspense, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import Link from 'next/link'
-import { ArrowLeft } from '@/components/ui/MaterialIcons'
+import { M3BackLink } from '@/components/ui/M3BackLink'
 import { M3DateField } from '@/components/ui/M3DateField'
 import { M3TextField } from '@/components/ui/M3TextField'
 import { M3Button } from '@/components/ui/Button'
@@ -96,9 +95,7 @@ function NewSubscriptionForm() {
   return (
     <AppShell title="Add Subscription">
       <div className="mx-auto w-full max-w-3xl">
-        <Link href="/subscriptions" className="inline-flex items-center gap-2 text-on-surface-variant hover:text-on-surface text-sm mb-8 transition-colors">
-          <ArrowLeft size={16} /> Back to Subscriptions
-        </Link>
+        <M3BackLink href="/subscriptions" className="mb-8">Back to Subscriptions</M3BackLink>
 
         <h1 className="m3-page-title mb-1">Add a subscription</h1>
         <p className="text-sm text-on-surface-variant mb-8">Search a service name or website, then choose the matching brand and domain.</p>
