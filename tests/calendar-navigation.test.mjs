@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { getCalendarNavigationDate, getCalendarPeriodNavigationDate } from "../src/lib/design/calendar-navigation.ts";
 
 const date = (value) => new Date(`${value}T12:00:00Z`);
 const asDay = (value) => value?.toISOString().slice(0, 10);
+const calendarSource = readFileSync(new URL("../src/components/Calendar.tsx", import.meta.url), "utf8");
 
 test("calendar arrows move by day or by week", () => {
   const current = date("2026-12-03");
@@ -11,6 +13,14 @@ test("calendar arrows move by day or by week", () => {
   assert.equal(asDay(getCalendarNavigationDate(current, "ArrowRight")), "2026-12-04");
   assert.equal(asDay(getCalendarNavigationDate(current, "ArrowUp")), "2026-11-26");
   assert.equal(asDay(getCalendarNavigationDate(current, "ArrowDown")), "2026-12-10");
+});
+
+test("calendar horizontal arrow keys follow the visual reading direction", () => {
+  const current = date("2026-12-03");
+  assert.equal(asDay(getCalendarNavigationDate(current, "ArrowLeft", false, "rtl")), "2026-12-04");
+  assert.equal(asDay(getCalendarNavigationDate(current, "ArrowRight", false, "rtl")), "2026-12-02");
+  assert.match(calendarSource, /getComputedStyle\(event\.currentTarget\)\.direction/);
+  assert.match(calendarSource, /event\.shiftKey, direction/);
 });
 
 test("Home and End move focus to the calendar week boundaries", () => {

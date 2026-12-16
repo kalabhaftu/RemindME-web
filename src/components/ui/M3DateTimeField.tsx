@@ -45,7 +45,7 @@ export function M3DateTimeField({
       <legend className="m3-type-label-large text-on-surface-variant">{label}{required ? ' *' : ''}</legend>
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         <M3DateField id={`${id}-date`} label="Date" value={parts.date} onChange={updateDate} required={required} disabled={disabled} invalid={Boolean(error)} describedBy={error ? `${id}-error` : undefined} descriptionText={error} variant={dateVariant} />
-        <M3TimeField id={`${id}-time`} label="Time" value={parts.time} onChange={updateTime} disabled={disabled} invalid={Boolean(error)} describedBy={error ? `${id}-error` : undefined} error={error} />
+        <M3TimeField id={`${id}-time`} label="Time" value={parts.time} onChange={updateTime} required={required} disabled={disabled} invalid={Boolean(error)} describedBy={error ? `${id}-error` : undefined} error={error} />
       </div>
       {error && <p id={`${id}-error`} className="m3-text-field-error" role="alert">{error}</p>}
     </fieldset>

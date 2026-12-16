@@ -35,3 +35,14 @@ test("person birthdate pickers expose direct year selection in create and edit",
   assert.match(materialDatepicker, /if \(modal\) \{[\s\S]*menuButton\("year-menu"/);
   assert.match(materialDatepicker, /data-year/);
 });
+
+test("required date-time groups propagate required state to both Material pickers", () => {
+  const dateTimeField = read("../src/components/ui/M3DateTimeField.tsx");
+  const timeField = read("../src/components/ui/M3TimeField.tsx");
+  const timepickerTypes = read("../node_modules/material/dist/elements/index.d.ts");
+
+  assert.match(dateTimeField, /<M3DateField[^>]*required=\{required\}/);
+  assert.match(dateTimeField, /<M3TimeField[^>]*required=\{required\}/);
+  assert.match(timeField, /required=\{required\}/g);
+  assert.match(timepickerTypes, /required:\s*\{\s*type:\s*"boolean"/);
+});

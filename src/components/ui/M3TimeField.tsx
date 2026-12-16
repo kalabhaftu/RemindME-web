@@ -11,6 +11,7 @@ type M3TimeFieldProps = {
   label: string
   value: string
   onChange: (value: string) => void
+  required?: boolean
   disabled?: boolean
   invalid?: boolean
   describedBy?: string
@@ -74,7 +75,7 @@ function syncTimePickerValidation(
   })
 }
 
-export function M3TimeField({ id, label, value, onChange, disabled = false, invalid = false, describedBy, error, variant = 'inline', className }: M3TimeFieldProps) {
+export function M3TimeField({ id, label, value, onChange, required = false, disabled = false, invalid = false, describedBy, error, variant = 'inline', className }: M3TimeFieldProps) {
   const [open, setOpen] = useState(false)
   const pickerRef = useRef<TimepickerElement>(null)
   const handleClose = useCallback(() => setOpen(false), [])
@@ -109,6 +110,7 @@ export function M3TimeField({ id, label, value, onChange, disabled = false, inva
           format={timeFormat}
           type="scroll"
           inline
+          required={required}
           disabled={disabled}
           onChange={(event) => onChange(event.detail.value)}
         />
@@ -141,6 +143,7 @@ export function M3TimeField({ id, label, value, onChange, disabled = false, inva
         value={value}
         format={timeFormat}
         type={variant === 'modal-input' ? 'input' : 'dial'}
+        required={required}
         open={open}
         disabled={disabled}
         onChange={(event) => onChange(event.detail.value)}

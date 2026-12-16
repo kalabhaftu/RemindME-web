@@ -21,10 +21,11 @@ export function getCalendarNavigationDate(
   date: Date,
   key: string,
   shiftKey = false,
+  direction: 'ltr' | 'rtl' = 'ltr',
 ): Date | null {
   switch (key as CalendarNavigationKey) {
-    case 'ArrowLeft': return addDays(date, -1);
-    case 'ArrowRight': return addDays(date, 1);
+    case 'ArrowLeft': return addDays(date, direction === 'rtl' ? 1 : -1);
+    case 'ArrowRight': return addDays(date, direction === 'rtl' ? -1 : 1);
     case 'ArrowUp': return addDays(date, -7);
     case 'ArrowDown': return addDays(date, 7);
     case 'Home': return startOfWeek(date);

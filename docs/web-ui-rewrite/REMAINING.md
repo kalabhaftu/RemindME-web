@@ -1,5 +1,7 @@
 # Remaining Work
 
+- Button shape-token source mapping, calendar horizontal-key direction in RTL, required-state forwarding from combined date-time fields, and stale-open dashboard FAB state across the 600px breakpoint are now corrected with focused regressions. Verify actual button morph geometry, rendered RTL focus movement, date/time picker required announcements, and FAB resize behavior in a browser and assistive technology; current evidence is source/focused-test only.
+
 - All former native app dropdowns now use the shared Material React Select: People filters; Person, Task and Subscription forms; notification preferences; Settings; Templates; and Holidays. Controlled values, labels, option ordering, disabled states and existing update handlers were preserved. Focused source suite passes 89/89, TypeScript and targeted ESLint pass; live keyboard, focus-return, selected/disabled, dynamic option and narrow/wide menu behavior remain to verify in a browser.
 
 - Subscription logo search now has its own field, so the displayed service name can remain “ChatGPT” while the user searches for and confirms an exact domain such as `chatgpt.com`. Live provider queries showed why that matters: Brandfetch ranked `chatgpt.ca` first for `ChatGPT`, but returned `chatgpt.com` for an exact-domain query. There is still no hard-coded brand catalogue. Focused Brandfetch tests (4/4), type-check and touched-file lint pass; rendered search/selection, image failure fallback and save/reload remain to verify.

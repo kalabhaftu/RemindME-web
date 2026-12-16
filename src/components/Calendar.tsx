@@ -125,7 +125,8 @@ export function Calendar({
   }, [currentDate, focusDate, view])
 
   const handleGridKeyDown = (event: KeyboardEvent<HTMLButtonElement>, day: Date) => {
-    const nextDate = getCalendarNavigationDate(day, event.key, event.shiftKey)
+    const direction = getComputedStyle(event.currentTarget).direction === 'rtl' ? 'rtl' : 'ltr'
+    const nextDate = getCalendarNavigationDate(day, event.key, event.shiftKey, direction)
     if (!nextDate) return
 
     event.preventDefault()

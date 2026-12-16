@@ -19,6 +19,18 @@ export function M3FabMenu() {
   const initialFocusIndex = useRef(0)
   const menuId = useId()
 
+  useEffect(() => {
+    const desktopViewport = window.matchMedia('(min-width: 600px)')
+    const closeWhenHidden = () => {
+      if (!desktopViewport.matches) return
+      setOpen(false)
+      initialFocusIndex.current = 0
+    }
+
+    desktopViewport.addEventListener('change', closeWhenHidden)
+    return () => desktopViewport.removeEventListener('change', closeWhenHidden)
+  }, [])
+
   const focusMenuItem = useCallback((index: number) => {
     const items = rootRef.current?.querySelectorAll<HTMLAnchorElement>('[role="menuitem"]')
     if (!items?.length) return

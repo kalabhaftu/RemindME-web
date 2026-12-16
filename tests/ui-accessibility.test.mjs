@@ -453,6 +453,13 @@ test("M3 split-button initial focus uses one edge-aware open effect", () => {
   assert.doesNotMatch(splitButtonSource, /requestAnimationFrame\(\(\) => \{\s*const items/);
 });
 
+test("FAB create menu closes when the responsive layout hides it", () => {
+  assert.match(fabMenuSource, /matchMedia\('\(min-width: 600px\)'\)/);
+  assert.match(fabMenuSource, /closeWhenHidden[\s\S]*?if \(!desktopViewport\.matches\) return\b[;]?[\s\S]*?setOpen\(false\)/);
+  assert.match(fabMenuSource, /desktopViewport\.addEventListener\('change', closeWhenHidden\)/);
+  assert.match(fabMenuCss, /@media \(min-width: 600px\)\s*\{\s*\.root\s*\{\s*display: none;/);
+});
+
 test("account restore feedback distinguishes partial import failures", () => {
   assert.match(settingsSource, /const errorCount = Array\.isArray\(data\.errors\) \? data\.errors\.length : 0/);
   assert.match(settingsSource, /errorCount \? `\$\{summary\}; \$\{errorCount\} items could not be restored\.` : summary/);
