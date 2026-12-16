@@ -1,9 +1,10 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getBrandfetchLogoUrl, isBrandfetchIconUrl } from '@/lib/brandfetch'
 import { M3Button } from '@/components/ui/Button'
 import { M3List, M3ListItemButton } from '@/components/ui/List'
+import { M3TextField } from '@/components/ui/M3TextField'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
 
 type BrandSearchMatch = { name: string; domain: string; icon: string }
@@ -20,10 +21,18 @@ export function BrandPicker({ name, logoUrl, logoDomain, previewUrl, onSelect }:
   const [matches, setMatches] = useState<BrandSearchMatch[]>([])
   const [resultsFor, setResultsFor] = useState('')
   const [searchState, setSearchState] = useState<'idle' | 'loading' | 'complete' | 'failed'>('idle')
+  const [searchTerm, setSearchTerm] = useState(name)
   const requestId = useRef(0)
-  const query = name.trim()
+  const previousName = useRef(name)
+  const query = searchTerm.trim()
   const clientId = process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID
   const resultsAreCurrent = resultsFor === query
+
+  useEffect(() => {
+    const previous = previousName.current
+    previousName.current = name
+    setSearchTerm(current => current === previous ? name : current)
+  }, [name])
 
   const searchBrands = async () => {
     if (!query) return
@@ -63,6 +72,14 @@ export function BrandPicker({ name, logoUrl, logoDomain, previewUrl, onSelect }:
 
   return (
     <div className="mt-3 grid gap-2">
+      <M3TextField
+        id="subscription-logo-search"
+        label="Search logo by name or website"
+        supportingText="Search with a service name or its exact domain; the service name above stays unchanged. Confirm the domain before choosing."
+        value={searchTerm}
+        onChange={event => setSearchTerm(event.target.value)}
+        placeholder="Brand name or website domain"
+      />
       <div className="flex flex-wrap items-center gap-3">
         <M3Button
           variant="tonal"

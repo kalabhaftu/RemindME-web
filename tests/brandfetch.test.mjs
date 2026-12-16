@@ -28,6 +28,15 @@ test("brand logos are resolved from a live selected domain, without a built-in b
   assert.doesNotMatch(pickerSource, /\b(?:Netflix|Spotify|ChatGPT|OpenAI|Claude)\b/);
 });
 
+test("logo search can use an exact website without changing the subscription name", () => {
+  assert.match(pickerSource, /const \[searchTerm, setSearchTerm\] = useState\(name\)/);
+  assert.match(pickerSource, /id="subscription-logo-search"[\s\S]*?label="Search logo by name or website"/);
+  assert.match(pickerSource, /value=\{searchTerm\}[\s\S]*?setSearchTerm\(event\.target\.value\)/);
+  assert.match(pickerSource, /Search with a service name or its exact domain; the service name above stays unchanged/);
+  assert.match(pickerSource, /const query = searchTerm\.trim\(\)/);
+  assert.match(pickerSource, /onSelect\(\{ domain: brand\.domain, icon: brand\.icon \}\)/);
+});
+
 test("only Brandfetch HTTPS CDN icons can be used as search previews", () => {
   assert.equal(isBrandfetchIconUrl("https://cdn.brandfetch.io/example/icon.webp"), true);
   assert.equal(isBrandfetchIconUrl("http://cdn.brandfetch.io/example/icon.webp"), false);
