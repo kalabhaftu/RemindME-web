@@ -368,6 +368,24 @@ test("the shared expressive app bar keeps the active page title visible and fill
   assert.match(appearanceCss, /\.m3-app-bar\[data-scrolled='true'\]\s*\{[^}]*background:\s*var\(--m3-surface-container\)/);
   assert.match(appearanceCss, /\.m3-app-bar\[data-variant='medium-flexible'\]/);
   assert.match(appearanceCss, /\.m3-app-bar\[data-variant='large-flexible'\]/);
+  const typographyBySelector = [
+    [".m3-app-bar-title", "title-large"],
+    [".m3-app-bar-subtitle", "label-medium"],
+    [".m3-app-bar[data-variant='medium-flexible'] .m3-app-bar-title", "headline-medium"],
+    [".m3-app-bar[data-variant='medium-flexible'] .m3-app-bar-subtitle", "label-large"],
+    [".m3-app-bar[data-variant='large-flexible'] .m3-app-bar-title", "display-small"],
+    [".m3-app-bar[data-variant='large-flexible'] .m3-app-bar-subtitle", "title-medium"],
+  ];
+  for (const [selector, role] of typographyBySelector) {
+    const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const rule = [...appearanceCss.matchAll(new RegExp(`(?:^|\\})\\s*${escapedSelector}\\s*\\{([^}]*)\\}`, "gm"))]
+      .map((match) => match[1])
+      .find((body) => body.includes("font-size:")) ?? "";
+    assert.match(rule, new RegExp(`font-size:\\s*var\\(--m3-type-${role}-size\\)`), `${selector} size role`);
+    assert.match(rule, new RegExp(`line-height:\\s*var\\(--m3-type-${role}-line-height\\)`), `${selector} line-height role`);
+    assert.match(rule, new RegExp(`font-weight:\\s*var\\(--m3-type-${role}-weight\\)`), `${selector} weight role`);
+    assert.match(rule, new RegExp(`letter-spacing:\\s*var\\(--m3-type-${role}-tracking\\)`), `${selector} tracking role`);
+  }
   assert.doesNotMatch(appearanceCss, /\.m3-page-context/);
 });
 

@@ -680,8 +680,7 @@ textarea {
   gap: 0.125rem;
 }
 
-.m3-app-bar-title,
-.m3-app-bar-subtitle {
+.m3-app-bar-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -695,11 +694,14 @@ textarea {
 }
 
 .m3-app-bar-subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--m3-on-surface-variant);
-  font-size: var(--m3-type-body-medium-size);
-  font-weight: var(--m3-type-body-medium-weight);
-  line-height: var(--m3-type-body-medium-line-height);
-  letter-spacing: var(--m3-type-body-medium-tracking);
+  font-size: var(--m3-type-label-medium-size);
+  font-weight: var(--m3-type-label-medium-weight);
+  line-height: var(--m3-type-label-medium-line-height);
+  letter-spacing: var(--m3-type-label-medium-tracking);
 }
 
 .m3-app-bar[data-alignment='center'] .m3-app-bar-heading {
@@ -722,19 +724,33 @@ textarea {
 }
 
 .m3-app-bar[data-variant='medium-flexible'] .m3-app-bar-title {
-  font-size: var(--m3-type-headline-small-size);
-  font-weight: var(--m3-type-headline-small-weight);
-  line-height: var(--m3-type-headline-small-line-height);
-  letter-spacing: var(--m3-type-headline-small-tracking);
-  white-space: normal;
-}
-
-.m3-app-bar[data-variant='large-flexible'] .m3-app-bar-title {
   font-size: var(--m3-type-headline-medium-size);
   font-weight: var(--m3-type-headline-medium-weight);
   line-height: var(--m3-type-headline-medium-line-height);
   letter-spacing: var(--m3-type-headline-medium-tracking);
   white-space: normal;
+}
+
+.m3-app-bar[data-variant='medium-flexible'] .m3-app-bar-subtitle {
+  font-size: var(--m3-type-label-large-size);
+  font-weight: var(--m3-type-label-large-weight);
+  line-height: var(--m3-type-label-large-line-height);
+  letter-spacing: var(--m3-type-label-large-tracking);
+}
+
+.m3-app-bar[data-variant='large-flexible'] .m3-app-bar-title {
+  font-size: var(--m3-type-display-small-size);
+  font-weight: var(--m3-type-display-small-weight);
+  line-height: var(--m3-type-display-small-line-height);
+  letter-spacing: var(--m3-type-display-small-tracking);
+  white-space: normal;
+}
+
+.m3-app-bar[data-variant='large-flexible'] .m3-app-bar-subtitle {
+  font-size: var(--m3-type-title-medium-size);
+  font-weight: var(--m3-type-title-medium-weight);
+  line-height: var(--m3-type-title-medium-line-height);
+  letter-spacing: var(--m3-type-title-medium-tracking);
 }
 
 .m3-nav-spacer {
