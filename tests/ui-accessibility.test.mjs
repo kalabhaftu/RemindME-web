@@ -17,7 +17,7 @@ import { M3IconChoiceGroup } from "../src/components/ui/M3IconChoiceGroup.tsx";
 import { CustomCheckbox } from "../src/components/forms/CustomCheckbox.tsx";
 import { mergeDateFieldDescriptionIds, resolveDateFieldDescriptionText } from "../src/lib/date-field-description.ts";
 import { validatePersonForm } from "../src/lib/people-form-validation.ts";
-import { getSafeInternalRedirectPath } from "../src/lib/auth-redirect.ts";
+import { getAuthenticatedLoginRedirectUrl, getLoginRedirectUrl, getSafeInternalRedirectPath } from "../src/lib/auth-redirect.ts";
 import { GENDER_LABELS, RELATIONSHIP_LABELS, ZODIAC_META } from "../src/lib/constants.ts";
 
 const splitButtonCss = readFileSync(new URL("../src/components/ui/SplitButton.module.css", import.meta.url), "utf8");
@@ -33,6 +33,7 @@ const notificationPrefsSource = readFileSync(new URL("../src/components/forms/No
 const notificationsClientSource = readFileSync(new URL("../src/app/notifications/NotificationsClient.tsx", import.meta.url), "utf8");
 const mobileAppHintSource = readFileSync(new URL("../src/components/MobileAppHint.tsx", import.meta.url), "utf8");
 const loginSource = readFileSync(new URL("../src/app/login/page.tsx", import.meta.url), "utf8");
+const authMiddlewareSource = readFileSync(new URL("../src/utils/supabase/middleware.ts", import.meta.url), "utf8");
 const searchSource = readFileSync(new URL("../src/app/search/page.tsx", import.meta.url), "utf8");
 const taskNewSource = readFileSync(new URL("../src/app/tasks/new/page.tsx", import.meta.url), "utf8");
 const taskEditSource = readFileSync(new URL("../src/app/tasks/[id]/edit/page.tsx", import.meta.url), "utf8");
@@ -496,8 +497,17 @@ test("post-auth redirects stay within the app and survive all login methods", ()
   assert.equal(getSafeInternalRedirectPath("/\\\\attacker.example/path"), "/");
   assert.equal(getSafeInternalRedirectPath("https://attacker.example/path"), "/");
   assert.equal(getSafeInternalRedirectPath(null), "/");
+  const protectedRequest = new URL("https://remindme.example/people/person-1/edit?tab=details");
+  const loginRedirect = getLoginRedirectUrl(protectedRequest);
+  assert.equal(loginRedirect.pathname, "/login");
+  assert.equal(loginRedirect.searchParams.get("next"), "/people/person-1/edit?tab=details");
+  assert.equal(getAuthenticatedLoginRedirectUrl(loginRedirect).href, protectedRequest.href);
+  const hostileLoginRequest = new URL("https://remindme.example/login?next=https%3A%2F%2Fattacker.example");
+  assert.equal(getAuthenticatedLoginRedirectUrl(hostileLoginRequest).href, "https://remindme.example/");
   assert.match(loginSource, /router\.push\(nextPath\)/);
   assert.equal((loginSource.match(/auth\/callback\?next=\$\{encodeURIComponent\(nextPath\)\}/g) ?? []).length, 3);
+  assert.match(authMiddlewareSource, /getLoginRedirectUrl\(request\.nextUrl\)/);
+  assert.match(authMiddlewareSource, /getAuthenticatedLoginRedirectUrl\(request\.nextUrl\)/);
 });
 
 test("compact create menu moves focus on open and lets Tab leave", () => {

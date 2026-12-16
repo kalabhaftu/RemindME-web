@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { getAuthenticatedLoginRedirectUrl, getLoginRedirectUrl } from '@/lib/auth-redirect'
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -32,8 +33,11 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   if (user && request.nextUrl.pathname.startsWith('/login')) {
+    const destination = getAuthenticatedLoginRedirectUrl(request.nextUrl)
     const url = request.nextUrl.clone()
-    url.pathname = '/'
+    url.pathname = destination.pathname
+    url.search = destination.search
+    url.hash = destination.hash
     const redirectResponse = NextResponse.redirect(url)
     supabaseResponse.cookies.getAll().forEach((c) => {
       redirectResponse.cookies.set(c.name, c.value, c)
@@ -49,8 +53,11 @@ export async function updateSession(request: NextRequest) {
     !request.nextUrl.pathname.startsWith('/privacy') &&
     !request.nextUrl.pathname.startsWith('/api')
   ) {
+    const destination = getLoginRedirectUrl(request.nextUrl)
     const url = request.nextUrl.clone()
-    url.pathname = '/login'
+    url.pathname = destination.pathname
+    url.search = destination.search
+    url.hash = destination.hash
     const redirectResponse = NextResponse.redirect(url)
     supabaseResponse.cookies.getAll().forEach((c) => {
       redirectResponse.cookies.set(c.name, c.value, c)
