@@ -10,6 +10,7 @@ import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 import { M3List } from '@/components/ui/List'
 import { M3IconButton } from '@/components/ui/Button'
 import { M3Button } from '@/components/ui/Button'
+import { M3TextField } from '@/components/ui/M3TextField'
 
 export function TasksTable({
   items,
@@ -43,19 +44,17 @@ export function TasksTable({
 
   return (
     <section className="space-y-5" aria-label="Task reminders">
-      <label className="m3-card grid max-w-xl gap-1.5 p-4 m3-type-label-large text-on-surface-variant">
-        <span>Search tasks</span>
-        <span className="relative block">
-          <MaterialSymbol name="search" size={20} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant" />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Task name"
-            className="m3-field w-full ps-10 pe-3"
-          />
-        </span>
-      </label>
+      <div className="m3-card max-w-xl p-4">
+        <M3TextField
+          id="tasks-search"
+          label="Search tasks"
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Task name"
+          leadingIcon={<MaterialSymbol name="search" size={20} />}
+        />
+      </div>
 
       {rows.length === 0 ? (
         <div className="m3-card m3-empty-state" role="status">

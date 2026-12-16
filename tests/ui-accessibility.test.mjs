@@ -933,12 +933,15 @@ test("holiday navigation uses the event symbol rather than the gift symbol", () 
 });
 
 test("category list search controls use the shared M3 field treatment", () => {
-  for (const [name, source] of [
-    ["people", readFileSync(new URL("../src/components/people/PeopleTable.tsx", import.meta.url), "utf8")],
-    ["subscriptions", readFileSync(new URL("../src/components/subscriptions/SubscriptionsTable.tsx", import.meta.url), "utf8")],
-    ["tasks", readFileSync(new URL("../src/components/tasks/TasksTable.tsx", import.meta.url), "utf8")],
+  for (const [name, id, label, source] of [
+    ["people", "people-search", "Search people", readFileSync(new URL("../src/components/people/PeopleTable.tsx", import.meta.url), "utf8")],
+    ["subscriptions", "subscriptions-search", "Search subscriptions", readFileSync(new URL("../src/components/subscriptions/SubscriptionsTable.tsx", import.meta.url), "utf8")],
+    ["tasks", "tasks-search", "Search tasks", readFileSync(new URL("../src/components/tasks/TasksTable.tsx", import.meta.url), "utf8")],
   ]) {
-    assert.match(source, /<input[\s\S]*?type="search"[\s\S]*?className="m3-field w-full ps-10 pe-3"/, `${name} search should use the shared M3 field tokens and icon inset`);
+    assert.match(source, /<M3TextField[\s\S]*?type="search"/, `${name} search should use the shared M3 text field`);
+    assert.match(source, new RegExp(`id="${id}"`));
+    assert.match(source, new RegExp(`label="${label}"`));
+    assert.match(source, /leadingIcon=\{/);
   }
 });
 

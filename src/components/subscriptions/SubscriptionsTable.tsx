@@ -8,6 +8,7 @@ import { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
 import { M3List, M3ListItemLink } from '@/components/ui/List'
 import { M3Button } from '@/components/ui/Button'
+import { M3TextField } from '@/components/ui/M3TextField'
 
 function daysUntilRenewal(dateStr: string, now: Date): number {
   const today = startOfDay(now)
@@ -51,19 +52,17 @@ export function SubscriptionsTable({ items, now }: { items: ReminderItemWithDeta
 
   return (
     <section className="space-y-5" aria-label="Subscriptions list">
-      <label className="m3-card grid max-w-xl gap-1.5 p-4 m3-type-label-large text-on-surface-variant">
-        <span>Search subscriptions</span>
-        <span className="relative block">
-          <Search size={18} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Service name"
-            className="m3-field w-full ps-10 pe-3"
-          />
-        </span>
-      </label>
+      <div className="m3-card max-w-xl p-4">
+        <M3TextField
+          id="subscriptions-search"
+          label="Search subscriptions"
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Service name"
+          leadingIcon={<Search size={18} />}
+        />
+      </div>
 
       {rows.length === 0 ? (
         <div className="m3-card m3-empty-state" role="status">

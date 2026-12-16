@@ -12,6 +12,7 @@ import { GENDER_LABELS, GENDER_OPTIONS, RELATIONSHIP_LABELS, ZODIAC_META, SortOp
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
 import { M3List, M3ListItemLink } from '@/components/ui/List'
 import { M3Button } from '@/components/ui/Button'
+import { M3TextField } from '@/components/ui/M3TextField'
 
 type PersonRow = {
   id: string
@@ -109,19 +110,15 @@ export function PeopleTable({ items, now }: { items: ReminderItemWithDetails[]; 
   return (
     <section className="space-y-5" aria-label="People list">
       <div className="m3-card grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1.5fr)_minmax(12rem,1fr)_minmax(10rem,1fr)_minmax(13rem,1fr)] xl:items-end">
-        <label className="grid gap-1.5 m3-type-label-large text-on-surface-variant">
-          <span>Search people</span>
-          <span className="relative block">
-            <Search size={18} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Name"
-              className="m3-field w-full ps-10 pe-3"
-            />
-          </span>
-        </label>
+        <M3TextField
+          id="people-search"
+          label="Search people"
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Name"
+          leadingIcon={<Search size={18} />}
+        />
 
         <M3MenuSelectField
           label="Relationship"
