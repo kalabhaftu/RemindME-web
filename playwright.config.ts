@@ -16,7 +16,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev -- --hostname 0.0.0.0 --port 3020',
     url: `${baseURL}/login`,
-    reuseExistingServer: false,
+    reuseExistingServer: process.env.PLAYWRIGHT_REUSE_EXISTING_SERVER === '1',
     timeout: 120_000,
   },
 })

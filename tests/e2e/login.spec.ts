@@ -1,12 +1,38 @@
 import { expect, test } from '@playwright/test'
 
-test('unauthenticated protected deep links keep a safe post-login destination', async ({ page }) => {
-  await page.goto('/people?sort=name')
+test('signed-out users are redirected from every protected route with the requested path preserved', async ({ page }) => {
+  const protectedRoutes = [
+    '/',
+    '/settings',
+    '/settings/appearance',
+    '/people',
+    '/people/new',
+    '/people/00000000-0000-4000-8000-000000000001',
+    '/people/00000000-0000-4000-8000-000000000001/edit',
+    '/subscriptions',
+    '/subscriptions/new',
+    '/subscriptions/00000000-0000-4000-8000-000000000001',
+    '/subscriptions/00000000-0000-4000-8000-000000000001/edit',
+    '/tasks',
+    '/tasks/new',
+    '/tasks/00000000-0000-4000-8000-000000000001',
+    '/tasks/00000000-0000-4000-8000-000000000001/edit',
+    '/holidays',
+    '/holidays/new',
+    '/holidays/00000000-0000-4000-8000-000000000001/edit',
+    '/templates',
+    '/notifications',
+    '/search?query=tea',
+  ]
 
-  await expect(page).toHaveURL(/\/login\?/)
-  const loginUrl = new URL(page.url())
-  expect(loginUrl.searchParams.get('next')).toBe('/people?sort=name')
-  await expect(page.getByRole('heading', { name: 'Welcome to RemindME' })).toBeVisible()
+  for (const destination of protectedRoutes) {
+    await page.goto(destination)
+
+    await expect(page).toHaveURL(/\/login\?/)
+    const loginUrl = new URL(page.url())
+    expect(loginUrl.searchParams.get('next'), `redirect destination for ${destination}`).toBe(destination)
+    await expect(page.getByRole('heading', { name: 'Welcome to RemindME' })).toBeVisible()
+  }
 })
 
 test('public policy pages remain readable without horizontal overflow', async ({ page }) => {

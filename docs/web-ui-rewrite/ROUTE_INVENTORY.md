@@ -1,6 +1,6 @@
 # Web Route Inventory
 
-Source snapshot: baseline `preview` at `46a4aad`, rewrite code reviewed through `f868239` on 2026-12-17. The rewrite has 24 page files; `preview` has 23 and the archived previous `main` UI has 22. Every previous page path is still present. `/settings/appearance` and `/holidays/[id]/edit` are additional page routes. Source inventory only; this does not verify route rendering.
+Source snapshot: baseline `preview` at `46a4aad`, rewrite code through `14bf5c6` on 2026-12-17. The rewrite has 24 page files; `preview` has 23 and the archived previous `main` UI has 22. Every previous page path is still present. `/settings/appearance` and `/holidays/[id]/edit` are additional page routes. A signed-out browser run confirms all 21 protected paths listed below redirect to login and preserve their requested same-origin destination; this is route-gate evidence only, not a rendered authenticated-route check.
 
 | Route | Main behavior |
 |---|---|
@@ -21,7 +21,7 @@ Source snapshot: baseline `preview` at `46a4aad`, rewrite code reviewed through 
 | /tasks/new | Icon/due time/recurrence/notes/preferences |
 | /tasks/[id] | Detail/edit/delete |
 | /tasks/[id]/edit | Edit task/recurrence |
-| /holidays | Public holiday browser and custom-event link |
+| /holidays | Authenticated holiday browser for the public holiday feed and custom events |
 | /holidays/new | Custom yearly reminder |
 | /holidays/[id]/edit | Edit custom event and notification preferences |
 | /templates | Create/apply/delete templates |
