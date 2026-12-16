@@ -44,6 +44,7 @@ const settingsSource = readFileSync(new URL("../src/app/settings/page.tsx", impo
 const disclosureSource = readFileSync(new URL("../src/components/ui/M3Disclosure.tsx", import.meta.url), "utf8");
 const templatesSource = readFileSync(new URL("../src/app/templates/page.tsx", import.meta.url), "utf8");
 const notificationsSource = readFileSync(new URL("../src/app/notifications/NotificationsClient.tsx", import.meta.url), "utf8");
+const masterDetailSource = readFileSync(new URL("../src/components/ui/M3MasterDetail.tsx", import.meta.url), "utf8");
 const newHolidaySource = readFileSync(new URL("../src/app/holidays/new/page.tsx", import.meta.url), "utf8");
 const personCreateSource = readFileSync(new URL("../src/app/people/new/page.tsx", import.meta.url), "utf8");
 const subscriptionCreateSource = readFileSync(new URL("../src/app/subscriptions/new/page.tsx", import.meta.url), "utf8");
@@ -1230,6 +1231,8 @@ test("expanded detail routes expose a searchable selected master list", () => {
   assert.match(markup, /href="\/people\/person-2"/);
   assert.match(markup, /aria-current="page"/);
   assert.match(markup, /Noa details/);
+  assert.match(markup, /role="status" aria-live="polite" aria-atomic="true">2 people available<\/p>/);
+  assert.match(masterDetailSource, /query\.trim\(\)[\s\S]*?\$\{resultCountLabel\} found/);
   assert.match(appearanceCss, /\.m3-master-detail-items\s*\{[^}]*overflow-y:\s*auto/);
   assert.match(appearanceCss, /@container app-content \(min-width: 64rem\)\s*\{[\s\S]*?\.m3-master-detail\s*\{\s*display:\s*grid/);
 });

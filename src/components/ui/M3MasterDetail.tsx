@@ -33,6 +33,12 @@ export function M3MasterDetail({ category, items, selectedId, children }: M3Mast
     const normalizedQuery = query.trim().toLocaleLowerCase()
     return items.filter((item) => item.category === category && item.name.toLocaleLowerCase().includes(normalizedQuery))
   }, [category, items, query])
+  const resultNoun = category === 'person' ? 'person' : category
+  const resultPlural = category === 'person' ? 'people' : `${resultNoun}s`
+  const resultCountLabel = `${filteredItems.length} ${filteredItems.length === 1 ? resultNoun : resultPlural}`
+  const resultAnnouncement = query.trim()
+    ? `${resultCountLabel} found`
+    : `${resultCountLabel} available`
 
   return (
     <div className="m3-master-detail">
@@ -50,6 +56,7 @@ export function M3MasterDetail({ category, items, selectedId, children }: M3Mast
           leadingIcon={<MaterialSymbol name="search" size={20} />}
           wrapperClassName="m3-master-detail-search"
         />
+        <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{resultAnnouncement}</p>
         {filteredItems.length ? (
           <M3List className="m3-master-detail-items" aria-label={`${label} results`}>
             {filteredItems.map((item) => (
@@ -66,7 +73,7 @@ export function M3MasterDetail({ category, items, selectedId, children }: M3Mast
             ))}
           </M3List>
         ) : (
-          <p className="m3-type-body-medium text-on-surface-variant" role="status">No matching {label.toLocaleLowerCase()}.</p>
+          <p className="m3-type-body-medium text-on-surface-variant">No matching {label.toLocaleLowerCase()}.</p>
         )}
         <M3ButtonLink className="m3-master-detail-add" variant="tonal" href={`/${category === 'person' ? 'people' : category === 'subscription' ? 'subscriptions' : 'tasks'}/new`}>
           <MaterialSymbol name="add" size={20} ariaHidden="true" />
