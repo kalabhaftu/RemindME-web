@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test'
 
+test('unauthenticated protected deep links keep a safe post-login destination', async ({ page }) => {
+  await page.goto('/people?sort=name')
+
+  await expect(page).toHaveURL(/\/login\?/)
+  const loginUrl = new URL(page.url())
+  expect(loginUrl.searchParams.get('next')).toBe('/people?sort=name')
+  await expect(page.getByRole('heading', { name: 'Welcome to RemindME' })).toBeVisible()
+})
+
 test('login stays usable and contained at compact, tablet, and desktop widths', async ({ page }) => {
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 })

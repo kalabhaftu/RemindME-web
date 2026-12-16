@@ -1,6 +1,6 @@
 # Web Route Inventory
 
-Source snapshot: baseline `preview` at `46a4aad`, rewrite code reviewed through `bb24da7` on 2026-12-16. The rewrite has 24 page files; `preview` has 23 and the archived previous `main` UI has 22. Every previous page path is still present. `/settings/appearance` and `/holidays/[id]/edit` are additional page routes. Source inventory only; this does not verify route rendering.
+Source snapshot: baseline `preview` at `46a4aad`, rewrite code reviewed through `f868239` on 2026-12-17. The rewrite has 24 page files; `preview` has 23 and the archived previous `main` UI has 22. Every previous page path is still present. `/settings/appearance` and `/holidays/[id]/edit` are additional page routes. Source inventory only; this does not verify route rendering.
 
 | Route | Main behavior |
 |---|---|
