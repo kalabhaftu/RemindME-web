@@ -1,6 +1,6 @@
 'use client'
 
-import { M3SelectField } from '@/components/ui/M3SelectField'
+import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
 import { CustomCheckbox } from '@/components/forms/CustomCheckbox'
 
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
@@ -756,18 +756,13 @@ export default function SettingsPage() {
           <p className="m3-section-supporting">
             Used to resolve reminder times. Auto-detected from your browser.
           </p>
-          <label htmlFor="settings-timezone" className="grid gap-2 m3-type-label-large text-on-surface">
-            Timezone
-            <M3SelectField
-              id="settings-timezone"
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-            >
-              {Intl.supportedValuesOf('timeZone').map(tz => (
-                <option key={tz} value={tz}>{tz}</option>
-              ))}
-            </M3SelectField>
-          </label>
+          <M3MenuSelectField
+            id="settings-timezone"
+            label="Timezone"
+            value={timezone}
+            onValueChange={setTimezone}
+            options={Intl.supportedValuesOf('timeZone').map(timezone => ({ value: timezone, label: timezone }))}
+          />
           <M3Button
             onClick={handleSave}
             disabled={loading || loadingAccountSettings || accountSettingsError}
@@ -809,20 +804,19 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label htmlFor="default-lead-time" className="m3-type-label-large-emphasized grid gap-2 text-on-surface">
-                Default timing
-                <M3SelectField
-                  id="default-lead-time"
-                  value={defaultLeadTime}
-                  onChange={(e) => setDefaultLeadTime(e.target.value)}
-                >
-                  <option value="at_time">At time of event</option>
-                  <option value="morning_of">Morning of</option>
-                  <option value="noon_of">Noon of</option>
-                  <option value="evening_of">Evening of</option>
-                  <option value="custom">Custom Time</option>
-                </M3SelectField>
-              </label>
+              <M3MenuSelectField
+                id="default-lead-time"
+                label="Default timing"
+                value={defaultLeadTime}
+                onValueChange={setDefaultLeadTime}
+                options={[
+                  { value: 'at_time', label: 'At time of event' },
+                  { value: 'morning_of', label: 'Morning of' },
+                  { value: 'noon_of', label: 'Noon of' },
+                  { value: 'evening_of', label: 'Evening of' },
+                  { value: 'custom', label: 'Custom Time' },
+                ]}
+              />
               {defaultLeadTime === 'custom' && (
                 <div className="grid gap-2 m3-type-label-large text-on-surface">
                   <M3TimeField

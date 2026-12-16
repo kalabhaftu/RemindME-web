@@ -1,6 +1,6 @@
 'use client'
 
-import { M3SelectField } from '@/components/ui/M3SelectField'
+import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
 
 import { Suspense, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -140,31 +140,46 @@ function NewSubscriptionForm() {
                 <M3TextField id="subscription-amount" label="Amount" type="number" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)} />
               </div>
               <div>
-                <label htmlFor="subscription-currency" className="m3-type-label-large mb-2 block text-on-surface-variant">Currency</label>
-                <M3SelectField id="subscription-currency" value={billingCurrency} onChange={e => setBillingCurrency(e.target.value)}>
-                  <option value="USD">USD</option>
-                  <option value="EUR">EUR</option>
-                  <option value="GBP">GBP</option>
-                </M3SelectField>
+                <M3MenuSelectField
+                  id="subscription-currency"
+                  label="Currency"
+                  value={billingCurrency}
+                  onValueChange={setBillingCurrency}
+                  options={[
+                    { value: 'USD', label: 'USD' },
+                    { value: 'EUR', label: 'EUR' },
+                    { value: 'GBP', label: 'GBP' },
+                  ]}
+                />
               </div>
               <div className="m3-subscription-cycle">
-                <label htmlFor="subscription-cycle" className="m3-type-label-large mb-2 block text-on-surface-variant">Cycle</label>
-                <M3SelectField id="subscription-cycle" value={cycle} onChange={e => setCycle(e.target.value as 'weekly' | 'monthly' | 'yearly')}>
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
-                  <option value="yearly">Yearly</option>
-                </M3SelectField>
+                <M3MenuSelectField
+                  id="subscription-cycle"
+                  label="Cycle"
+                  value={cycle}
+                  onValueChange={value => setCycle(value as 'weekly' | 'monthly' | 'yearly')}
+                  options={[
+                    { value: 'weekly', label: 'Weekly' },
+                    { value: 'monthly', label: 'Monthly' },
+                    { value: 'yearly', label: 'Yearly' },
+                  ]}
+                />
               </div>
             </div>
 
             <div>
-              <label htmlFor="subscription-ends" className="m3-type-label-large mb-2 block text-on-surface-variant">Repeat for</label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <M3SelectField id="subscription-ends" value={ends} onChange={e => setEnds(e.target.value as typeof ends)}>
-                  <option value="never">Forever</option>
-                  <option value="after_occurrences">Number of renewals</option>
-                  <option value="on_date">Until date</option>
-                </M3SelectField>
+                <M3MenuSelectField
+                  id="subscription-ends"
+                  label="Repeat for"
+                  value={ends}
+                  onValueChange={value => setEnds(value as typeof ends)}
+                  options={[
+                    { value: 'never', label: 'Forever' },
+                    { value: 'after_occurrences', label: 'Number of renewals' },
+                    { value: 'on_date', label: 'Until date' },
+                  ]}
+                />
                 {ends === 'after_occurrences' && (
                   <M3TextField id="subscription-repeat-count" label="Number of renewals" type="number" min="1" value={endsValue} onChange={e => setEndsValue(e.target.value)} placeholder="Number of renewals" />
                 )}

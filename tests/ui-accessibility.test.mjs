@@ -10,7 +10,6 @@ import { M3BackLink } from "../src/components/ui/M3BackLink.tsx";
 import { RouteLoadError } from "../src/components/ui/RouteLoadError.tsx";
 import { M3Snackbar } from "../src/components/ui/M3Snackbar.tsx";
 import { M3Toolbar } from "../src/components/ui/Toolbar.tsx";
-import { M3SelectField } from "../src/components/ui/M3SelectField.tsx";
 import { M3ListItemButton, M3SelectableCardButton } from "../src/components/ui/List.tsx";
 import { M3MasterDetail } from "../src/components/ui/M3MasterDetail.tsx";
 import { M3IconChoiceGroup } from "../src/components/ui/M3IconChoiceGroup.tsx";
@@ -152,23 +151,16 @@ test("shared dialogs cap basic width and support a compact full-screen variant",
   assert.match(appearanceCss, /@media \(max-width: 599px\)[\s\S]*?\.m3-dialog-responsive/);
 });
 
-test("native select fields keep consistent Material typography, padding, and native semantics", () => {
-  const markup = renderToStaticMarkup(createElement(
-    M3SelectField,
-    { id: "category", value: "task", onChange() {} },
-    createElement("option", { value: "task" }, "Task"),
-  ));
+test("menu select uses the Expressive Material surface and preserves a named controlled value", () => {
+  const menuSelectSource = readFileSync(new URL("../src/components/ui/M3MenuSelectField.tsx", import.meta.url), "utf8");
+  assert.match(menuSelectSource, /from 'material\/react'/);
+  assert.match(menuSelectSource, /<Select[\s\S]*?label=\{label\}[\s\S]*?value=\{value\}[\s\S]*?popupSurface="expressive"/);
+  assert.match(menuSelectSource, /onChange=\{\(event\) => onValueChange\(event\.detail\.value \?\? ''\)\}/);
+  assert.match(menuSelectSource, /<SelectOption key=\{option\.value\} value=\{option\.value\} disabled=\{option\.disabled\}>/);
+  assert.match(appearanceCss, /\.m3-menu-select-field\s*\{\s*display:\s*block;\s*width:\s*100%;\s*min-width:\s*0;/);
 
-  assert.match(markup, /<select[^>]*id="category"/);
-  assert.match(markup, /class="[^"]*m3-type-body-large[^"]*appearance-none[^"]*px-4[^"]*py-3[^"]*pe-11/);
-  assert.match(markup, /<option value="task" selected="">Task<\/option>/);
-  assert.doesNotMatch(markup, /disabled:opacity-50/);
-  assert.match(markup, /class="[^"]*m3-select-chevron pointer-events-none/);
-  assert.match(appearanceCss, /\.m3-select-field-wrap:has\(\.m3-field:disabled\) \.m3-select-chevron\s*\{\s*color:\s*color-mix\(in srgb, var\(--m3-on-surface\) var\(--m3-opacity-disabled-content\), transparent\)/);
-
-  const selectRoutePaths = [
+  const selectCallsitePaths = [
     "../src/app/templates/page.tsx",
-    "../src/app/holidays/page.tsx",
     "../src/app/people/new/page.tsx",
     "../src/app/people/[id]/edit/page.tsx",
     "../src/app/tasks/new/page.tsx",
@@ -176,11 +168,13 @@ test("native select fields keep consistent Material typography, padding, and nat
     "../src/app/subscriptions/new/page.tsx",
     "../src/app/subscriptions/[id]/edit/page.tsx",
     "../src/app/settings/page.tsx",
+    "../src/app/holidays/page.tsx",
     "../src/components/people/PeopleTable.tsx",
+    "../src/components/forms/CustomSelect.tsx",
   ];
-  for (const path of selectRoutePaths) {
+  for (const path of selectCallsitePaths) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
-    assert.doesNotMatch(source, /<M3SelectField[\s\S]*?className="m3-field w-full [^"]*"/);
+    assert.doesNotMatch(source, /M3SelectField|<select\b/);
   }
 });
 
@@ -824,8 +818,8 @@ test("task edit exposes yearly recurrence already supported by task creation and
   const actionsSource = readFileSync(new URL("../src/app/actions/reminders.ts", import.meta.url), "utf8");
 
   assert.match(taskEditSource, /useState<'none' \| 'daily' \| 'weekly' \| 'monthly' \| 'yearly'>/);
-  assert.match(taskEditSource, /<option value="yearly">Yearly<\/option>/);
-  assert.match(taskCreateSource, /<option value="yearly">Yearly<\/option>/);
+  assert.match(taskEditSource, /\{ value: 'yearly', label: 'Yearly' \}/);
+  assert.match(taskCreateSource, /\{ value: 'yearly', label: 'Yearly' \}/);
   assert.match(actionsSource, /frequency: z\.enum\(\['none', 'daily', 'weekly', 'monthly', 'yearly', 'custom_days'\]\)/);
 });
 

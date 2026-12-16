@@ -161,10 +161,10 @@ export function NotificationPrefsForm({
             </div>
 
             <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-              <label htmlFor={whenId} className="grid min-w-0 gap-2 m3-type-label-large text-on-surface-variant">
-                <span>When</span>
+              <div className="grid min-w-0 gap-2">
                 <CustomSelect
                   id={whenId}
+                  label="When"
                   className="m3-notification-control"
                   disabled={!enabled}
                   value={leadTime}
@@ -178,7 +178,7 @@ export function NotificationPrefsForm({
                   })}
                   options={LEAD_TIME_OPTIONS as unknown as { value: string; label: string }[]}
                 />
-              </label>
+              </div>
 
               {enabled && leadTime === 'custom' && (
                 <div className="grid min-w-0 gap-2 m3-type-label-large text-on-surface-variant">
@@ -195,10 +195,10 @@ export function NotificationPrefsForm({
               )}
 
               {leadTime !== 'at_time' && leadTime !== 'custom' && (
-                <label htmlFor={offsetId} className="grid min-w-0 gap-2 m3-type-label-large text-on-surface-variant">
-                  <span>Advance notice</span>
+                <div className="grid min-w-0 gap-2">
                   <CustomSelect
                     id={offsetId}
+                    label="Advance notice"
                     className="m3-notification-control"
                     disabled={!enabled}
                     value={String(matrix[channel]?.offset_days ?? 0)}
@@ -208,7 +208,7 @@ export function NotificationPrefsForm({
                     })}
                     options={OFFSET_DAY_OPTIONS}
                   />
-                </label>
+                </div>
               )}
             </div>
           </section>

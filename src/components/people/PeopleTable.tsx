@@ -1,6 +1,6 @@
 'use client'
 
-import { M3SelectField } from '@/components/ui/M3SelectField'
+import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
 
 import { useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
@@ -123,28 +123,32 @@ export function PeopleTable({ items, now }: { items: ReminderItemWithDetails[]; 
           </span>
         </label>
 
-        <label className="grid gap-1.5 m3-type-label-large text-on-surface-variant">
-          <span>Relationship</span>
-          <M3SelectField value={filterRelationship} onChange={(event) => setFilterRelationship(event.target.value)}>
-            <option value="all">All relationships</option>
-            {Object.entries(RELATIONSHIP_LABELS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
-          </M3SelectField>
-        </label>
+        <M3MenuSelectField
+          label="Relationship"
+          value={filterRelationship}
+          onValueChange={setFilterRelationship}
+          options={[
+            { value: 'all', label: 'All relationships' },
+            ...Object.entries(RELATIONSHIP_LABELS).map(([value, relationship]) => ({ value, label: relationship.label })),
+          ]}
+        />
 
-        <label className="grid gap-1.5 m3-type-label-large text-on-surface-variant">
-          <span>Gender</span>
-          <M3SelectField value={filterGender} onChange={(event) => setFilterGender(event.target.value)}>
-            <option value="all">All genders</option>
-            {GENDER_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </M3SelectField>
-        </label>
+        <M3MenuSelectField
+          label="Gender"
+          value={filterGender}
+          onValueChange={setFilterGender}
+          options={[
+            { value: 'all', label: 'All genders' },
+            ...GENDER_OPTIONS.map((option) => ({ value: option.value, label: option.label })),
+          ]}
+        />
 
-        <label className="grid gap-1.5 m3-type-label-large text-on-surface-variant">
-          <span>Sort by</span>
-          <M3SelectField value={sort} onChange={(event) => setSort(event.target.value as SortOption)}>
-            {SORT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </M3SelectField>
-        </label>
+        <M3MenuSelectField
+          label="Sort by"
+          value={sort}
+          onValueChange={(value) => setSort(value as SortOption)}
+          options={SORT_OPTIONS.map(([value, label]) => ({ value, label }))}
+        />
       </div>
 
       {rows.length === 0 ? (

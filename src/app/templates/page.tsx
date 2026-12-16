@@ -1,6 +1,6 @@
 'use client'
 
-import { M3SelectField } from '@/components/ui/M3SelectField'
+import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
@@ -255,64 +255,58 @@ export default function TemplatesPage() {
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="e.g., Monthly Bills"
               />
-              <div>
-                <label htmlFor="template-category" className="m3-form-label">Category</label>
-                <M3SelectField
-                  id="template-category"
-                  value={newCategory}
-                  onChange={(e) => {
-                    const category = e.target.value
-                    setNewCategory(category)
-                    if (category === 'person' || category === 'custom_holiday') {
-                      setNewFrequency('yearly')
-                    } else if (category === 'subscription') {
-                      setNewFrequency((current) => current === 'weekly' || current === 'yearly' ? current : 'monthly')
-                    } else {
-                      setNewFrequency('none')
-                    }
-                  }}
-                >
-                  <option value="task">Task</option>
-                  <option value="person">Person</option>
-                  <option value="subscription">Subscription</option>
-                  <option value="custom_holiday">Event</option>
-                </M3SelectField>
-              </div>
+              <M3MenuSelectField
+                id="template-category"
+                label="Category"
+                value={newCategory}
+                onValueChange={(category) => {
+                  setNewCategory(category)
+                  if (category === 'person' || category === 'custom_holiday') {
+                    setNewFrequency('yearly')
+                  } else if (category === 'subscription') {
+                    setNewFrequency((current) => current === 'weekly' || current === 'yearly' ? current : 'monthly')
+                  } else {
+                    setNewFrequency('none')
+                  }
+                }}
+                options={[
+                  { value: 'task', label: 'Task' },
+                  { value: 'person', label: 'Person' },
+                  { value: 'subscription', label: 'Subscription' },
+                  { value: 'custom_holiday', label: 'Event' },
+                ]}
+              />
               {(newCategory === 'task' || newCategory === 'subscription') && <div className="grid gap-4 sm:grid-cols-2">
-                <label htmlFor="template-frequency" className="grid gap-2 m3-type-label-large text-on-surface">
-                  Repeat
-                  <M3SelectField
-                    id="template-frequency"
-                    value={newFrequency}
-                    onChange={(event) => {
-                      const frequency = event.target.value
-                      setNewFrequency(frequency)
-                    }}
-                  >
-                    {newCategory === 'task' && <option value="none">Once</option>}
-                    {newCategory === 'task' && <option value="daily">Daily</option>}
-                    {newCategory === 'task' && <option value="weekly">Weekly</option>}
-                    {newCategory === 'subscription' && <option value="weekly">Weekly</option>}
-                    {newCategory === 'task' && <option value="monthly">Monthly</option>}
-                    {newCategory === 'subscription' && <option value="monthly">Monthly</option>}
-                    {newCategory === 'task' && <option value="yearly">Yearly</option>}
-                    {newCategory === 'subscription' && <option value="yearly">Yearly</option>}
-                  </M3SelectField>
-                </label>
+                <M3MenuSelectField
+                  id="template-frequency"
+                  label="Repeat"
+                  value={newFrequency}
+                  onValueChange={setNewFrequency}
+                  options={newCategory === 'task'
+                    ? [
+                        { value: 'none', label: 'Once' },
+                        { value: 'daily', label: 'Daily' },
+                        { value: 'weekly', label: 'Weekly' },
+                        { value: 'monthly', label: 'Monthly' },
+                        { value: 'yearly', label: 'Yearly' },
+                      ]
+                    : [
+                        { value: 'weekly', label: 'Weekly' },
+                        { value: 'monthly', label: 'Monthly' },
+                        { value: 'yearly', label: 'Yearly' },
+                      ]}
+                />
                 {newFrequency !== 'none' && <p className="m3-dialog-description sm:col-span-2">
                   This template saves the repeat schedule. Choose a stop date or number of repeats after you use it.
                 </p>}
               </div>}
-              <label htmlFor="template-lead-time" className="grid gap-2 m3-type-label-large text-on-surface">
-                Default reminder timing
-                <M3SelectField
-                  id="template-lead-time"
-                  value={newLeadTime}
-                  onChange={(event) => setNewLeadTime(event.target.value)}
-                >
-                  {LEAD_TIME_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </M3SelectField>
-              </label>
+              <M3MenuSelectField
+                id="template-lead-time"
+                label="Default reminder timing"
+                value={newLeadTime}
+                onValueChange={setNewLeadTime}
+                options={LEAD_TIME_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+              />
               <fieldset className="grid gap-2 border-0 p-0">
                 <legend className="m3-type-label-large text-on-surface">Default notification channels</legend>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1">

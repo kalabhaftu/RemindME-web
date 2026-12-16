@@ -1,6 +1,6 @@
 'use client'
 
-import { M3SelectField } from '@/components/ui/M3SelectField'
+import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
 
 import { Suspense, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -125,23 +125,33 @@ function NewTaskForm() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="task-frequency" className="m3-type-label-large mb-2 block text-on-surface-variant">Repeat</label>
-                <M3SelectField id="task-frequency" value={frequency} onChange={e => setFrequency(e.target.value as typeof frequency)}>
-                  <option value="none">Once</option>
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
-                  <option value="yearly">Yearly</option>
-                </M3SelectField>
+                <M3MenuSelectField
+                  id="task-frequency"
+                  label="Repeat"
+                  value={frequency}
+                  onValueChange={value => setFrequency(value as typeof frequency)}
+                  options={[
+                    { value: 'none', label: 'Once' },
+                    { value: 'daily', label: 'Daily' },
+                    { value: 'weekly', label: 'Weekly' },
+                    { value: 'monthly', label: 'Monthly' },
+                    { value: 'yearly', label: 'Yearly' },
+                  ]}
+                />
               </div>
               {frequency !== 'none' && (
                 <div>
-                  <label htmlFor="task-ends" className="m3-type-label-large mb-2 block text-on-surface-variant">Ends</label>
-                  <M3SelectField id="task-ends" value={ends} onChange={e => setEnds(e.target.value as typeof ends)}>
-                    <option value="never">Forever</option>
-                    <option value="after_occurrences">After N times</option>
-                    <option value="on_date">On date</option>
-                  </M3SelectField>
+                  <M3MenuSelectField
+                    id="task-ends"
+                    label="Ends"
+                    value={ends}
+                    onValueChange={value => setEnds(value as typeof ends)}
+                    options={[
+                      { value: 'never', label: 'Forever' },
+                      { value: 'after_occurrences', label: 'After N times' },
+                      { value: 'on_date', label: 'On date' },
+                    ]}
+                  />
                 </div>
               )}
             </div>

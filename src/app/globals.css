@@ -1558,8 +1558,10 @@ textarea {
   box-shadow: none;
 }
 
-.m3-select-field-wrap:has(.m3-field:disabled) .m3-select-chevron {
-  color: color-mix(in srgb, var(--m3-on-surface) var(--m3-opacity-disabled-content), transparent);
+.m3-menu-select-field {
+  display: block;
+  width: 100%;
+  min-width: 0;
 }
 
 .m3-checkbox {

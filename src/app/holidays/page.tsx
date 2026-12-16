@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { M3SelectField } from '@/components/ui/M3SelectField'
+import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
@@ -243,18 +243,14 @@ export default function HolidaysPage() {
         </section>
       )}
 
-      <label htmlFor="holiday-country" className="grid w-full max-w-sm gap-2 m3-type-label-large text-on-surface-variant">
-        <span>Country</span>
-        <M3SelectField
-          id="holiday-country"
-          value={country}
-          onChange={e => setCountry(e.target.value)}
-        >
-          {countries.map(c => (
-            <option key={c.countryCode} value={c.countryCode}>{c.name}</option>
-          ))}
-        </M3SelectField>
-      </label>
+      <M3MenuSelectField
+        id="holiday-country"
+        label="Country"
+        className="w-full max-w-sm"
+        value={country}
+        onValueChange={setCountry}
+        options={countries.map(country => ({ value: country.countryCode, label: country.name }))}
+      />
 
       {actionError && <p className="m3-form-error" role="alert">{actionError}</p>}
 

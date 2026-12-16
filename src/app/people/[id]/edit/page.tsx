@@ -1,6 +1,6 @@
 'use client'
 
-import { M3SelectField } from '@/components/ui/M3SelectField'
+import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
@@ -236,23 +236,25 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
               onChange={value => { setBirthdate(value); if (isCompleteLocalDateTime(value)) setBirthdateFieldError('') }} />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="person-gender" className="m3-type-label-large mb-2 block text-on-surface-variant">Gender</label>
-                <M3SelectField id="person-gender" value={gender} onChange={e => setGender(e.target.value)}>
-                  {GENDER_OPTIONS.map(({ value, label }) => (
-                    <option key={value} value={value}>{label}</option>
-                  ))}
-                </M3SelectField>
+                <M3MenuSelectField
+                  id="person-gender"
+                  label="Gender"
+                  value={gender}
+                  onValueChange={setGender}
+                  options={GENDER_OPTIONS.map(({ value, label }) => ({ value, label }))}
+                />
               </div>
               <div>
-                <label htmlFor="person-relationship" className="m3-type-label-large mb-2 block text-on-surface-variant">Relationship</label>
-                <M3SelectField id="person-relationship" value={relationship} onChange={e => {
-                  setRelationship(e.target.value)
-                  if (e.target.value !== 'other') setCustomRelationshipFieldError('')
-                }}>
-                  {Object.entries(RELATIONSHIP_LABELS).map(([key, { label }]) => (
-                    <option key={key} value={key}>{label}</option>
-                  ))}
-                </M3SelectField>
+                <M3MenuSelectField
+                  id="person-relationship"
+                  label="Relationship"
+                  value={relationship}
+                  onValueChange={value => {
+                    setRelationship(value)
+                    if (value !== 'other') setCustomRelationshipFieldError('')
+                  }}
+                  options={Object.entries(RELATIONSHIP_LABELS).map(([value, { label }]) => ({ value, label }))}
+                />
               </div>
             </div>
 

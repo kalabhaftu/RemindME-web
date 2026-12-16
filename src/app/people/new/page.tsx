@@ -178,18 +178,18 @@ function NewPersonForm() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="person-gender" className="m3-type-label-large mb-2 block text-on-surface-variant">Gender</label>
                 <CustomSelect
                   id="person-gender"
+                  label="Gender"
                   value={gender}
                   onChange={setGender}
                   options={GENDER_OPTIONS.map(({ value, label }) => ({ value, label }))}
                 />
               </div>
               <div>
-                <label htmlFor="person-relationship" className="m3-type-label-large mb-2 block text-on-surface-variant">Relationship</label>
                 <CustomSelect
                   id="person-relationship"
+                  label="Relationship"
                   value={relationship}
                   onChange={value => {
                     setRelationship(value)

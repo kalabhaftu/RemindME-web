@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { M3SelectField } from '@/components/ui/M3SelectField'
+import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
 
 type Option = {
   value: string
@@ -10,10 +10,10 @@ type CustomSelectProps = {
   value: string
   onChange: (value: string) => void
   options: Option[]
+  label: string
   placeholder?: string
   className?: string
   id?: string
-  ariaLabel?: string
   disabled?: boolean
 }
 
@@ -21,10 +21,10 @@ export function CustomSelect({
   value,
   onChange,
   options,
+  label,
   placeholder,
   className = '',
   id,
-  ariaLabel,
   disabled = false,
 }: CustomSelectProps) {
   const generatedId = useId()
@@ -32,16 +32,17 @@ export function CustomSelect({
 
   return (
     <span className={`block ${className}`}>
-      <M3SelectField
+      <M3MenuSelectField
         id={controlId}
-        aria-label={ariaLabel}
+        label={label}
         value={value}
         disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {placeholder && <option value="" disabled>{placeholder}</option>}
-        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </M3SelectField>
+        onValueChange={onChange}
+        options={[
+          ...(placeholder ? [{ value: '', label: placeholder, disabled: true }] : []),
+          ...options,
+        ]}
+      />
     </span>
   )
 }
