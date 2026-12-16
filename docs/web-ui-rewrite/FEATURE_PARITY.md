@@ -2,7 +2,7 @@
 
 ## Scope and evidence rules
 
-Baseline: `preview` at `46a4aad`. Rewrite source reviewed through `3c88fe4` on 2026-12-16. This is a route/source audit, not a completion claim.
+Baseline: `preview` at `46a4aad`. Rewrite source reviewed through `bb24da7` on 2026-12-16. This is a route/source audit, not a completion claim.
 
 All 23 original App Router page routes remain at the same paths as preview. The new `/holidays/[id]/edit` route brings the current total to 24. Each row names the preview and current route/source; current line anchors refer to the worktree. Reminder server actions and API handlers have no diff against preview. Supabase session middleware has a narrow presentation-routing change: unauthenticated deep links retain a sanitized same-origin `next` path through login; it adds no backend/API contract or data operation.
 

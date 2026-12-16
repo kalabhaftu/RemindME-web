@@ -2,9 +2,9 @@
 
 ## Scope and evidence legend
 
-Verification refresh (2026-12-16, source `3c88fe4`): full `npm test` passes 151/151; type-check and a fresh 32-route production build pass. Playwright public-login checks most recently passed 5/5 on installed system Chrome but were not rerun in this refresh. The local 3020 production server returns 200 for `/login` and both local font assets. Authenticated route flows and assistive-technology behavior remain open.
+Verification refresh (2026-12-16, source `bb24da7`): full `npm test` passes 151/151 against `material@3.19.0`; type-check and a fresh 32-route production build pass. Playwright public-login checks most recently passed 5/5 on installed system Chrome but were not rerun in this refresh. The local 3020 production server returns 200 for `/login` and both local font assets. Authenticated route flows and assistive-technology behavior remain open.
 
-Compared with `preview` at `46a4aad`. Rewrite source snapshot reviewed through `3c88fe4` on 2026-12-16. All 23 original page routes remain; `/holidays/[id]/edit` is an additional page. Reminder actions and API handlers have no current diff against preview. Supabase session middleware has a narrow same-origin sanitized `next` redirect change; it adds no backend/API contract or data operation.
+Compared with `preview` at `46a4aad`. Rewrite source snapshot reviewed through `bb24da7` on 2026-12-16. All 23 original page routes remain; `/holidays/[id]/edit` is an additional page. Reminder actions and API handlers have no current diff against preview. Supabase session middleware has a narrow same-origin sanitized `next` redirect change; it adds no backend/API contract or data operation.
 
 Each row is explicitly SOURCE_ONLY, PROVIDER_API_VERIFIED, or RUNTIME_VERIFIED. SOURCE_ONLY means that specific current local route/operation was not run. Automated results in docs/web-ui-rewrite/TESTING.md do not make a route runtime-verified. RUNTIME_VERIFIED applies only to the named environment and action. Trace order is interaction → handler/validation → service/API → persistence/external boundary → feedback. Read-only production account settings were loaded and one settings save/reload was exercised; the previous values were restored after an early fallback-save race. No reminder record was created, edited, or deleted. Brandfetch live queries were read-only.
 
