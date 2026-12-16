@@ -5,6 +5,7 @@ import type { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { MaterialSymbol } from './MaterialSymbol'
 import { M3List, M3ListItemLink } from './List'
 import { M3ButtonLink } from './M3ButtonLink'
+import { M3TextField } from './M3TextField'
 
 type M3MasterDetailProps = {
   category: 'person' | 'subscription' | 'task'
@@ -40,10 +41,15 @@ export function M3MasterDetail({ category, items, selectedId, children }: M3Mast
           <h2 className="m3-type-title-large-emphasized">{label}</h2>
           <p className="m3-type-body-small text-on-surface-variant">{items.length} {items.length === 1 ? 'item' : 'items'}</p>
         </header>
-        <label className="m3-master-detail-search">
-          <span className="m3-type-label-large text-on-surface-variant">Search {label.toLocaleLowerCase()}</span>
-          <input className="m3-field" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
+        <M3TextField
+          id={`master-detail-search-${category}`}
+          label={`Search ${label.toLocaleLowerCase()}`}
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          leadingIcon={<MaterialSymbol name="search" size={20} />}
+          wrapperClassName="m3-master-detail-search"
+        />
         {filteredItems.length ? (
           <M3List className="m3-master-detail-items" aria-label={`${label} results`}>
             {filteredItems.map((item) => (

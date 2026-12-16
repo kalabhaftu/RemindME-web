@@ -1143,6 +1143,36 @@ test("M3 Expressive buttons morph to size-specific pressed corners and invert to
   assert.match(appearanceCss, /\.m3-icon-button\[data-size\]:active:not\(:disabled\)\s*\{\s*--m3-icon-button-shape:\s*var\(--m3-icon-button-pressed-shape\)/);
 });
 
+test("M3 Expressive button sizes use the complete generated typography roles", () => {
+  const roles = {
+    xs: "label-large",
+    s: "label-large",
+    m: "title-medium",
+    l: "headline-small",
+    xl: "headline-large",
+  };
+  const properties = [
+    ["size", "size"],
+    ["weight", "weight"],
+    ["line-height", "line-height"],
+    ["tracking", "tracking"],
+  ];
+  const baseButtonRule = appearanceCss.match(/\.m3-button\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(baseButtonRule, /font-size:\s*var\(--m3-button-type-size\)/);
+  assert.match(baseButtonRule, /font-weight:\s*var\(--m3-button-type-weight\)/);
+  assert.match(baseButtonRule, /line-height:\s*var\(--m3-button-type-line-height\)/);
+  assert.match(baseButtonRule, /letter-spacing:\s*var\(--m3-button-type-tracking\)/);
+
+  for (const [buttonSize, role] of Object.entries(roles)) {
+    const selector = new RegExp(`\\.m3-button\\[data-size="${buttonSize}"\\]\\s*\\{([^}]*)\\}`, "g");
+    const rule = [...appearanceCss.matchAll(selector)].map((match) => match[1]).find((body) => body.includes("--m3-button-type-size:")) ?? "";
+    assert.ok(rule, `missing typography rule for ${buttonSize}`);
+    for (const [property, tokenProperty] of properties) {
+      assert.match(rule, new RegExp(`--m3-button-type-${property}:\\s*var\\(--m3-type-${role}-${tokenProperty}\\)`));
+    }
+  }
+});
+
 test("connected M3 button groups keep width stable and round only the outer ends", () => {
   assert.match(appearanceCss, /\.m3-button-group-connected > \.m3-button-group-option\s*\{\s*flex-grow:\s*1;\s*border-radius:\s*var\(--m3-shape-corner-small\)/);
   assert.match(appearanceCss, /\.m3-button-group-connected > \.m3-button-group-option:first-child\s*\{\s*border-start-start-radius:\s*var\(--m3-shape-corner-full\);\s*border-end-start-radius:\s*var\(--m3-shape-corner-full\)/);
@@ -1192,7 +1222,8 @@ test("expanded detail routes expose a searchable selected master list", () => {
   }, createElement("h1", null, "Noa details")));
 
   assert.match(markup, /aria-label="People list"/);
-  assert.match(markup, />Search people</);
+  assert.match(markup, /<label[^>]*for="master-detail-search-person"[^>]*>Search people/);
+  assert.match(markup, /<input(?=[^>]*id="master-detail-search-person")(?=[^>]*type="search")[^>]*>/);
   assert.match(markup, /href="\/people\/person-2"/);
   assert.match(markup, /aria-current="page"/);
   assert.match(markup, /Noa details/);
