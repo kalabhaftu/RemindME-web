@@ -1,5 +1,5 @@
-import Link from 'next/link'
 import { ArrowLeft, Home, SearchX } from '@/components/ui/MaterialIcons'
+import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
 
 export default function NotFound() {
   return (
@@ -11,18 +11,19 @@ export default function NotFound() {
           The page or reminder you&apos;re looking for doesn&apos;t exist, may have been removed, or you don&apos;t have access.
         </p>
         <div className="m3-system-state-actions">
-          <Link
+          <M3ButtonLink
             href="/"
-            className="m3-button"
+            leadingIcon={<Home size={18} />}
           >
-            <Home size={18} aria-hidden="true" /> Home
-          </Link>
-          <Link
+            Home
+          </M3ButtonLink>
+          <M3ButtonLink
             href="/people"
-            className="m3-button m3-button-outlined"
+            variant="outlined"
+            leadingIcon={<ArrowLeft size={18} />}
           >
-            <ArrowLeft size={18} aria-hidden="true" /> View people
-          </Link>
+            View people
+          </M3ButtonLink>
         </div>
       </section>
     </main>

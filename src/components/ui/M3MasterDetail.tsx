@@ -1,10 +1,10 @@
 'use client'
 
 import { useMemo, useState, type ReactNode } from 'react'
-import Link from 'next/link'
 import type { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { MaterialSymbol } from './MaterialSymbol'
 import { M3List, M3ListItemLink } from './List'
+import { M3ButtonLink } from './M3ButtonLink'
 
 type M3MasterDetailProps = {
   category: 'person' | 'subscription' | 'task'
@@ -62,10 +62,10 @@ export function M3MasterDetail({ category, items, selectedId, children }: M3Mast
         ) : (
           <p className="m3-type-body-medium text-on-surface-variant" role="status">No matching {label.toLocaleLowerCase()}.</p>
         )}
-        <Link className="m3-button m3-button-tonal m3-master-detail-add" href={`/${category === 'person' ? 'people' : category === 'subscription' ? 'subscriptions' : 'tasks'}/new`}>
+        <M3ButtonLink className="m3-master-detail-add" variant="tonal" href={`/${category === 'person' ? 'people' : category === 'subscription' ? 'subscriptions' : 'tasks'}/new`}>
           <MaterialSymbol name="add" size={20} ariaHidden="true" />
           Add {category === 'person' ? 'person' : category}
-        </Link>
+        </M3ButtonLink>
       </aside>
       <section className="m3-master-detail-content" aria-label={`${label} details`}>
         {children}

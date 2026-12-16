@@ -1,11 +1,11 @@
 'use client'
 
-import Link from 'next/link'
 import { ReminderOccurrence } from '@/utils/computed-fields'
 import { getZodiacSign } from '@/utils/computed'
 import { getEditHref } from '@/lib/edit-links'
 import { M3List } from '@/components/ui/List'
 import { M3IconButton } from '@/components/ui/Button'
+import { M3IconButtonLink } from '@/components/ui/M3ButtonLink'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
 import { format, isToday, isTomorrow } from 'date-fns'
 import { CalendarClock, CheckCircle2, Edit2, X } from '@/components/ui/MaterialIcons'
@@ -75,9 +75,9 @@ export function SelectedDayPanel({ date, occurrences, onClose, onMarkDone }: Sel
                   </M3IconButton>
                 )}
                 {occurrence.status === 'completed-past' && <CheckCircle2 className="text-primary" size={19} aria-label="Completed" />}
-                <Link href={getEditHref(occurrence.item)} className="m3-icon-button" aria-label={`Edit ${occurrence.item.name}`}>
+                <M3IconButtonLink href={getEditHref(occurrence.item)} aria-label={`Edit ${occurrence.item.name}`}>
                   <Edit2 size={17} aria-hidden="true" />
-                </Link>
+                </M3IconButtonLink>
               </div>
             </li>
           ))}

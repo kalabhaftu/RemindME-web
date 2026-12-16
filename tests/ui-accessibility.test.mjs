@@ -7,6 +7,7 @@ import { CheckCircle2, Circle, Search } from "../src/components/ui/MaterialIcons
 import { Modal } from "../src/components/ui/Modal.tsx";
 import { M3TextField } from "../src/components/ui/M3TextField.tsx";
 import { M3BackLink } from "../src/components/ui/M3BackLink.tsx";
+import { M3ButtonLink, M3IconButtonLink } from "../src/components/ui/M3ButtonLink.tsx";
 import { RouteLoadError } from "../src/components/ui/RouteLoadError.tsx";
 import { M3Snackbar } from "../src/components/ui/M3Snackbar.tsx";
 import { M3Toolbar } from "../src/components/ui/Toolbar.tsx";
@@ -163,6 +164,8 @@ test("menu select uses the Expressive Material surface and preserves a named con
     "../src/app/templates/page.tsx",
     "../src/app/people/new/page.tsx",
     "../src/app/people/[id]/edit/page.tsx",
+    "../src/app/not-found.tsx",
+    "../src/app/error.tsx",
     "../src/app/tasks/new/page.tsx",
     "../src/app/tasks/[id]/edit/page.tsx",
     "../src/app/subscriptions/new/page.tsx",
@@ -736,7 +739,7 @@ test("saved-holiday load failures have a retry path and cannot appear as an empt
 test("saved custom holidays link directly to their editor with an accessible M3 action", () => {
   assert.match(holidaysSource, /href=\{`\/holidays\/\$\{s\.id\}\/edit`\}/);
   assert.match(holidaysSource, /aria-label=\{`Edit \$\{s\.name\} holiday reminder`\}/);
-  assert.match(holidaysSource, /className="m3-button m3-button-text shrink-0"\s*data-size="xs"[\s\S]*?Edit/);
+  assert.match(holidaysSource, /<M3ButtonLink[\s\S]*?variant="text"[\s\S]*?size="xs"[\s\S]*?className="shrink-0"[\s\S]*?Edit/);
 });
 
 test("expressive emphasized typography uses role-specific M3 weights and tracking", () => {
@@ -947,6 +950,36 @@ test("small icon actions keep the shared 48px hit target", () => {
   assert.match(appearanceCss, /\.m3-icon-button\s*\{[\s\S]*?width:\s*max\(var\(--m3-target-min\), var\(--m3-icon-button-width\)\);[\s\S]*?height:\s*max\(var\(--m3-target-min\), var\(--m3-icon-button-height\)\);/);
 });
 
+test("navigation actions share M3 button-link primitives without replacing link semantics", () => {
+  const buttonMarkup = renderToStaticMarkup(createElement(M3ButtonLink, { href: "/people/new", variant: "tonal", size: "s", className: "route-action" }, "Add person"));
+  const iconMarkup = renderToStaticMarkup(createElement(M3IconButtonLink, { href: "/search", "aria-label": "Search reminders" }, "search-icon"));
+  const actionLinkPaths = [
+    "../src/components/AppShell.tsx",
+    "../src/components/UpcomingPanel.tsx",
+    "../src/components/SelectedDayPanel.tsx",
+    "../src/components/LegalDocument.tsx",
+    "../src/components/ui/M3MasterDetail.tsx",
+    "../src/components/ui/SplitButton.tsx",
+    "../src/app/DashboardClient.tsx",
+    "../src/app/holidays/page.tsx",
+    "../src/app/settings/page.tsx",
+    "../src/app/people/[id]/PersonDetailClient.tsx",
+    "../src/app/people/[id]/edit/page.tsx",
+    "../src/app/subscriptions/[id]/SubscriptionDetailClient.tsx",
+    "../src/app/tasks/[id]/TaskDetailClient.tsx",
+    "../src/app/error.tsx",
+    "../src/app/not-found.tsx",
+  ];
+
+  assert.match(buttonMarkup, /<a[^>]*data-size="s"[^>]*class="m3-button m3-button-tonal route-action"[^>]*href="\/people\/new"[^>]*>Add person<\/a>/);
+  assert.match(iconMarkup, /<a[^>]*aria-label="Search reminders"[^>]*class="m3-icon-button"[^>]*href="\/search"/);
+  assert.match(iconMarkup, /<span aria-hidden="true" class="m3-icon-button-content inline-grid place-items-center">search-icon<\/span>/);
+  for (const path of actionLinkPaths) {
+    const source = readFileSync(new URL(path, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /<(?:Link|a)\b[^>]*className="[^"]*m3-(?:icon-)?button/);
+  }
+});
+
 test("back navigation uses the shared M3 text button and a 48px target", () => {
   const markup = renderToStaticMarkup(createElement(M3BackLink, { href: "/people" }, "Back to People"));
   const routeErrorMarkup = renderToStaticMarkup(createElement(RouteLoadError, { title: "Could not load", backHref: "/tasks" }));
@@ -971,7 +1004,7 @@ test("back navigation uses the shared M3 text button and a 48px target", () => {
   assert.match(markup, /aria-hidden="true"/);
   assert.match(routeErrorMarkup, /href="\/tasks"/);
   assert.match(routeErrorMarkup, />Back<\/a>/);
-  assert.match(backLinkSource, /m3-button m3-button-text/);
+  assert.match(backLinkSource, /<M3ButtonLink[\s\S]*?variant="text"[\s\S]*?leadingIcon=/);
   assert.match(appearanceCss, /--m3-target-min:\s*3rem/);
   assert.match(appearanceCss, /--m3-button-height-s:\s*2\.5rem/);
   assert.match(appearanceCss, /--m3-button-target-inset-s:\s*0\.25rem/);

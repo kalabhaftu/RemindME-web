@@ -10,6 +10,7 @@ import { M3IconButton } from '@/components/ui/Button'
 import { M3SplitButton, type M3SplitButtonAction } from '@/components/ui/SplitButton'
 import { M3Toolbar } from '@/components/ui/Toolbar'
 import { M3AppBar } from '@/components/ui/M3AppBar'
+import { M3IconButtonLink } from '@/components/ui/M3ButtonLink'
 
 const BASE_NAV_ITEMS = [
   { href: '/', label: 'Home', icon: 'home' },
@@ -155,12 +156,12 @@ export function AppShell({
           )}
           actions={(
             <M3Toolbar className="m3-top-actions" aria-label="Application actions">
-            <Link className="m3-icon-button m3-search-action" href="/search" aria-label="Search reminders" title="Search">
+            <M3IconButtonLink className="m3-search-action" href="/search" aria-label="Search reminders" title="Search">
               <MaterialSymbol name="search" size={24} />
-            </Link>
-            <Link className="m3-icon-button m3-desktop-utility" href="/notifications" aria-label="Notifications" title="Notifications">
+            </M3IconButtonLink>
+            <M3IconButtonLink className="m3-desktop-utility" href="/notifications" aria-label="Notifications" title="Notifications">
               <MaterialSymbol name="notifications" size={24} />
-            </Link>
+            </M3IconButtonLink>
             <div className="m3-action-slot">{action}</div>
             <div className="m3-overflow-anchor" ref={menuRef}>
               <M3IconButton

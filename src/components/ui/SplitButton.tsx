@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
 import styles from './SplitButton.module.css'
 
 type M3SplitButtonLinkAction = {
@@ -123,9 +124,9 @@ export function M3SplitButton({
   )
 
   const renderPrimary = () => primaryAction.kind === 'link' ? (
-    <Link href={primaryAction.href} className={`m3-button ${styles.primary}`} aria-label={primaryAction.label}>
+    <M3ButtonLink href={primaryAction.href} className={styles.primary} aria-label={primaryAction.label}>
       {renderContent(primaryAction, styles.primaryLabel)}
-    </Link>
+    </M3ButtonLink>
   ) : (
     <button type="button" className={`m3-button ${styles.primary}`} onClick={primaryAction.onSelect} disabled={primaryAction.disabled}>
       {renderContent(primaryAction, styles.primaryLabel)}

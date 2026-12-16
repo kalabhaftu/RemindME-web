@@ -9,6 +9,23 @@ test('unauthenticated protected deep links keep a safe post-login destination', 
   await expect(page.getByRole('heading', { name: 'Welcome to RemindME' })).toBeVisible()
 })
 
+test('public policy pages remain readable without horizontal overflow', async ({ page }) => {
+  const policies = [
+    { path: '/terms', title: 'Terms of Service' },
+    { path: '/privacy', title: 'Privacy Policy' },
+  ]
+
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const policy of policies) {
+      await page.goto(policy.path)
+      await expect(page.getByRole('heading', { level: 1, name: policy.title })).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await expect(page.getByText('draft for review', { exact: false }).first()).toBeVisible()
+    }
+  }
+})
+
 test('login stays usable and contained at compact, tablet, and desktop widths', async ({ page }) => {
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 })

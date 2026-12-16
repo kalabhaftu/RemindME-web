@@ -4,6 +4,9 @@ import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, type Butto
 import { cn } from '@/lib/cn'
 import { MOTION_SPRINGS, PhysicsSpring, type MotionScheme } from '@/lib/design/motion'
 import { useMotionPreference } from '@/lib/design/use-motion-preference'
+import { M3_BUTTON_VARIANT_CLASS, type M3ButtonShape, type M3ButtonSize, type M3ButtonToggleVariant, type M3ButtonVariant } from './button-variants'
+
+export type { M3ButtonShape, M3ButtonSize, M3ButtonToggleVariant, M3ButtonVariant } from './button-variants'
 
 type ShapeSpringKind = 'button' | 'icon-button'
 
@@ -197,10 +200,6 @@ function useButtonShapeSpring(
   }, [elementRef, kind, reduced, scheme])
 }
 
-export type M3ButtonVariant = 'elevated' | 'filled' | 'tonal' | 'outlined' | 'text' | 'danger'
-export type M3ButtonToggleVariant = 'elevated' | 'filled' | 'tonal' | 'outlined'
-export type M3ButtonSize = 'xs' | 's' | 'm' | 'l' | 'xl'
-export type M3ButtonShape = 'round' | 'square'
 export interface M3ButtonToggleState {
   pressed: boolean
   onPressedChange: (pressed: boolean) => void
@@ -220,15 +219,6 @@ export type M3ButtonProps = M3ButtonBaseProps & (
   | { variant?: M3ButtonToggleVariant; toggle?: M3ButtonToggleState; 'aria-pressed'?: boolean }
 )
 
-const variantClass: Record<M3ButtonVariant, string> = {
-  elevated: 'm3-button-elevated',
-  filled: '',
-  tonal: 'm3-button-tonal',
-  outlined: 'm3-button-outlined',
-  text: 'm3-button-text',
-  danger: 'm3-button-danger',
-}
-
 export const M3Button = forwardRef<HTMLButtonElement, M3ButtonProps>(function M3Button(
   { variant = 'filled', size = 's', shape = 'round', toggle, onClick, 'aria-pressed': ariaPressed, leadingIcon, trailingIcon, className, type = 'button', children, ...props },
   ref,
@@ -247,7 +237,7 @@ export const M3Button = forwardRef<HTMLButtonElement, M3ButtonProps>(function M3
   }
 
   return (
-    <button ref={setElementRef} type={type} data-size={size} data-shape={shape} data-toggle={toggle || ariaPressed !== undefined ? 'true' : undefined} aria-pressed={toggle?.pressed ?? ariaPressed} onClick={handleClick} className={cn('m3-button', variantClass[variant], className)} {...props}>
+    <button ref={setElementRef} type={type} data-size={size} data-shape={shape} data-toggle={toggle || ariaPressed !== undefined ? 'true' : undefined} aria-pressed={toggle?.pressed ?? ariaPressed} onClick={handleClick} className={cn('m3-button', M3_BUTTON_VARIANT_CLASS[variant], className)} {...props}>
       {leadingIcon && <span aria-hidden="true" className="m3-button-icon inline-grid place-items-center">{leadingIcon}</span>}
       {children}
       {trailingIcon && <span aria-hidden="true" className="m3-button-icon inline-grid place-items-center">{trailingIcon}</span>}

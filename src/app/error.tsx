@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import Link from 'next/link'
 import { RefreshCw, Home, AlertCircle } from '@/components/ui/MaterialIcons'
 import { M3Button } from '@/components/ui/Button'
+import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
 
 export default function ErrorBoundary({
   error,
@@ -54,12 +54,13 @@ export default function ErrorBoundary({
           >
             <RefreshCw size={18} aria-hidden="true" /> Try again
           </M3Button>
-          <Link
+          <M3ButtonLink
             href="/"
-            className="m3-button m3-button-outlined"
+            variant="outlined"
+            leadingIcon={<Home size={18} />}
           >
-            <Home size={18} aria-hidden="true" /> Home
-          </Link>
+            Home
+          </M3ButtonLink>
         </div>
       </section>
     </main>

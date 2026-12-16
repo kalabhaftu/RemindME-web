@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Trash2, CheckCircle2, Calendar, AlertTriangle } from '@/components/ui/MaterialIcons'
 import { M3BackLink } from '@/components/ui/M3BackLink'
@@ -12,6 +11,7 @@ import { ReminderItemWithDetails, deleteReminder } from '@/app/actions/reminders
 import { DynamicIcon } from '@/components/DynamicIcon'
 import { M3MasterDetail } from '@/components/ui/M3MasterDetail'
 import { M3Button, M3IconButton } from '@/components/ui/Button'
+import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
 
 export function TaskDetailClient({ item, items }: { item: ReminderItemWithDetails; items: ReminderItemWithDetails[] }) {
   const router = useRouter()
@@ -55,9 +55,9 @@ export function TaskDetailClient({ item, items }: { item: ReminderItemWithDetail
               </div>
             </div>
             <div className="flex items-center gap-2 self-end sm:self-auto">
-              <Link href={`/tasks/${item.id}/edit`} className="m3-button m3-button-outlined">
+              <M3ButtonLink href={`/tasks/${item.id}/edit`} variant="outlined">
                 Edit
-              </Link>
+              </M3ButtonLink>
               <M3IconButton type="button" onClick={() => setIsDeleting(true)} className="text-error" aria-label={`Delete ${item.name}`} title="Delete">
                 <Trash2 size={18} />
               </M3IconButton>

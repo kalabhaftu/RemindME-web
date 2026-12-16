@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
@@ -13,6 +12,7 @@ import { useRouter } from 'next/navigation'
 import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
 import { M3Button, M3IconButton } from '@/components/ui/Button'
 import { M3SelectableCardButton } from '@/components/ui/List'
+import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
 
 type NagerHoliday = {
   date: string
@@ -210,14 +210,15 @@ export default function HolidaysPage() {
                     {format(parseISO(s.holiday_date), 'MMM d')}
                   </span>
                 </span>
-                <Link
+                <M3ButtonLink
                   href={`/holidays/${s.id}/edit`}
                   aria-label={`Edit ${s.name} holiday reminder`}
-                  className="m3-button m3-button-text shrink-0"
-                  data-size="xs"
+                  variant="text"
+                  size="xs"
+                  className="shrink-0"
                 >
                   Edit
-                </Link>
+                </M3ButtonLink>
                 <M3IconButton
                   aria-label={`Remove ${s.name} holiday reminder`}
                   size="xs"

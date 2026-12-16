@@ -5,12 +5,12 @@ import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
-import Link from 'next/link'
 import { M3BackLink } from '@/components/ui/M3BackLink'
 import { getReminder, updateReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { M3DateTimeField } from '@/components/ui/M3DateTimeField'
 import { M3TextField } from '@/components/ui/M3TextField'
+import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
 import { M3Button } from '@/components/ui/Button'
 import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
 import { NotificationPrefsForm, prefsMatrixToPayload, PrefsMatrix } from '@/components/forms/NotificationPrefs'
@@ -145,7 +145,7 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
           <p className="m3-system-state-description" role="alert">{loadError}</p>
           <div className="flex flex-wrap gap-3">
             {loadRequiresSignIn ? (
-              <Link href={`/login?next=${encodeURIComponent(personEditPath)}`} className="m3-button m3-button-tonal">Sign in</Link>
+              <M3ButtonLink href={`/login?next=${encodeURIComponent(personEditPath)}`} variant="tonal">Sign in</M3ButtonLink>
             ) : (
               <M3Button variant="tonal" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Try again</M3Button>
             )}

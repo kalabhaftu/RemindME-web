@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { format, parseISO } from 'date-fns'
 import { Trash2, User, AlertTriangle } from '@/components/ui/MaterialIcons'
@@ -15,6 +14,7 @@ import { GENDER_LABELS, RELATIONSHIP_LABELS, ZODIAC_META } from '@/lib/constants
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 import { M3MasterDetail } from '@/components/ui/M3MasterDetail'
 import { M3Button, M3IconButton } from '@/components/ui/Button'
+import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
 
 export function PersonDetailClient({ item, items }: { item: ReminderItemWithDetails; items: ReminderItemWithDetails[] }) {
   const router = useRouter()
@@ -65,9 +65,9 @@ export function PersonDetailClient({ item, items }: { item: ReminderItemWithDeta
               </div>
             </div>
             <div className="flex items-center gap-2 self-end sm:self-auto">
-              <Link href={`/people/${item.id}/edit`} className="m3-button m3-button-outlined">
+              <M3ButtonLink href={`/people/${item.id}/edit`} variant="outlined">
                 Edit
-              </Link>
+              </M3ButtonLink>
               <M3IconButton type="button" onClick={() => setIsDeleting(true)} className="text-error" aria-label={`Delete ${item.name}`} title="Delete">
                 <Trash2 size={18} />
               </M3IconButton>

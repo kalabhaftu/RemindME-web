@@ -1,12 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { ReminderOccurrence } from '@/utils/computed-fields'
 import { getEditHref } from '@/lib/edit-links'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
 import { snoozeReminder } from '@/app/actions/reminders'
 import { M3ButtonGroup, M3IconButton } from '@/components/ui/Button'
+import { M3IconButtonLink } from '@/components/ui/M3ButtonLink'
 import { M3List } from '@/components/ui/List'
 import { format, isToday, isTomorrow, differenceInDays } from 'date-fns'
 import { Circle, Edit2, CheckCircle2, BellRing } from '@/components/ui/MaterialIcons'
@@ -144,14 +144,13 @@ export function UpcomingPanel({ filter, setFilter, now, occurrences, onMarkDone,
                       <BellRing size={19} aria-hidden="true" />
                     </M3IconButton>
                   )}
-                  <Link
+                  <M3IconButtonLink
                     href={getEditHref(occurrence.item)}
-                    className="m3-icon-button"
                     aria-label={`Edit ${occurrence.item.name}`}
                     title="Edit reminder"
                   >
                     <Edit2 size={18} aria-hidden="true" />
-                  </Link>
+                  </M3IconButtonLink>
                 </div>
               </li>
             )

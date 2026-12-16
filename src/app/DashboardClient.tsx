@@ -14,6 +14,7 @@ import { AppShell } from '@/components/AppShell'
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 import { M3FabMenu } from '@/components/ui/M3FabMenu'
 import { M3Snackbar } from '@/components/ui/M3Snackbar'
+import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
 import { useLocalDayClock } from '@/lib/use-local-day-clock'
 import { useRefreshOnReturn } from '@/lib/use-refresh-on-return'
 import { listenForReminderDataChanges } from '@/lib/reminder-realtime'
@@ -139,10 +140,10 @@ export default function DashboardClient({ initialReminders, initialNow }: { init
         <h2 className="m3-section-kicker m3-type-title-medium-emphasized">Quick add</h2>
         <div className="m3-quick-action-list">
           {QUICK_ADD.map(({ href, label, icon }) => (
-            <Link key={href} href={href} className="m3-button m3-button-outlined m3-quick-action">
+            <M3ButtonLink key={href} href={href} variant="outlined" className="m3-quick-action">
               <MaterialSymbol name={icon} size={22} weight={500} />
               <span>Add {label}</span>
-            </Link>
+            </M3ButtonLink>
           ))}
         </div>
       </section>

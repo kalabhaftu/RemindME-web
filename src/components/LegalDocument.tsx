@@ -1,5 +1,5 @@
-import Link from 'next/link'
 import { ArrowLeft } from '@/components/ui/MaterialIcons'
+import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
 
 type Section = { title: string; body: string[] }
 
@@ -7,7 +7,7 @@ export function LegalDocument({ title, updated, sections }: { title: string; upd
   return (
     <main className="m3-legal-page">
       <div className="m3-legal-content">
-        <Link href="/login" className="m3-button m3-button-text"><ArrowLeft size={18} aria-hidden="true" /> RemindME</Link>
+        <M3ButtonLink href="/login" variant="text" leadingIcon={<ArrowLeft size={18} />}>RemindME</M3ButtonLink>
         <article className="rm-surface-elevated m3-legal-document">
           <p className="m3-eyebrow m3-type-label-large-emphasized">RemindME · draft for review</p>
           <h1 className="m3-page-title">{title}</h1>

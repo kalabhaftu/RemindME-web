@@ -16,6 +16,7 @@ import { M3TextField } from '@/components/ui/M3TextField'
 import { M3Button } from '@/components/ui/Button'
 import { M3Disclosure } from '@/components/ui/M3Disclosure'
 import { M3Snackbar } from '@/components/ui/M3Snackbar'
+import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
 
 type BulkContact = { name: string; birthdate?: string }
 const TELEGRAM_STATUS_CACHE = 'remindme.telegram.status.v1'
@@ -943,7 +944,7 @@ export default function SettingsPage() {
           <p className="m3-section-supporting">Subscribe once; calendar apps refresh this read-only feed with your reminder dates.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <M3Button type="button" onClick={copyCalendarUrl} disabled={!calendarUrl} className="m3-button m3-button-outlined w-full"><Copy size={18} aria-hidden="true" /> Copy webcal link</M3Button>
-            {calendarUrl && <a href={calendarUrl} className="m3-button m3-button-outlined w-full"><ExternalLink size={18} aria-hidden="true" /> Open calendar app</a>}
+            {calendarUrl && <M3ButtonLink href={calendarUrl} variant="outlined" className="w-full"><ExternalLink size={18} aria-hidden="true" /> Open calendar app</M3ButtonLink>}
             <M3Button type="button" onClick={rotateCalendarUrl} disabled={loadingCalendar} className="m3-button m3-button-tonal w-full"><RefreshCw size={18} aria-hidden="true" /> {loadingCalendar ? 'Regenerating…' : 'Regenerate link'}</M3Button>
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -980,9 +981,9 @@ export default function SettingsPage() {
           <p className="text-sm text-on-surface-variant">Version {process.env.NEXT_PUBLIC_APP_VERSION || 'web'}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <M3Button type="button" onClick={shareApp} className="m3-button m3-button-outlined w-full"><Share2 size={18} aria-hidden="true" /> Share RemindME</M3Button>
-            <a href="mailto:kalabhaftu1@gmail.com?subject=RemindME%20feedback" className="m3-button m3-button-outlined w-full"><MessageSquare size={18} aria-hidden="true" /> Send feedback</a>
-            <a href="/terms" className="m3-button m3-button-outlined w-full">Terms</a>
-            <a href="/privacy" className="m3-button m3-button-outlined w-full">Privacy</a>
+            <M3ButtonLink href="mailto:kalabhaftu1@gmail.com?subject=RemindME%20feedback" variant="outlined" className="w-full"><MessageSquare size={18} aria-hidden="true" /> Send feedback</M3ButtonLink>
+            <M3ButtonLink href="/terms" variant="outlined" className="w-full">Terms</M3ButtonLink>
+            <M3ButtonLink href="/privacy" variant="outlined" className="w-full">Privacy</M3ButtonLink>
           </div>
         </section>
 
