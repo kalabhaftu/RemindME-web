@@ -2,9 +2,11 @@
 
 ## Scope and evidence rules
 
-Baseline: `preview` at `46a4aad`. Rewrite source snapshot: `aea041c`, rechecked 2026-12-12. This is a route/source audit, not a completion claim.
+Baseline: `preview` at `46a4aad`. Rewrite source reviewed through `3c88fe4` on 2026-12-16. This is a route/source audit, not a completion claim.
 
-All 23 original App Router page routes remain at the same paths as preview. The new `/holidays/[id]/edit` route brings the current total to 24. Each row names the preview and current route/source; current line anchors refer to the worktree. src/app/actions/reminders.ts, src/app/api/**, Supabase helpers and middleware have no current diff against preview, so the rewrite has not changed those backend contracts in source.
+All 23 original App Router page routes remain at the same paths as preview. The new `/holidays/[id]/edit` route brings the current total to 24. Each row names the preview and current route/source; current line anchors refer to the worktree. Reminder server actions and API handlers have no diff against preview. Supabase session middleware has a narrow presentation-routing change: unauthenticated deep links retain a sanitized same-origin `next` path through login; it adds no backend/API contract or data operation.
+
+Status-label snapshot (2026-12-16): 34 feature rows comprise 1 `RUNTIME_VERIFIED`, 17 `PARTIAL_RUNTIME`, 1 `PARTIALLY_VERIFIED`, 1 `PARTIAL_SOURCE`, and 14 `SOURCE_ONLY`. The labels describe the specific evidence in each row; they are not feature-completion totals. Only one row currently has full runtime verification, and the source-only/partial rows still need the scoped checks recorded in their caveats.
 
 Evidence labels:
 - SOURCE_ONLY: source and any documented automated checks were inspected, but that current local route/operation was not verified end to end.
