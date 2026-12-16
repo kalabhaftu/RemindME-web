@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { CheckCircle2, Circle, Search } from "../src/components/ui/MaterialIcons.tsx";
 import { Modal } from "../src/components/ui/Modal.tsx";
 import { M3TextField } from "../src/components/ui/M3TextField.tsx";
+import { M3AvatarPicker } from "../src/components/ui/M3AvatarPicker.tsx";
 import { M3BackLink } from "../src/components/ui/M3BackLink.tsx";
 import { M3ButtonLink, M3IconButtonLink } from "../src/components/ui/M3ButtonLink.tsx";
 import { RouteLoadError } from "../src/components/ui/RouteLoadError.tsx";
@@ -524,9 +525,10 @@ test("People add and edit validate custom relationships when Other is selected",
     assert.match(source, /customRelationshipFieldError/);
     assert.match(source, /setPendingFocus\(current => \(\{ field, sequence: \(current\?\.sequence \?\? 0\) \+ 1 \}\)\)/);
     assert.match(source, /target\?\.focus\(\)/);
-    assert.match(source, /input\.value = ''/);
-    assert.match(source, /Image upload failed\. Choose the image again to retry\./);
   }
+  const avatarPickerSource = readFileSync(new URL("../src/components/ui/M3AvatarPicker.tsx", import.meta.url), "utf8");
+  assert.match(avatarPickerSource, /input\.value = ''/);
+  assert.match(avatarPickerSource, /Image upload failed\. Choose the image again to retry\./);
 });
 
 test("Person edit loading failures expose retry or sign-in recovery instead of a permanent spinner", () => {
@@ -621,6 +623,23 @@ test("compact bottom navigation abbreviates only visually and keeps the full acc
 test("create and edit forms use the shared Material date/time fields", () => {
   assert.ok(dateTimeRouteSources.every((source) => source.includes("<M3DateTimeField")));
   assert.ok(dateTimeRouteSources.every((source) => !source.includes('type="datetime-local"')));
+});
+
+test("person create and edit forms use the same accessible Material avatar picker", () => {
+  assert.match(personCreateSource, /<M3AvatarPicker value=\{avatarUrl\} onChange=\{setAvatarUrl\} onError=\{setError\} \/>/);
+  assert.match(personEditSource, /<M3AvatarPicker value=\{avatarUrl\} onChange=\{setAvatarUrl\} onError=\{setError\} \/>/);
+  assert.doesNotMatch(personCreateSource, /type="file"/);
+  assert.doesNotMatch(personEditSource, /type="file"/);
+
+  const markup = renderToStaticMarkup(createElement(M3AvatarPicker, {
+    value: "",
+    onChange() {},
+    onError() {},
+  }));
+  assert.match(markup, /aria-busy="false"/);
+  assert.match(markup, /aria-label="Choose avatar image"/);
+  assert.ok(markup.includes('accept="image/*"'));
+  assert.match(markup, /Choose image/);
 });
 
 test("invalid date/time submissions focus the first invalid field across create and edit forms", () => {

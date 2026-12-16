@@ -2,13 +2,13 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import Image from 'next/image'
 import { M3BackLink } from '@/components/ui/M3BackLink'
 import { createReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { M3DateTimeField } from '@/components/ui/M3DateTimeField'
 import { M3TextField } from '@/components/ui/M3TextField'
 import { M3Button } from '@/components/ui/Button'
+import { M3AvatarPicker } from '@/components/ui/M3AvatarPicker'
 import { NotificationPrefsForm, useDefaultPrefs, useEditableDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
 import { CustomSelect } from '@/components/forms/CustomSelect'
 import { RELATIONSHIP_LABELS, GENDER_OPTIONS } from '@/lib/constants'
@@ -39,7 +39,6 @@ function NewPersonForm() {
   const [customRelationship, setCustomRelationship] = useState('')
   const [notes, setNotes] = useState(() => searchParams.get('notes') ?? '')
   const [avatarUrl, setAvatarUrl] = useState('')
-  const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [nameFieldError, setNameFieldError] = useState('')
@@ -117,55 +116,7 @@ function NewPersonForm() {
           <section className="m3-card grid gap-5 p-5">
             <h3 className="m3-type-title-medium text-on-surface">Basic info</h3>
 
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center overflow-hidden shrink-0">
-                {avatarUrl ? (
-                  <Image src={avatarUrl} alt="Avatar" width={64} height={64} unoptimized className="h-full w-full object-cover" />
-                ) : (
-                  <span className="text-on-surface-variant text-xs">No image</span>
-                )}
-              </div>
-              <div className="flex-1">
-                <label htmlFor="person-avatar" className="m3-type-label-large mb-2 block text-on-surface-variant">Avatar</label>
-                <input
-                  id="person-avatar"
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingAvatar}
-                  onChange={async e => {
-                    const input = e.currentTarget
-                    const file = input.files?.[0]
-                    input.value = ''
-                    if (!file) return;
-                    setUploadingAvatar(true);
-                    try {
-                      const formData = new FormData();
-                      formData.append('file', file);
-                      const res = await fetch('/api/cloudinary/upload', {
-                        method: 'POST',
-                        body: formData,
-                      });
-                      if (res.ok) {
-                        const data = await res.json();
-                        if (typeof data.url === 'string' && data.url) {
-                          setAvatarUrl(data.url)
-                          setError('')
-                        } else {
-                          setError('Image upload failed. Choose the image again to retry.')
-                        }
-                      } else {
-                        setError('Image upload failed. Choose the image again to retry.')
-                      }
-                    } catch {
-                      setError('Image upload failed. Choose the image again to retry.')
-                    } finally {
-                      setUploadingAvatar(false);
-                    }
-                  }}
-                  className="block w-full text-sm text-on-surface-variant file:me-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-medium file:bg-surface-container-low file:text-on-surface hover:file:bg-surface-container-high transition-colors"
-                />
-              </div>
-            </div>
+            <M3AvatarPicker value={avatarUrl} onChange={setAvatarUrl} onError={setError} />
 
             <div>
               <M3TextField id="person-name" label="Full name" inputRef={nameInputRef} required value={name} error={nameFieldError || undefined}
