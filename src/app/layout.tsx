@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Roboto, Roboto_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import Script from "next/script";
 import "@fontsource-variable/material-symbols-rounded";
 import "./globals.css";
@@ -7,16 +7,18 @@ import { AppearanceProvider } from "@/components/theme/AppearanceProvider";
 import { RouteFocusManager } from "@/components/RouteFocusManager";
 import { APPEARANCE_STORAGE_KEY, LEGACY_APPEARANCE_STORAGE_KEY } from "@/lib/design/theme";
 
-const roboto = Roboto({
+const roboto = localFont({
+  src: "../../public/fonts/roboto-latin-wght-normal.woff2",
   variable: "--font-roboto",
-  weight: "variable",
-  subsets: ["latin"],
+  weight: "100 900",
+  style: "normal",
 });
 
-const robotoMono = Roboto_Mono({
+const robotoMono = localFont({
+  src: "../../public/fonts/roboto-mono-latin-wght-normal.woff2",
   variable: "--font-roboto-mono",
-  weight: "variable",
-  subsets: ["latin"],
+  weight: "100 700",
+  style: "normal",
 });
 
 export const metadata: Metadata = {

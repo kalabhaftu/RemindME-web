@@ -761,12 +761,16 @@ test("baseline and emphasized type tracking match Google's M3 tokens", () => {
   }
 });
 
-test("M3 typography loads the Roboto plain and brand families with a mono utility face", () => {
+test("M3 typography loads locally bundled Roboto families with a mono utility face", () => {
   const layout = readFileSync("src/app/layout.tsx", "utf8");
   const css = readFileSync("src/app/globals.css", "utf8");
-  assert.match(layout, /import \{ Roboto, Roboto_Mono \} from "next\/font\/google"/);
-  assert.match(layout, /Roboto\([\s\S]*?variable: "--font-roboto"[\s\S]*?weight: "variable"/);
-  assert.match(layout, /Roboto_Mono\([\s\S]*?variable: "--font-roboto-mono"[\s\S]*?weight: "variable"/);
+  assert.match(layout, /import localFont from "next\/font\/local"/);
+  assert.match(layout, /src: "\.\.\/\.\.\/public\/fonts\/roboto-latin-wght-normal\.woff2"[\s\S]*?variable: "--font-roboto"[\s\S]*?weight: "100 900"/);
+  assert.match(layout, /src: "\.\.\/\.\.\/public\/fonts\/roboto-mono-latin-wght-normal\.woff2"[\s\S]*?variable: "--font-roboto-mono"[\s\S]*?weight: "100 700"/);
+  assert.equal(readFileSync("public/fonts/roboto-latin-wght-normal.woff2").subarray(0, 4).toString(), "wOF2");
+  assert.equal(readFileSync("public/fonts/roboto-mono-latin-wght-normal.woff2").subarray(0, 4).toString(), "wOF2");
+  assert.match(readFileSync("public/fonts/ROBOTO-OFL.txt", "utf8"), /SIL OPEN FONT LICENSE/);
+  assert.match(readFileSync("public/fonts/ROBOTO-MONO-OFL.txt", "utf8"), /SIL OPEN FONT LICENSE/);
   assert.match(css, /--font-sans: var\(--font-roboto\)/);
   assert.match(css, /--mtrl-ref-typeface-plain: var\(--font-roboto\), sans-serif/);
   assert.match(css, /--mtrl-ref-typeface-brand: var\(--font-roboto\), sans-serif/);
