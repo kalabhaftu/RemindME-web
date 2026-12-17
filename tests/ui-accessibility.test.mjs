@@ -1029,6 +1029,13 @@ test("navigation actions share M3 button-link primitives without replacing link 
   }
 });
 
+test("compact primary navigation is limited to primary destinations", () => {
+  assert.match(appShellSource, /const showBottomNavigation = BASE_NAV_ITEMS\.some\(\(\{ href \}\) => pathname === href\)/);
+  assert.match(appShellSource, /data-bottom-navigation=\{showBottomNavigation \? 'shown' : 'hidden'\}/);
+  assert.match(appShellSource, /\{showBottomNavigation && \(/);
+  assert.match(appearanceCss, /\.m3-shell\[data-bottom-navigation="hidden"\] \.m3-content\s*\{\s*padding-bottom:\s*var\(--m3-space-8\);\s*\}/);
+});
+
 test("back navigation uses the shared M3 text button and a 48px target", () => {
   const markup = renderToStaticMarkup(createElement(M3BackLink, { href: "/people" }, "Back to People"));
   const routeErrorMarkup = renderToStaticMarkup(createElement(RouteLoadError, { title: "Could not load", backHref: "/tasks" }));

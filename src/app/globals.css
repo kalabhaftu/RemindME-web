@@ -1191,6 +1191,10 @@ textarea {
   container: app-content / inline-size;
 }
 
+.m3-shell[data-bottom-navigation="hidden"] .m3-content {
+  padding-bottom: var(--m3-space-8);
+}
+
 .m3-master-detail {
   width: 100%;
   min-width: 0;

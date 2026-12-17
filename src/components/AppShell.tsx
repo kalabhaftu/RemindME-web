@@ -63,6 +63,7 @@ export function AppShell({
   action?: React.ReactNode
 }) {
   const pathname = usePathname()
+  const showBottomNavigation = BASE_NAV_ITEMS.some(({ href }) => pathname === href)
   const [menuOpen, setMenuOpen] = useState(false)
   const initialMenuFocusEdge = useRef<'first' | 'last'>('first')
   const menuRef = useRef<HTMLDivElement>(null)
@@ -121,7 +122,7 @@ export function AppShell({
   }
 
   return (
-    <div className="m3-shell">
+    <div className="m3-shell" data-bottom-navigation={showBottomNavigation ? 'shown' : 'hidden'}>
       <a className="m3-skip-link" href="#main-content">Skip to content</a>
 
       <nav className="m3-nav-rail" aria-label="Main navigation">
@@ -209,11 +210,13 @@ export function AppShell({
         </main>
       </div>
 
-      <nav className="m3-bottom-nav" aria-label="Main navigation">
-        {BASE_NAV_ITEMS.map(({ href, label, compactLabel, icon }) => (
-          <NavigationLink key={href} href={href} label={label} compactLabel={compactLabel} icon={icon} active={routeIsActive(pathname, href)} />
-        ))}
-      </nav>
+      {showBottomNavigation && (
+        <nav className="m3-bottom-nav" aria-label="Main navigation">
+          {BASE_NAV_ITEMS.map(({ href, label, compactLabel, icon }) => (
+            <NavigationLink key={href} href={href} label={label} compactLabel={compactLabel} icon={icon} active={routeIsActive(pathname, href)} />
+          ))}
+        </nav>
+      )}
     </div>
   )
 }
