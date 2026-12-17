@@ -2,7 +2,7 @@
 
 ## Scope and evidence rules
 
-Baseline: `preview` at `46a4aad`. Rewrite source reviewed through `9ffe84e` on 2026-12-17. This is a route/source audit, not a completion claim.
+Baseline: `preview` at `46a4aad`. Rewrite source reviewed through `b4a800f` on 2026-12-17. This is a route/source audit, not a completion claim.
 
 All 23 original App Router page routes remain at the same paths as preview. The new `/holidays/[id]/edit` route brings the current total to 24. Each row names the preview and current route/source; current line anchors refer to the worktree. Reminder server actions and Supabase utilities are unchanged. The account-import API has an additive, opt-in settings restore that only upserts the authenticated user's own settings; reminder restore remains additive and non-transactional across the batch. A failed related-row insert now triggers a user-scoped cleanup of that newly created reminder (dependent rows cascade); cleanup failure is explicitly reported. Settings may still be restored before a later reminder failure, so this is not a full transaction. The new SQL migration adds two detail tables to the Realtime publication; it is not applied to production. The existing deployment workflow applies migrations when qualifying changes reach `main`. Supabase session middleware has a narrow presentation-routing change: unauthenticated deep links retain a sanitized same-origin `next` path through login.
 
