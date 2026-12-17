@@ -1,5 +1,11 @@
 # Rewrite Progress
 
+## 2026-12-17 continuation — parity audit refresh
+
+- Refreshed the feature matrix's source revision from `293fdef` to current HEAD `9ffe84e`. The latest commit changes the shared Notifications tab indicator and does not change feature/API wiring; no new rewrite-only parity regression was found.
+- Recorded the spring indicator's source regression coverage and the fact that authenticated rendered tab interaction is still unverified. The email-check endpoint remains unused in both rewrite and `preview`; the daily keep-alive schedule exists in `vercel.json`, with live deployment still unverified.
+- This audit did not access or change production data. The remaining parity work is runtime verification for authenticated controls and any concrete gaps identified by later route/spec review.
+
 ## 2026-12-17 continuation — spring-driven notification tabs
 
 - Replaced the Notifications tab underline's CSS timing curve with one measured indicator driven by the shared `PhysicsSpring`. The position and width retarget together when switching tabs, retain in-flight velocity, and settle immediately when app or OS reduced motion is active. The indicator tracks tab/container resizing and remains decorative to assistive technology; the native tab roles and keyboard behavior are unchanged.
