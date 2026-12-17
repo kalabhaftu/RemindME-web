@@ -127,10 +127,12 @@ test("settings default channels use the shared M3 checkbox control", () => {
 
 test("in-app notifications use shared M3 list items and keep the read action labeled", () => {
   assert.match(notificationsClientSource, /<M3List variant="segmented" aria-label="In-app notifications">/);
-  assert.match(notificationsClientSource, /<M3ListItem[\s\S]*?headline=\{/);
-  assert.match(notificationsClientSource, /supportingText=\{/);
-  assert.match(notificationsClientSource, /aria-label=\{`Mark \$\{notification\.title\} as read`\}/);
-  assert.match(notificationsClientSource, /onClick=\{\(\) => markAsRead\(notification\.id\)\}/);
+  assert.match(notificationsClientSource, /const rowProps = \{[\s\S]*?headline:[\s\S]*?supportingText:/);
+  assert.match(notificationsClientSource, /if \(!notification\.read_at\)\s*\{[\s\S]*?<M3ListItemButton/);
+  assert.match(notificationsClientSource, /<M3ListItemButton[\s\S]*?disabled=\{busyId === notification\.id\}[\s\S]*?onClick=\{\(\) => markAsRead\(notification\.id\)\}[\s\S]*?aria-label=\{`Mark \$\{notification\.title\} as read`\}/);
+  assert.match(notificationsClientSource, /trailing=\{<Check size=\{19\} aria-hidden="true" \/>\}/);
+  assert.match(notificationsClientSource, /return <M3ListItem key=\{notification\.id\} \{\.\.\.rowProps\}>\{null\}<\/M3ListItem>/);
+  assert.doesNotMatch(notificationsClientSource, /<M3ListItemButton[\s\S]*?<M3IconButton/);
 });
 
 test("open modal instances have unique, correctly linked accessible names", () => {
@@ -226,7 +228,7 @@ test("shared text inputs and textareas use the M3 body-large type role", () => {
   assert.match(appearanceCss, /\.m3-text-field-control-wrap:has\(\.m3-text-field-control:not\(:placeholder-shown\)\) \.m3-text-field-label/);
   assert.match(appearanceCss, /\.m3-text-field-control-wrap:has\(\.m3-text-field-control:focus\) \.m3-text-field-label\s*\{\s*color:\s*var\(--m3-primary\)/);
   assert.match(appearanceCss, /\.m3-text-field:has\(\.m3-field\[aria-invalid="true"\]\) \.m3-text-field-label[\s\S]*?color:\s*var\(--m3-error\)/);
-  assert.match(appearanceCss, /\.m3-field\s*\{[^}]*border-radius:\s*var\(--m3-shape-corner-extra-large\)/);
+  assert.match(appearanceCss, /\.m3-field\s*\{[^}]*border-radius:\s*var\(--m3-shape-corner-extra-small\)/);
   for (const path of ["../src/app/login/page.tsx", "../src/app/templates/page.tsx", "../src/app/settings/page.tsx"]) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
     assert.doesNotMatch(source, /controlClassName="(?:font-mono )?text-sm/);
@@ -327,6 +329,10 @@ test("login password field does not repeat its visible label in placeholder copy
   assert.doesNotMatch(passwordField, /placeholder=/);
   assert.match(loginSource, /<M3IconButton[\s\S]*?size="xs"[\s\S]*?aria-label=\{showPassword \? 'Hide password' : 'Show password'\}/);
   assert.doesNotMatch(loginSource, /className="m3-icon-button size-10"/);
+});
+
+test("informational login status uses the decorative outline role", () => {
+  assert.match(loginSource, /className="[^"]*border-outline-variant bg-secondary-container[^"]*" role="status"/);
 });
 
 test("settled typeahead search announces result counts without nesting error controls in alerts", () => {
@@ -1197,7 +1203,7 @@ test("system, notifications, and holiday actions use shared M3 buttons", () => {
   assert.match(appErrorSource, /<M3Button[\s\S]*?onClick=\{handleRetry\}[\s\S]*?Try again/);
   assert.doesNotMatch(appErrorSource, /<button\b/);
   assert.match(notificationsSource, /<M3Button[^>]*variant="text"[^>]*onClick=\{markAllRead\}/);
-  assert.match(notificationsSource, /<M3IconButton[\s\S]*?aria-label=\{`Mark \$\{notification\.title\} as read`\}/);
+  assert.match(notificationsSource, /<M3ListItemButton[\s\S]*?aria-label=\{`Mark \$\{notification\.title\} as read`\}/);
   assert.doesNotMatch(notificationsSource, /<button\b/);
   assert.doesNotMatch(holidaysSource, /<button\b/);
   assert.match(holidaysSource, /<M3SelectableCardButton[\s\S]*?selected=\{active\}/);

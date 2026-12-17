@@ -114,7 +114,7 @@ export default function LoginPage() {
         )}
 
         {magicLinkSent && (
-          <div className="m3-type-body-medium-emphasized mb-5 rounded-2xl border border-outline bg-secondary-container px-4 py-3 text-on-secondary-container" role="status" aria-live="polite">
+          <div className="m3-type-body-medium-emphasized mb-5 rounded-2xl border border-outline-variant bg-secondary-container px-4 py-3 text-on-secondary-container" role="status" aria-live="polite">
             Check your email and open the link to sign in.
           </div>
         )}

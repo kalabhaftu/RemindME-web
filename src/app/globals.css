@@ -1545,7 +1545,7 @@ textarea {
 .m3-field {
   min-height: var(--m3-density-field-min-height);
   border: 1px solid var(--m3-outline);
-  border-radius: var(--m3-shape-corner-extra-large);
+  border-radius: var(--m3-shape-corner-extra-small);
   background: var(--m3-surface-container-lowest);
   color: var(--m3-on-surface);
   transition: border-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects), box-shadow var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects);

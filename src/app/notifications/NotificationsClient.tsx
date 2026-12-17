@@ -9,9 +9,9 @@ import { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { generateOccurrences, ReminderOccurrence } from '@/utils/computed-fields'
 import { getEditHref } from '@/lib/edit-links'
 import { cn } from '@/lib/cn'
-import { M3List, M3ListItem, M3ListItemLink } from '@/components/ui/List'
+import { M3List, M3ListItem, M3ListItemButton, M3ListItemLink } from '@/components/ui/List'
 import { M3Tabs } from '@/components/ui/Tabs'
-import { M3Button, M3IconButton } from '@/components/ui/Button'
+import { M3Button } from '@/components/ui/Button'
 
 type InAppNotification = {
   id: string
@@ -180,29 +180,33 @@ export function NotificationsClient({
             <div className="m3-card"><EmptyState kind="notifications" message="No in-app notifications yet." /></div>
           ) : (
             <M3List variant="segmented" aria-label="In-app notifications">
-              {notifications.map((notification) => (
-                <M3ListItem key={notification.id}
-                  lines={notification.body ? 3 : 2}
-                  className={`min-w-0 items-start${notification.read_at ? '' : ' border-primary/40 bg-primary-container/20'}`}
-                  headline={<span className={`m3-type-title-medium-emphasized truncate ${notification.read_at ? 'text-on-surface-variant' : 'text-on-surface'}`}>{notification.title}</span>}
-                  supportingText={(
+              {notifications.map((notification) => {
+                const rowProps = {
+                  lines: notification.body ? 3 as const : 2 as const,
+                  className: `min-w-0 items-start${notification.read_at ? '' : ' border-primary/40 bg-primary-container/20'}`,
+                  headline: <span className={`m3-type-title-medium-emphasized truncate ${notification.read_at ? 'text-on-surface-variant' : 'text-on-surface'}`}>{notification.title}</span>,
+                  supportingText: (
                     <>
                       {notification.body && <span className="m3-type-body-medium block text-on-surface-variant">{notification.body}</span>}
                       <time className="m3-type-label-medium mt-2 block text-on-surface-variant" dateTime={notification.created_at}>
                         {format(new Date(notification.created_at), 'MMM d, yyyy · HH:mm')}
                       </time>
                     </>
-                  )}
-                  trailing={!notification.read_at ? (
-                    <M3IconButton type="button" size="m" disabled={busyId === notification.id} onClick={() => markAsRead(notification.id)}
-                      className="shrink-0" aria-label={`Mark ${notification.title} as read`}>
-                      <Check size={19} aria-hidden="true" />
-                    </M3IconButton>
-                  ) : undefined}
-                >
-                  {null}
-                </M3ListItem>
-              ))}
+                  ),
+                }
+
+                if (!notification.read_at) {
+                  return (
+                    <M3ListItemButton key={notification.id} {...rowProps} disabled={busyId === notification.id}
+                      onClick={() => markAsRead(notification.id)} aria-label={`Mark ${notification.title} as read`}
+                      trailing={<Check size={19} aria-hidden="true" />}>
+                      {null}
+                    </M3ListItemButton>
+                  )
+                }
+
+                return <M3ListItem key={notification.id} {...rowProps}>{null}</M3ListItem>
+              })}
             </M3List>
           )}
         </div>
