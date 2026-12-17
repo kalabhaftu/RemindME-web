@@ -20,6 +20,8 @@
 
 Baseline: `preview` at `46a4aad`; active worktree branch is `feat/web-material3-expressive-rewrite`. Continuation status is in PROGRESS.md.
 
+- Backup import now detects related detail, recurrence, and notification-preference insert failures, excludes incomplete reminders from the imported count, and attempts a user-scoped parent delete (with FK cascades). A cleanup failure is reported. This remains best-effort rather than fully transactional, and settings restore can precede reminder failures. Isolated failure-path tests pass; real import/export remains unverified. Do not apply a database migration or test against production user data as part of this follow-up.
+
 - Continue mapping actual app components and routes to M3E specs and gaps.
 - Playwright currently has 7 E2E checks passing on installed system Chrome. The signed-out route-gate check visits all 21 protected paths, verifies the login redirect and preserves each safe destination; the suite also covers responsive/RTL login, reduced motion, forced colors, and Terms/Privacy at 320/390/1280px. Authenticated rendered menus, themes, date/time pickers, and error/retry states still need browser coverage; authenticated data mutations need staging or explicit approved fixtures.
 - `M3TextField` and select fields: outlined text labels now float inside the field, and shared field shape/insets use design tokens. All app choice controls have migrated to `M3MenuSelectField`; its keyboard, selected, disabled, focus-return, narrow/wide, forced-colors, hydration, and screen-reader states still need rendered verification.

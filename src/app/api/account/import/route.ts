@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getAuthenticatedUser } from '@/lib/auth-helper'
+import { restoreBackupReminders } from '@/lib/account-import'
 
 const accountSettingsSchema = z.object({
   timezone: z.string().min(1).max(128),
@@ -22,15 +23,6 @@ const importSchema = z.object({
   settings: accountSettingsSchema.nullable().optional(),
   restoreSettings: z.boolean().optional(),
 })
-
-function first(value: unknown): Record<string, unknown> | null {
-  if (Array.isArray(value)) return (value[0] as Record<string, unknown> | undefined) ?? null
-  return value && typeof value === 'object' ? value as Record<string, unknown> : null
-}
-
-function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined
-}
 
 export async function POST(request: Request) {
   try {
@@ -68,85 +60,8 @@ export async function POST(request: Request) {
       if (settingsError) return NextResponse.json({ error: 'Account settings could not be restored' }, { status: 500 })
     }
 
-    const existingKeys = new Set((existing ?? []).map(item => `${item.category}:${item.name.trim().toLowerCase()}`))
-    let imported = 0
-    let skipped = 0
-    const errors: string[] = []
-
-    for (const source of reminders) {
-      const name = text(source.name)
-      const category = source.category
-      if (!name || !['person', 'subscription', 'task', 'custom_holiday'].includes(String(category))) {
-        errors.push('Skipped reminder with missing name or invalid category')
-        continue
-      }
-      const key = `${category}:${name.toLowerCase()}`
-      if (existingKeys.has(key)) {
-        skipped++
-        continue
-      }
-
-      const { data: item, error: itemError } = await supabase
-        .from('reminder_items')
-        .insert({
-          user_id: user.id,
-          category,
-          name,
-          icon_key: text(source.icon_key),
-          color_accent: text(source.color_accent),
-          notes: text(source.notes),
-        })
-        .select('id')
-        .single()
-      if (itemError || !item) {
-        errors.push(`Failed to import ${name}`)
-        continue
-      }
-
-      const detailTable = category === 'person' ? 'person_details'
-        : category === 'subscription' ? 'subscription_details'
-        : category === 'task' ? 'task_details' : 'holiday_details'
-      const detailKey = category === 'person' ? 'person_details'
-        : category === 'subscription' ? 'subscription_details'
-        : category === 'task' ? 'task_details' : 'holiday_details'
-      const detail = first(source[detailKey])
-      if (detail) {
-        const safeDetail = { ...detail }
-        delete safeDetail.reminder_item_id
-        delete safeDetail.id
-        const { error } = await supabase.from(detailTable).insert({ reminder_item_id: item.id, ...safeDetail })
-        if (error) errors.push(`Imported ${name}, but its details could not be restored`)
-      }
-
-      const recurrence = first(source.recurrence_rules)
-      if (recurrence) {
-        const safeRecurrence = { ...recurrence }
-        delete safeRecurrence.reminder_item_id
-        delete safeRecurrence.id
-        await supabase.from('recurrence_rules').insert({ reminder_item_id: item.id, ...safeRecurrence })
-      }
-
-      const prefs = Array.isArray(source.notification_preferences) ? source.notification_preferences : []
-      if (prefs.length) {
-        const safePrefs = prefs.map(pref => {
-          const row = pref as Record<string, unknown>
-          return {
-            reminder_item_id: item.id,
-            channel: row.channel,
-            enabled: row.enabled !== false,
-            lead_time: row.lead_time ?? 'at_time',
-            ...(text(row.custom_time) ? { custom_time: text(row.custom_time) } : {}),
-            offset_days: typeof row.offset_days === 'number' ? row.offset_days : 0,
-          }
-        })
-        await supabase.from('notification_preferences').insert(safePrefs)
-      }
-
-      existingKeys.add(key)
-      imported++
-    }
-
-    return NextResponse.json({ imported, skipped, errors, settingsRestored: Boolean(restoreSettings && settings) })
+    const result = await restoreBackupReminders(supabase, user.id, reminders, existing ?? [])
+    return NextResponse.json({ ...result, settingsRestored: Boolean(restoreSettings && settings) })
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Import failed' }, { status: 500 })
   }
