@@ -30,7 +30,14 @@ function pemToDer(pem: string): ArrayBuffer {
   return buffer;
 }
 
-function parseServiceAccount(str: string): any {
+type FirebaseServiceAccount = {
+  private_key: string
+  client_email: string
+  project_id: string
+  token_uri?: string
+}
+
+function parseServiceAccount(str: string): FirebaseServiceAccount {
   let clean = str.trim()
   if (clean.length > 1 &&
       ((clean[0] === "'" && clean[clean.length - 1] === "'") ||
@@ -38,11 +45,11 @@ function parseServiceAccount(str: string): any {
     clean = clean.slice(1, -1)
   }
   try {
-    return JSON.parse(clean)
+    return JSON.parse(clean) as FirebaseServiceAccount
   } catch {}
   const noNewlines = clean.replace(/[\r\n]+/g, ' ')
   try {
-    return JSON.parse(noNewlines)
+    return JSON.parse(noNewlines) as FirebaseServiceAccount
   } catch {
     throw new Error(
       'Failed to parse FIREBASE_SERVICE_ACCOUNT. Verify the env var is valid JSON. ' +

@@ -104,6 +104,30 @@ export type ReminderItemWithDetails = {
   escalation_state?: EscalationState[]
 }
 
+type JoinedDetail<T> = T | T[] | null | undefined
+type ReminderJoinedRow = Omit<ReminderItemWithDetails, 'person_details' | 'subscription_details' | 'task_details' | 'holiday_details' | 'recurrence_rules'> & {
+  person_details?: JoinedDetail<NonNullable<ReminderItemWithDetails['person_details']>>
+  subscription_details?: JoinedDetail<NonNullable<ReminderItemWithDetails['subscription_details']>>
+  task_details?: JoinedDetail<NonNullable<ReminderItemWithDetails['task_details']>>
+  holiday_details?: JoinedDetail<NonNullable<ReminderItemWithDetails['holiday_details']>>
+  recurrence_rules?: JoinedDetail<NonNullable<ReminderItemWithDetails['recurrence_rules']>>
+}
+
+function unwrapRelated<T>(value: JoinedDetail<T>): T | null | undefined {
+  return Array.isArray(value) ? value[0] ?? null : value
+}
+
+function unwrapDetails(item: ReminderJoinedRow): ReminderItemWithDetails {
+  return {
+    ...item,
+    person_details: unwrapRelated(item.person_details),
+    subscription_details: unwrapRelated(item.subscription_details),
+    task_details: unwrapRelated(item.task_details),
+    holiday_details: unwrapRelated(item.holiday_details),
+    recurrence_rules: unwrapRelated(item.recurrence_rules),
+  }
+}
+
 export async function getReminder(id: string): Promise<ReminderItemWithDetails | null> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -126,15 +150,6 @@ export async function getReminder(id: string): Promise<ReminderItemWithDetails |
     .single()
 
   if (error) return null
-
-  const unwrapDetails = (item: any) => ({
-    ...item,
-    person_details: Array.isArray(item.person_details) ? item.person_details[0] : item.person_details,
-    subscription_details: Array.isArray(item.subscription_details) ? item.subscription_details[0] : item.subscription_details,
-    task_details: Array.isArray(item.task_details) ? item.task_details[0] : item.task_details,
-    holiday_details: Array.isArray(item.holiday_details) ? item.holiday_details[0] : item.holiday_details,
-    recurrence_rules: Array.isArray(item.recurrence_rules) ? item.recurrence_rules[0] : item.recurrence_rules,
-  })
 
   return unwrapDetails(data) as ReminderItemWithDetails
 }
@@ -161,15 +176,6 @@ export async function getReminders(): Promise<ReminderItemWithDetails[]> {
     .order('created_at', { ascending: false })
 
   if (error) throw new Error(error.message)
-
-  const unwrapDetails = (item: any) => ({
-    ...item,
-    person_details: Array.isArray(item.person_details) ? item.person_details[0] : item.person_details,
-    subscription_details: Array.isArray(item.subscription_details) ? item.subscription_details[0] : item.subscription_details,
-    task_details: Array.isArray(item.task_details) ? item.task_details[0] : item.task_details,
-    holiday_details: Array.isArray(item.holiday_details) ? item.holiday_details[0] : item.holiday_details,
-    recurrence_rules: Array.isArray(item.recurrence_rules) ? item.recurrence_rules[0] : item.recurrence_rules,
-  })
 
   return data.map(unwrapDetails) as ReminderItemWithDetails[]
 }

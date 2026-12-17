@@ -57,7 +57,7 @@ export async function POST(
       try {
         const { decrypt } = await import('@/lib/encryption');
         token = decrypt(token);
-      } catch (e) {
+      } catch {
         // If decryption fails, assume it might be a legacy raw token
         console.log('Using legacy raw token for Telegram test');
       }
@@ -142,9 +142,9 @@ export async function POST(
             )
           )
         );
-        const failed = results.filter((r) => r.status === 'rejected');
+        const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
         if (failed.length > 0) {
-          failed.forEach((r: any) => console.error('FCM delivery failure:', r.reason));
+          failed.forEach((result) => console.error('FCM delivery failure:', result.reason));
           await Promise.all(
             results.map((result, index) => {
               if (result.status !== 'rejected' || !(result.reason instanceof FcmDeliveryError) || !result.reason.unregistered) {
@@ -160,8 +160,9 @@ export async function POST(
             return NextResponse.json({ error: staleCount === results.length ? 'Push token expired. Open the mobile app once to register this device again.' : 'All push deliveries failed', deviceCount: channelData.length }, { status: 410 });
           }
         }
-      } catch (err: any) {
-        return NextResponse.json({ error: 'FCM delivery failed: ' + err.message }, { status: 500 });
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : 'Unknown delivery error'
+        return NextResponse.json({ error: 'FCM delivery failed: ' + message }, { status: 500 });
       }
 
       return NextResponse.json({ success: true, deviceCount: channelData.length });
@@ -180,7 +181,7 @@ export async function POST(
     }
 
     return NextResponse.json({ error: 'Unsupported channel' }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Test notification error:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
