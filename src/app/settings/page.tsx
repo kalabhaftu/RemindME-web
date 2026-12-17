@@ -638,7 +638,7 @@ export default function SettingsPage() {
         <section aria-labelledby="telegram-heading" className="m3-card grid gap-5 p-4 sm:p-6">
           <h2 id="telegram-heading" className="m3-section-title">Telegram Bot Setup</h2>
           <ol className="m3-section-supporting list-decimal space-y-1 ps-5">
-            <li>Message <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="font-semibold text-primary underline-offset-4 hover:underline">@BotFather</a> on Telegram.</li>
+            <li>Message <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-4 hover:underline">@BotFather</a> on Telegram.</li>
             <li>Send <code className="rounded bg-surface-container-high px-1.5 py-0.5">/newbot</code> and follow the instructions to create your own bot.</li>
             <li>Copy the HTTP API token and paste it below. You own this bot completely.</li>
           </ol>
@@ -926,9 +926,9 @@ export default function SettingsPage() {
               {logs.map((log, i) => (
                 <div key={i} className="grid gap-2 rounded-2xl border border-outline-variant bg-surface-container p-4 text-sm sm:grid-cols-[1fr_auto] sm:items-center">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-on-surface capitalize font-semibold">{log.channel}</span>
+                    <span className="m3-type-body-medium-emphasized text-on-surface capitalize">{log.channel}</span>
                     <span className="mx-2 text-on-surface-variant">•</span>
-                    <span className={log.status === 'sent' ? 'text-success font-semibold' : 'text-error font-semibold'}>{log.status}</span>
+                    <span className={log.status === 'sent' ? 'm3-type-body-medium-emphasized text-success' : 'm3-type-body-medium-emphasized text-error'}>{log.status}</span>
                   </div>
                   <div className="text-xs text-on-surface-variant">
                     {new Date(log.created_at || log.scheduled_for).toLocaleString()}
@@ -1004,7 +1004,7 @@ export default function SettingsPage() {
                     Last signed in: {currentUser.last_sign_in_at ? new Date(currentUser.last_sign_in_at).toLocaleString() : 'Unknown'}
                   </div>
                 </div>
-                <div className="inline-flex min-h-8 w-fit items-center rounded-full bg-secondary-container px-3 text-xs font-semibold text-on-secondary-container" role="status">
+                <div className="m3-type-label-small-emphasized inline-flex min-h-8 w-fit items-center rounded-full bg-secondary-container px-3 text-on-secondary-container" role="status">
                   Active now
                 </div>
               </div>

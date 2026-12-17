@@ -107,7 +107,7 @@ export default function EditCustomHolidayPage({ params }: { params: Promise<{ id
         <M3BackLink href="/holidays" className="mb-8">Back to Holidays</M3BackLink>
 
         <h1 className="m3-page-title mb-1">Edit custom event</h1>
-        <p className="mb-8 text-sm text-on-surface-variant">Update the event details and its reminder preferences.</p>
+        <p className="m3-page-description">Update the event details and its reminder preferences.</p>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {submitError && <div role="alert" className="rounded-lg border border-error bg-error-container p-3 text-sm text-on-error-container">{submitError}</div>}

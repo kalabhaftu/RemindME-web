@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { cssLengthPixels, useInteractiveSpringValue, useSpringPresence } from './useInteractiveSpringValue'
 import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
 import styles from './SplitButton.module.css'
 
@@ -31,6 +32,39 @@ interface M3SplitButtonProps {
   compactOnMobile?: boolean
 }
 
+const SPLIT_TRIGGER_OBSERVED_ATTRIBUTES = ['aria-expanded'] as const
+
+function splitTriggerInitialRadius(element: HTMLButtonElement) {
+  const root = getComputedStyle(document.documentElement)
+  const size = Math.min(element.offsetWidth, element.offsetHeight)
+  return cssLengthPixels(
+    getComputedStyle(element).getPropertyValue('border-start-start-radius'),
+    size,
+    Number.parseFloat(root.fontSize) || 16,
+  )
+}
+
+function splitTriggerTargetRadius(element: HTMLButtonElement) {
+  const size = Math.min(element.offsetWidth, element.offsetHeight)
+  const root = getComputedStyle(document.documentElement)
+  const fontSize = Number.parseFloat(root.fontSize) || 16
+  if (element.getAttribute('aria-expanded') === 'true') return size / 2
+
+  const container = element.closest<HTMLElement>('[data-split-button-root]')
+  if (element.matches(':active, :focus-visible') || container?.matches(':hover, :focus-within')) {
+    return cssLengthPixels(root.getPropertyValue('--m3-shape-corner-medium').trim(), size, fontSize)
+  }
+  return cssLengthPixels(root.getPropertyValue('--m3-shape-corner-small').trim(), size, fontSize)
+}
+
+function splitTriggerInitialRotation() {
+  return 0
+}
+
+function splitTriggerTargetRotation(element: HTMLButtonElement) {
+  return element.getAttribute('aria-expanded') === 'true' ? 180 : 0
+}
+
 export function M3SplitButton({
   primaryAction,
   options,
@@ -44,6 +78,23 @@ export function M3SplitButton({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const menuId = `m3-split-menu-${useId()}`
+  const menuPresent = useSpringPresence(open, menuRef, '--m3-menu-presence-progress', -1)
+
+  useInteractiveSpringValue({
+    elementRef: triggerRef,
+    variable: '--m3-split-trigger-leading-radius',
+    initialValue: splitTriggerInitialRadius,
+    targetValue: splitTriggerTargetRadius,
+    observeAttributes: SPLIT_TRIGGER_OBSERVED_ATTRIBUTES,
+  })
+  useInteractiveSpringValue({
+    elementRef: triggerRef,
+    variable: '--m3-split-trigger-rotation',
+    unit: 'deg',
+    initialValue: splitTriggerInitialRotation,
+    targetValue: splitTriggerTargetRotation,
+    observeAttributes: SPLIT_TRIGGER_OBSERVED_ATTRIBUTES,
+  })
 
   useEffect(() => {
     if (!open) return
@@ -137,6 +188,7 @@ export function M3SplitButton({
     <div
       ref={rootRef}
       className={[styles.root, compactOnMobile && styles.compactOnMobile, className].filter(Boolean).join(' ')}
+      data-split-button-root
       data-open={open}
       onBlur={handleBlur}
     >
@@ -155,8 +207,18 @@ export function M3SplitButton({
       >
         <MaterialSymbol name="expand_more" size={20} ariaHidden="true" />
       </button>
-      {open && (
-        <div ref={menuRef} id={menuId} className={styles.menu} role="menu" aria-label={menuLabel} onKeyDown={handleMenuKeyDown}>
+      <div
+        ref={menuRef}
+        id={menuId}
+        className={styles.menu}
+        role="menu"
+        aria-label={menuLabel}
+        aria-hidden={!open}
+        inert={!open}
+        data-open={open}
+        data-present={menuPresent}
+        onKeyDown={handleMenuKeyDown}
+      >
           {options.map((action, index) => action.kind === 'link' ? (
             <Link
               key={`${action.href}-${index}`}
@@ -185,8 +247,7 @@ export function M3SplitButton({
               {renderContent(action)}
             </button>
           ))}
-        </div>
-      )}
+      </div>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/utils/supabase/server'
+import { resolveReminderLookup } from '@/lib/reminder-lookup'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { computeInitialNextOccurrence } from '@/lib/occurrence-scheduler'
@@ -147,11 +148,14 @@ export async function getReminder(id: string): Promise<ReminderItemWithDetails |
     `)
     .eq('id', id)
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
 
-  if (error) return null
+  // maybeSingle returns null for a genuine no-row result. Other failures must
+  // reach the route error UI instead of being misreported as not found.
+  const reminder = resolveReminderLookup(data, error)
+  if (!reminder) return null
 
-  return unwrapDetails(data) as ReminderItemWithDetails
+  return unwrapDetails(reminder) as ReminderItemWithDetails
 }
 
 export async function getReminders(): Promise<ReminderItemWithDetails[]> {

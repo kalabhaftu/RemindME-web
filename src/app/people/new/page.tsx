@@ -106,7 +106,7 @@ function NewPersonForm() {
         <M3BackLink href="/people" className="mb-8">Back to People</M3BackLink>
 
         <h1 className="m3-page-title mb-1">Add a person</h1>
-        <p className="text-sm text-on-surface-variant mb-8">We&apos;ll track their age, zodiac sign, and days until their next birthday automatically.</p>
+        <p className="m3-page-description">We&apos;ll track their age, zodiac sign, and days until their next birthday automatically.</p>
 
         <form noValidate onSubmit={handleSubmit} className="space-y-6">
           {error && (

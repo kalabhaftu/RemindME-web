@@ -82,22 +82,36 @@ test('password visibility toggle works with a real browser control', async ({ pa
   await expect(page.getByRole('button', { name: 'Hide password' })).toBeVisible()
 })
 
-test('small icon button springs back after outside release and snaps with reduced motion', async ({ page }) => {
+test('shared buttons spring their press scale back after outside release and snap with reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/login')
 
   const showPassword = page.getByRole('button', { name: 'Show password' })
+  const signIn = page.getByRole('button', { name: 'Sign in' })
   const password = page.getByRole('textbox', { name: 'Password' })
   const radius = () => showPassword.evaluate((button) => Number.parseFloat(getComputedStyle(button, '::after').borderTopLeftRadius))
+  const iconScale = () => showPassword.evaluate((button) => Number.parseFloat(getComputedStyle(button).getPropertyValue('--m3-icon-button-press-scale')))
+  const buttonScale = () => signIn.evaluate((button) => Number.parseFloat(getComputedStyle(button).getPropertyValue('--m3-button-press-scale')))
+  const signInBox = await signIn.boundingBox()
+  expect(signInBox).not.toBeNull()
+  await page.mouse.move(signInBox!.x + signInBox!.width / 2, signInBox!.y + signInBox!.height / 2)
+  await page.mouse.down()
+  await expect.poll(buttonScale).toBeLessThan(0.98)
+  await page.mouse.move(0, 0)
+  await page.mouse.up()
+  await expect.poll(buttonScale).toBeGreaterThan(0.999)
+
   const box = await showPassword.boundingBox()
   expect(box).not.toBeNull()
 
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2)
   await page.mouse.down()
   await expect.poll(radius).toBeLessThan(12)
+  await expect.poll(iconScale).toBeLessThan(0.96)
   await page.mouse.move(0, 0)
   await page.mouse.up()
   await expect.poll(radius).toBeGreaterThan(15)
+  await expect.poll(iconScale).toBeGreaterThan(0.999)
   await expect(password).toHaveAttribute('type', 'password')
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -107,9 +121,11 @@ test('small icon button springs back after outside release and snaps with reduce
   await page.mouse.move(updatedBox!.x + updatedBox!.width / 2, updatedBox!.y + updatedBox!.height / 2)
   await page.mouse.down()
   await expect.poll(radius).toBeLessThan(12)
+  await expect.poll(iconScale).toBeLessThan(0.96)
   await page.mouse.move(0, 0)
   await page.mouse.up()
   await expect.poll(radius).toBeGreaterThan(15)
+  await expect.poll(iconScale).toBeGreaterThan(0.999)
   await expect(password).toHaveAttribute('type', 'password')
 })
 

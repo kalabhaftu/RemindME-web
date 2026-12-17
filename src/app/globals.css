@@ -858,7 +858,8 @@ textarea {
   background: transparent;
   color: var(--m3-on-surface-variant);
   cursor: pointer;
-  transition: color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects), transform var(--m3-motion-duration-fast-spatial) var(--m3-motion-fast-spatial);
+  transform: scale(var(--m3-icon-button-press-scale, 1));
+  transition: color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects);
 }
 
 .m3-icon-button::before,
@@ -986,11 +987,9 @@ textarea {
 }
 
 .m3-icon-button:active:not(:disabled)::after { opacity: var(--m3-opacity-state-pressed); }
-.m3-icon-button:active:not(:disabled) { transform: scale(0.96); }
 .m3-icon-button[data-size]:active:not(:disabled) { --m3-icon-button-shape: var(--m3-icon-button-pressed-shape); }
 .m3-icon-button:focus-visible { outline: 3px solid var(--m3-primary); outline-offset: 2px; }
 .m3-icon-button:focus-visible::after { opacity: var(--m3-opacity-state-focus); }
-.m3-icon-button:active:not(:disabled) { transform: scale(0.96); }
 .m3-icon-button[data-dragged='true']::after { opacity: var(--m3-opacity-state-dragged); }
 .m3-icon-button:disabled { opacity: var(--m3-opacity-disabled-content); cursor: not-allowed; }
 
@@ -998,10 +997,6 @@ textarea {
   .m3-icon-button::before { border-color: ButtonText; }
   .m3-icon-button:focus-visible { outline-color: Highlight; }
   .m3-icon-button[aria-pressed='true'] { color: Highlight; }
-}
-
-.m3-icon-button:active {
-  transform: scale(0.94);
 }
 
 .m3-nav-rail {
@@ -1351,6 +1346,7 @@ textarea {
   --m3-button-type-weight: var(--m3-type-label-large-weight);
   --m3-button-type-line-height: var(--m3-type-label-large-line-height);
   --m3-button-type-tracking: var(--m3-type-label-large-tracking);
+  transform: scale(var(--m3-button-press-scale, 1));
   font-size: var(--m3-button-type-size);
   font-weight: var(--m3-button-type-weight);
   line-height: var(--m3-button-type-line-height);
@@ -1358,8 +1354,7 @@ textarea {
   text-decoration: none;
   transition:
     background-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects),
-    box-shadow var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects),
-    transform var(--m3-motion-duration-fast-spatial) var(--m3-motion-fast-spatial);
+    box-shadow var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects);
 }
 
 .m3-button[data-shape="square"] {
@@ -1439,10 +1434,6 @@ textarea {
 .m3-button[data-size="m"] .m3-button-icon > svg { width: 1.5em; height: 1.5em; }
 .m3-button[data-size="l"] .m3-button-icon > svg { width: 2em; height: 2em; }
 .m3-button[data-size="xl"] .m3-button-icon > svg { width: 2.5em; height: 2.5em; }
-
-.m3-button:active {
-  transform: scale(0.97);
-}
 
 .m3-button[data-shape="round"][data-toggle="true"][aria-pressed="true"] {
   border-radius: var(--m3-button-spring-radius, var(--m3-button-square-radius, var(--m3-shape-corner-small)));
@@ -1980,11 +1971,7 @@ textarea {
 
 .m3-disclosure-chevron {
   flex: none;
-  transition: transform var(--m3-motion-duration-default-spatial) var(--m3-motion-default-spatial);
-}
-
-.m3-disclosure[open] .m3-disclosure-chevron {
-  transform: rotate(180deg);
+  transform: rotate(var(--m3-disclosure-chevron-rotation, 0deg));
 }
 
 .m3-disclosure-content {
@@ -2381,15 +2368,12 @@ textarea {
   border-radius: var(--m3-shape-corner-large);
   background: var(--m3-surface-container-low);
   cursor: pointer;
-  transition: border-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects), background-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects), transform var(--m3-motion-duration-fast-spatial) var(--m3-motion-fast-spatial);
+  transform: scale(var(--m3-appearance-choice-press-scale, 1));
+  transition: border-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects), background-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects);
 }
 
 @media (hover: hover) {
   .m3-choice:hover { background: var(--m3-surface-container-high); }
-}
-
-.m3-choice:active {
-  transform: scale(0.99);
 }
 
 .m3-choice input[type="radio"] {
@@ -2408,7 +2392,7 @@ textarea {
   background: var(--m3-primary-container);
 }
 
-.m3-choice:has(input:checked) :is(.font-semibold, .text-on-surface) {
+.m3-choice:has(input:checked) .text-on-surface {
   color: var(--m3-on-primary-container);
 }
 
@@ -2501,6 +2485,7 @@ textarea {
   background: var(--m3-surface-container-low);
   color: var(--m3-on-surface);
   cursor: pointer;
+  transform: scale(var(--m3-appearance-choice-press-scale, 1));
   font-size: var(--m3-type-label-medium-size);
   font-weight: var(--m3-type-label-large-weight);
   text-align: center;
@@ -2674,12 +2659,12 @@ textarea {
   color: var(--m3-on-primary-container);
   text-decoration: none;
   text-align: center;
-  transition: transform var(--m3-motion-duration-fast-spatial) var(--m3-motion-fast-spatial), box-shadow var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects);
+  transform: translateY(var(--m3-stat-card-lift, 0px));
+  transition: box-shadow var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects);
 }
 
 @media (hover: hover) {
   .m3-stat-card:hover {
-    transform: translateY(-2px);
     box-shadow: var(--m3-elevation-2);
   }
 }
@@ -3216,7 +3201,8 @@ textarea {
   letter-spacing: var(--m3-type-label-large-tracking);
   font-variant-numeric: tabular-nums;
   font-weight: var(--m3-type-label-large-weight);
-  transition: background-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects), border-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects), transform var(--m3-motion-duration-fast-spatial) var(--m3-motion-fast-spatial);
+  transform: scale(var(--m3-calendar-day-press-scale, 1));
+  transition: background-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects), border-color var(--m3-motion-duration-fast-effects) var(--m3-motion-fast-effects);
 }
 
 @media (hover: hover) {
@@ -3224,7 +3210,7 @@ textarea {
 }
 
 .m3-calendar-day:active {
-  transform: scale(0.94);
+  color: var(--m3-on-surface);
 }
 
 .m3-calendar-day-muted {

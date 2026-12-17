@@ -109,7 +109,7 @@ export function TaskDetailClient({ item, items }: { item: ReminderItemWithDetail
             <AlertTriangle size={24} />
           </div>
           <div>
-            <p id="task-delete-description" className="text-on-surface">Are you sure you want to delete <span className="font-semibold">{item.name}</span>?</p>
+            <p id="task-delete-description" className="text-on-surface">Are you sure you want to delete <span className="m3-type-body-medium-emphasized">{item.name}</span>?</p>
             <p id="task-delete-warning" className="mt-1 text-sm text-on-surface-variant">This action cannot be undone.</p>
           </div>
           <div className="flex gap-3 w-full mt-4">

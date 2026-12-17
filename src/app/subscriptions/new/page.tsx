@@ -98,7 +98,7 @@ function NewSubscriptionForm() {
         <M3BackLink href="/subscriptions" className="mb-8">Back to Subscriptions</M3BackLink>
 
         <h1 className="m3-page-title mb-1">Add a subscription</h1>
-        <p className="text-sm text-on-surface-variant mb-8">Search a service name or website, then choose the matching brand and domain.</p>
+        <p className="m3-page-description">Search a service name or website, then choose the matching brand and domain.</p>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>}

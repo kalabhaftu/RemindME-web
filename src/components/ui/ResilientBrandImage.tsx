@@ -19,7 +19,7 @@ export function ResilientBrandImage({ name, src, brandDomain, size = 'md', fallb
         <img src={imageSrc} alt="" className={`h-full w-full ${fallback === 'initials' ? 'object-cover' : 'object-contain'}`} onError={() => setFailedSrc(imageSrc)} />
       </>
     : fallback === 'initials'
-      ? <span className="text-xs font-semibold">{initials}</span>
+      ? <span className="text-xs font-medium">{initials}</span>
       : <CreditCard size={size === 'sm' ? 14 : 17} aria-hidden="true" />
 
   if (fallback === 'initials') {

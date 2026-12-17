@@ -17,6 +17,10 @@ type M3MenuSelectFieldProps = {
   onValueChange: (value: string) => void
   disabled?: boolean
   className?: string
+  name?: string
+  required?: boolean
+  supportingText?: string
+  error?: boolean
 }
 
 const expressiveShapeStyle = {
@@ -32,6 +36,10 @@ export function M3MenuSelectField({
   onValueChange,
   disabled = false,
   className = '',
+  name,
+  required = false,
+  supportingText,
+  error = false,
 }: M3MenuSelectFieldProps) {
   return (
     <Select
@@ -44,6 +52,10 @@ export function M3MenuSelectField({
       density="default"
       popupSurface="expressive"
       disabled={disabled}
+      name={name}
+      required={required}
+      supportingText={supportingText}
+      error={error}
       onChange={(event) => onValueChange(event.detail.value ?? '')}
     >
       {options.map((option) => (

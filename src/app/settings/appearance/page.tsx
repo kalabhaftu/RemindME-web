@@ -1,7 +1,9 @@
 'use client'
 
+import { useRef, type ReactNode } from 'react'
 import { AppShell } from '@/components/AppShell'
 import { M3Button } from '@/components/ui/Button'
+import { useInteractiveSpringValue } from '@/components/ui/useInteractiveSpringValue'
 import { useAppearance } from '@/components/theme/AppearanceProvider'
 import { CURATED_PALETTES, DensityMode, MotionMode, NavigationMode, ThemeMode } from '@/lib/design/theme'
 
@@ -11,6 +13,26 @@ const themeModes: { value: ThemeMode; label: string; description: string }[] = [
   { value: 'dark', label: 'Dark', description: 'Tonal dark surfaces' },
   { value: 'amoled', label: 'AMOLED black', description: 'Black background and surfaces' },
 ]
+
+function initialChoiceScale() {
+  return 1
+}
+
+function targetChoiceScale(element: HTMLElement) {
+  return element.matches(':active') ? 0.99 : 1
+}
+
+function SpringChoiceLabel({ className, children }: { className: string; children: ReactNode }) {
+  const elementRef = useRef<HTMLLabelElement>(null)
+  useInteractiveSpringValue({
+    elementRef,
+    variable: '--m3-appearance-choice-press-scale',
+    initialValue: initialChoiceScale,
+    targetValue: targetChoiceScale,
+  })
+
+  return <label ref={elementRef} className={className}>{children}</label>
+}
 
 function ChoiceGroup<T extends string>({
   label,
@@ -32,7 +54,7 @@ function ChoiceGroup<T extends string>({
         {options.map((option) => {
           const selected = value === option.value
           return (
-            <label
+            <SpringChoiceLabel
               key={option.value}
               className={`m3-choice${selected ? ' m3-choice-selected' : ''}`}
             >
@@ -48,7 +70,7 @@ function ChoiceGroup<T extends string>({
                 <span className="m3-type-label-large-emphasized block text-on-surface">{option.label}</span>
                 {option.description && <span className="mt-1 block text-sm text-on-surface-variant">{option.description}</span>}
               </span>
-            </label>
+            </SpringChoiceLabel>
           )
         })}
       </div>
@@ -97,7 +119,7 @@ export default function AppearancePage() {
               {CURATED_PALETTES.map((palette) => {
                 const selected = preferences.seed === palette.seed
                 return (
-                  <label
+                  <SpringChoiceLabel
                     key={palette.name}
                     className={`m3-palette-choice${selected ? ' m3-palette-choice-selected' : ''}`}
                   >
@@ -110,7 +132,7 @@ export default function AppearancePage() {
                     />
                     <span className="m3-palette-swatch" style={{ backgroundColor: palette.seed }} aria-hidden="true" />
                     <span className="m3-palette-label m3-type-label-large-emphasized">{palette.name}</span>
-                  </label>
+                  </SpringChoiceLabel>
                 )
               })}
             </div>

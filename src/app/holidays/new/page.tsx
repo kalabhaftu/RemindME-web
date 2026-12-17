@@ -76,7 +76,7 @@ function NewCustomHolidayForm() {
         <M3BackLink href="/holidays" className="mb-8">Back to Holidays</M3BackLink>
 
         <h1 className="m3-page-title mb-1">Add a custom event</h1>
-        <p className="text-sm text-on-surface-variant mb-8">Create your own repeating events like Anniversaries or Graduations.</p>
+        <p className="m3-page-description">Create your own repeating events like Anniversaries or Graduations.</p>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && (

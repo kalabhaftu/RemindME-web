@@ -41,7 +41,7 @@ export function M3AppBar({
     >
       <div className="m3-app-bar-leading">{leading}</div>
       <div className="m3-app-bar-heading">
-        <span className="m3-app-bar-title" aria-current="page">{title}</span>
+        <span className="m3-app-bar-title">{title}</span>
         {subtitle && <span className="m3-app-bar-subtitle">{subtitle}</span>}
       </div>
       <div className="m3-app-bar-actions">{actions}</div>

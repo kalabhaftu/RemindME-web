@@ -1,6 +1,6 @@
 'use client'
 
-import { KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { KeyboardEvent, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import {
   format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
   eachDayOfInterval, isSameMonth, isSameDay, isToday, addDays,
@@ -10,8 +10,21 @@ import { cn } from '@/lib/cn'
 import { getCalendarNavigationDate, getCalendarPeriodNavigationDate } from '@/lib/design/calendar-navigation'
 import { M3ButtonGroup, M3IconButton } from '@/components/ui/Button'
 import { ChevronLeft, ChevronRight } from '@/components/ui/MaterialIcons'
+import { useInteractiveSpringValue } from '@/components/ui/useInteractiveSpringValue'
 
 export type CalendarView = 'month' | 'week' | 'agenda'
+
+function CalendarDayButton({ children, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { children: ReactNode }) {
+  const elementRef = useRef<HTMLButtonElement>(null)
+  useInteractiveSpringValue({
+    elementRef,
+    variable: '--m3-calendar-day-press-scale',
+    initialValue: () => 1,
+    targetValue: (element) => element.matches(':active') ? 0.94 : 1,
+  })
+
+  return <button {...props} ref={elementRef} className={className}>{children}</button>
+}
 
 interface CalendarProps {
   currentDate: Date
@@ -146,7 +159,7 @@ export function Calendar({
     const isFocusTarget = isSameDay(day, focusDate)
     return (
       <div key={day.toISOString()} role="gridcell" aria-selected={isSelected} className="m3-calendar-gridcell">
-        <button
+        <CalendarDayButton
           type="button"
           data-calendar-date={format(day, 'yyyy-MM-dd')}
           tabIndex={isFocusTarget ? 0 : -1}
@@ -168,7 +181,7 @@ export function Calendar({
           {kind === 'week' && <span className="m3-calendar-week-label m3-type-label-small">{format(day, 'EEE')}</span>}
           <span>{format(day, 'd')}</span>
           <DayDots dayOccurrences={dayOccurrences} />
-        </button>
+        </CalendarDayButton>
       </div>
     )
   }

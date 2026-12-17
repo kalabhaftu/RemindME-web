@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -15,6 +15,7 @@ import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 import { M3FabMenu } from '@/components/ui/M3FabMenu'
 import { M3Snackbar } from '@/components/ui/M3Snackbar'
 import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
+import { useInteractiveSpringValue } from '@/components/ui/useInteractiveSpringValue'
 import { useLocalDayClock } from '@/lib/use-local-day-clock'
 import { useRefreshOnReturn } from '@/lib/use-refresh-on-return'
 import { listenForReminderDataChanges } from '@/lib/reminder-realtime'
@@ -25,6 +26,28 @@ const QUICK_ADD = [
   { href: '/tasks/new', label: 'Task', icon: 'add_task' },
   { href: '/holidays', label: 'Holiday', icon: 'event' },
 ]
+
+type DashboardStat = { href: string; label: string; count: number; icon: string; tone: string }
+
+function DashboardStatLink({ href, label, count, icon, tone }: DashboardStat) {
+  const elementRef = useRef<HTMLAnchorElement>(null)
+  useInteractiveSpringValue({
+    elementRef,
+    variable: '--m3-stat-card-lift',
+    initialValue: () => 0,
+    targetValue: (element) => element.matches(':hover') ? -2 : 0,
+  })
+
+  return (
+    <Link ref={elementRef} href={href} className={`m3-stat-card m3-interactive-card m3-stat-card-${tone}`}>
+      <span className="m3-stat-icon"><MaterialSymbol name={icon} size={24} weight={500} /></span>
+      <span className="m3-stat-copy">
+        <span className="m3-stat-count">{count}</span>
+        <span className="m3-stat-label">{label}</span>
+      </span>
+    </Link>
+  )
+}
 
 export default function DashboardClient({ initialReminders, initialNow }: { initialReminders: ReminderItemWithDetails[]; initialNow: string }) {
   const reminders = initialReminders
@@ -125,15 +148,7 @@ export default function DashboardClient({ initialReminders, initialNow }: { init
           { href: '/people', label: 'People', count: stats.people, icon: 'group', tone: 'primary' },
           { href: '/subscriptions', label: 'Subscriptions', count: stats.subs, icon: 'credit_card', tone: 'secondary' },
           { href: '/tasks', label: 'Tasks', count: stats.tasks, icon: 'task_alt', tone: 'tertiary' },
-        ].map(({ href, label, count, icon, tone }) => (
-          <Link key={href} href={href} className={`m3-stat-card m3-interactive-card m3-stat-card-${tone}`}>
-            <span className="m3-stat-icon"><MaterialSymbol name={icon} size={24} weight={500} /></span>
-            <span className="m3-stat-copy">
-              <span className="m3-stat-count">{count}</span>
-              <span className="m3-stat-label">{label}</span>
-            </span>
-          </Link>
-        ))}
+        ].map((stat) => <DashboardStatLink key={stat.href} {...stat} />)}
       </section>
 
       <section className="m3-quick-actions" aria-label="Create a reminder">

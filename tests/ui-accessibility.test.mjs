@@ -84,11 +84,12 @@ test("custom appearance seed keeps the visible label in the input name", () => {
 test("calendar setup disclosures use native expandable summaries with shared M3 styling", () => {
   assert.match(settingsSource, /<M3Disclosure summary="Google Calendar setup">/);
   assert.match(settingsSource, /<M3Disclosure summary="Outlook Calendar setup">/);
-  assert.match(disclosureSource, /<details \{\.\.\.props\} className=\{cn\('m3-disclosure', className\)\}>/);
+  assert.match(disclosureSource, /<details \{\.\.\.props\} ref=\{elementRef\} className=\{cn\('m3-disclosure', className\)\}>/);
+  assert.match(disclosureSource, /variable: '--m3-disclosure-chevron-rotation'/);
   assert.match(disclosureSource, /<summary className="m3-disclosure-trigger m3-interactive-card m3-type-label-large-emphasized">/);
   assert.match(disclosureSource, /<ChevronDown className="m3-disclosure-chevron" size=\{20\} aria-hidden="true" \/>/);
   assert.match(appearanceCss, /\.m3-disclosure-trigger\s*\{[^}]*min-height:\s*3\.5rem/s);
-  assert.match(appearanceCss, /\.m3-disclosure\[open\] \.m3-disclosure-chevron\s*\{[^}]*transform:\s*rotate\(180deg\)/);
+  assert.match(appearanceCss, /\.m3-disclosure-chevron\s*\{[^}]*transform:\s*rotate\(var\(--m3-disclosure-chevron-rotation, 0deg\)\)/);
 });
 
 test("custom checkboxes use Material geometry and separate disabled state colors", () => {
@@ -161,6 +162,10 @@ test("menu select uses the Expressive Material surface and preserves a named con
   const menuSelectSource = readFileSync(new URL("../src/components/ui/M3MenuSelectField.tsx", import.meta.url), "utf8");
   assert.match(menuSelectSource, /from 'material\/react'/);
   assert.match(menuSelectSource, /<Select[\s\S]*?label=\{label\}[\s\S]*?value=\{value\}[\s\S]*?popupSurface="expressive"/);
+  for (const prop of ["name", "required", "supportingText", "error"]) {
+    assert.match(menuSelectSource, new RegExp(`${prop}\\?:`), `shared select should support ${prop}`);
+    assert.match(menuSelectSource, new RegExp(`${prop}=\\{${prop}\\}`), `shared select should forward ${prop}`);
+  }
   assert.match(menuSelectSource, /onChange=\{\(event\) => onValueChange\(event\.detail\.value \?\? ''\)\}/);
   assert.match(menuSelectSource, /<SelectOption key=\{option\.value\} value=\{option\.value\} disabled=\{option\.disabled\}>/);
   assert.match(appearanceCss, /\.m3-menu-select-field\s*\{\s*display:\s*block;\s*width:\s*100%;\s*min-width:\s*0;/);
@@ -366,6 +371,7 @@ test("viewport exposes physical safe areas for notched devices", () => {
 
 test("the shared expressive app bar keeps the active page title visible and fills on scroll", () => {
   assert.match(appShellSource, /<M3AppBar[\s\S]*?title=\{title \?\? 'RemindME'\}/);
+  assert.doesNotMatch(appBarSource, /m3-app-bar-title" aria-current=/);
   assert.match(appBarSource, /window\.addEventListener\('scroll', syncScrollState, \{ passive: true \}\)/);
   assert.match(appBarSource, /data-scrolled=\{scrolled\}/);
   assert.match(appearanceCss, /\.m3-app-bar\[data-scrolled='true'\]\s*\{[^}]*background:\s*var\(--m3-surface-container\)/);
@@ -457,10 +463,11 @@ test("M3 toolbar exposes a labeled horizontal toolbar landmark", () => {
 
 test("M3 split button defines token-based expressive shape states and reduced motion", () => {
   assert.match(splitButtonCss, /gap:\s*var\(--m3-space-0-5\)/);
-  assert.match(splitButtonCss, /data-open='true'[\s\S]*?border-start-start-radius:\s*var\(--m3-shape-corner-full\)/);
+  assert.match(splitButtonCss, /border-start-start-radius:\s*var\(--m3-split-trigger-leading-radius,/);
+  assert.match(splitButtonSource, /useInteractiveSpringValue\(/);
+  assert.match(splitButtonSource, /element\.getAttribute\('aria-expanded'\) === 'true'\) return size \/ 2/);
   assert.match(splitButtonCss, /@media \(hover: hover\)[\s\S]*?\.root:hover \.primary/);
   assert.match(splitButtonCss, /\.root:is\(:focus-within,\s*:active\) \.primary/);
-  assert.match(splitButtonCss, /\.root:is\(:focus-within,\s*:active\) \.menuTrigger/);
   assert.match(splitButtonCss, /prefers-reduced-motion:\s*reduce/);
   assert.match(splitButtonCss, /\.menuItem:disabled,[\s\S]*?color:\s*color-mix\(in srgb, var\(--m3-on-surface\) var\(--m3-opacity-disabled-content\), transparent\)/);
   assert.doesNotMatch(splitButtonCss.match(/\.menuItem:disabled,[\s\S]*?\n\}/)?.[0] ?? "", /opacity:\s*var\(--m3-opacity-disabled\)/);
@@ -567,7 +574,8 @@ test("compact create menu moves focus on open and lets Tab leave", () => {
   assert.match(fabMenuSource, /else if \(event\.key === 'Tab'\) \{\s*setOpen\(false\)/);
   assert.match(fabMenuSource, /role="menuitem" tabIndex=\{-1\}/);
   assert.ok(fabMenuSource.indexOf("className={styles.trigger}") < fabMenuSource.indexOf("role=\"menu\""));
-  assert.match(fabMenuCss, /flex-direction:\s*column-reverse/);
+  assert.match(fabMenuCss, /inset-block-end:\s*calc\(100% \+ var\(--m3-space-2\)\)/);
+  assert.match(fabMenuSource, /aria-hidden=\{!open\}[\s\S]*?inert=\{!open\}/);
   assert.match(fabMenuCss, /prefers-reduced-motion:\s*reduce/);
   assert.match(fabMenuCss, /forced-colors:\s*active/);
 });
@@ -800,6 +808,20 @@ test("expressive emphasized typography uses role-specific M3 weights and trackin
   assert.match(appearanceCss, /\.m3-section-heading\s*\{[^}]*font-weight: var\(--m3-type-weight-medium\)/s);
   assert.match(appearanceCss, /\.m3-tab\[aria-selected="true"\]\s*\{[^}]*font-weight: var\(--m3-type-weight-bold\)/s);
   assert.match(appearanceCss, /\.m3-template-copy h2\s*\{[^}]*font-weight: var\(--m3-type-weight-bold\)/s);
+  const deleteDetailSources = [
+    readFileSync(new URL("../src/app/people/[id]/PersonDetailClient.tsx", import.meta.url), "utf8"),
+    readFileSync(new URL("../src/app/subscriptions/[id]/SubscriptionDetailClient.tsx", import.meta.url), "utf8"),
+    readFileSync(new URL("../src/app/tasks/[id]/TaskDetailClient.tsx", import.meta.url), "utf8"),
+  ];
+  const holidayEditSource = readFileSync(new URL("../src/app/holidays/[id]/edit/page.tsx", import.meta.url), "utf8");
+  const mobileHintSource = readFileSync(new URL("../src/components/MobileAppHint.tsx", import.meta.url), "utf8");
+  const brandImageSource = readFileSync(new URL("../src/components/ui/ResilientBrandImage.tsx", import.meta.url), "utf8");
+  assert.ok(deleteDetailSources.every((source) => source.includes("m3-type-body-medium-emphasized")));
+  assert.doesNotMatch(settingsSource + mobileHintSource + brandImageSource + deleteDetailSources.join("\n"), /font-semibold/);
+  assert.match(personCreateSource, /className="m3-page-description"/);
+  assert.match(subscriptionCreateSource, /className="m3-page-description"/);
+  assert.match(newHolidaySource, /className="m3-page-description"/);
+  assert.match(holidayEditSource, /className="m3-page-description"/);
 });
 
 test("baseline and emphasized type tracking match Google's M3 tokens", () => {
@@ -945,6 +967,12 @@ test("list selection and disabled states are exposed and all M3 CSS tokens resol
     "--m3-expressive-shape-target",
     "--m3-button-spring-radius",
     "--m3-icon-button-spring-radius",
+    "--m3-button-press-scale",
+    "--m3-icon-button-press-scale",
+    "--m3-disclosure-chevron-rotation",
+    "--m3-stat-card-lift",
+    "--m3-calendar-day-press-scale",
+    "--m3-appearance-choice-press-scale",
     "--m3-symbol-fill",
     "--m3-symbol-size",
     "--m3-symbol-weight",

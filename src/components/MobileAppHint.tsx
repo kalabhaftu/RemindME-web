@@ -38,7 +38,7 @@ export function MobileAppHint() {
       <Download size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
       <p className="flex-1 leading-5 text-on-surface-variant">
         RemindME works best in the Android app. You can keep using the web or get the latest signed APK from GitHub.
-        <a href={releaseUrl} target="_blank" rel="noreferrer" className="ms-1 font-semibold text-primary underline underline-offset-4">Get the app</a>
+        <a href={releaseUrl} target="_blank" rel="noreferrer" className="ms-1 font-medium text-primary underline underline-offset-4">Get the app</a>
       </p>
       <M3IconButton
         aria-label="Dismiss app suggestion"

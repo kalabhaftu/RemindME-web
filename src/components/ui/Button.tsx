@@ -5,10 +5,23 @@ import { cn } from '@/lib/cn'
 import { MOTION_SPRINGS, PhysicsSpring, type MotionScheme } from '@/lib/design/motion'
 import { useMotionPreference } from '@/lib/design/use-motion-preference'
 import { M3_BUTTON_VARIANT_CLASS, type M3ButtonShape, type M3ButtonSize, type M3ButtonToggleVariant, type M3ButtonVariant } from './button-variants'
+import { useInteractiveSpringValue } from './useInteractiveSpringValue'
 
 export type { M3ButtonShape, M3ButtonSize, M3ButtonToggleVariant, M3ButtonVariant } from './button-variants'
 
 type ShapeSpringKind = 'button' | 'icon-button'
+
+function initialPressScale() {
+  return 1
+}
+
+function buttonPressScale(element: HTMLElement) {
+  return element.matches(':active') && !element.hasAttribute('disabled') ? 0.97 : 1
+}
+
+function iconButtonPressScale(element: HTMLElement) {
+  return element.matches(':active') && !element.hasAttribute('disabled') ? 0.94 : 1
+}
 
 function cssLengthInPixels(value: string, rootFontSize: number, referenceSize: number) {
   const parsed = Number.parseFloat(value)
@@ -229,6 +242,12 @@ export const M3Button = forwardRef<HTMLButtonElement, M3ButtonProps>(function M3
     assignForwardedRef(ref, element)
   }, [ref])
   const { reduced, scheme } = useMotionPreference()
+  useInteractiveSpringValue({
+    elementRef,
+    variable: '--m3-button-press-scale',
+    initialValue: initialPressScale,
+    targetValue: buttonPressScale,
+  })
   useButtonShapeSpring(elementRef, 'button', scheme, reduced)
 
   const handleClick: ButtonHTMLAttributes<HTMLButtonElement>['onClick'] = (event) => {
@@ -270,6 +289,12 @@ export const M3IconButton = forwardRef<HTMLButtonElement, M3IconButtonProps>(fun
     assignForwardedRef(ref, element)
   }, [ref])
   const { reduced, scheme } = useMotionPreference()
+  useInteractiveSpringValue({
+    elementRef,
+    variable: '--m3-icon-button-press-scale',
+    initialValue: initialPressScale,
+    targetValue: iconButtonPressScale,
+  })
   useButtonShapeSpring(elementRef, 'icon-button', scheme, reduced)
 
   const handleClick: ButtonHTMLAttributes<HTMLButtonElement>['onClick'] = (event) => {
