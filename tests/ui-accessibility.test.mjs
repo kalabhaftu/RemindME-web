@@ -785,6 +785,12 @@ test("appearance palettes keep equal tracks and center the final wide-screen row
   assert.match(appearanceCss, /\.m3-palette-choice:last-child:nth-child\(odd\)\s*\{\s*grid-column:\s*4 \/ span 2/);
 });
 
+test("appearance theme mode choices center each label inside equal-width controls", () => {
+  assert.match(appearanceCss, /\.m3-theme-mode-choice-group \.m3-choice-grid\s*\{\s*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(appearanceCss, /\.m3-theme-mode-choice-group \.m3-choice\s*\{[^}]*align-content:\s*center;[^}]*justify-content:\s*center;[^}]*text-align:\s*center;/);
+  assert.match(appearanceCss, /\.m3-theme-mode-choice-group \.m3-choice > span:last-child\s*\{[^}]*align-items:\s*center;[^}]*justify-content:\s*center;[^}]*text-align:\s*center;/);
+});
+
 test("appearance preview wraps at the app-content breakpoint", () => {
   assert.match(appearanceCss, /@container app-content \(max-width: 44rem\)\s*\{[\s\S]*?\.m3-appearance-preview\s*\{\s*align-items:\s*flex-start;\s*flex-direction:\s*column;/);
   assert.match(appearanceCss, /@container app-content \(max-width: 44rem\)\s*\{[\s\S]*?\.m3-preview-surface\s*\{\s*width:\s*100%;\s*min-width:\s*0;\s*flex-wrap:\s*wrap;/);
