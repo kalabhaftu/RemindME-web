@@ -13,6 +13,7 @@ import { M3ButtonLink, M3IconButtonLink } from "../src/components/ui/M3ButtonLin
 import { RouteLoadError } from "../src/components/ui/RouteLoadError.tsx";
 import { M3Snackbar } from "../src/components/ui/M3Snackbar.tsx";
 import { M3Toolbar } from "../src/components/ui/Toolbar.tsx";
+import { M3Tabs } from "../src/components/ui/Tabs.tsx";
 import { M3ListItemButton, M3SelectableCardButton } from "../src/components/ui/List.tsx";
 import { M3MasterDetail } from "../src/components/ui/M3MasterDetail.tsx";
 import { M3IconChoiceGroup } from "../src/components/ui/M3IconChoiceGroup.tsx";
@@ -26,6 +27,7 @@ const splitButtonCss = readFileSync(new URL("../src/components/ui/SplitButton.mo
 const splitButtonSource = readFileSync(new URL("../src/components/ui/SplitButton.tsx", import.meta.url), "utf8");
 const appearanceCss = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
 const buttonSource = readFileSync(new URL("../src/components/ui/Button.tsx", import.meta.url), "utf8");
+const tabsSource = readFileSync(new URL("../src/components/ui/Tabs.tsx", import.meta.url), "utf8");
 const calendarCss = appearanceCss;
 const fabMenuSource = readFileSync(new URL("../src/components/ui/M3FabMenu.tsx", import.meta.url), "utf8");
 const fabMenuCss = readFileSync(new URL("../src/components/ui/M3FabMenu.module.css", import.meta.url), "utf8");
@@ -782,6 +784,28 @@ test("appearance preview wraps at the app-content breakpoint", () => {
   assert.match(appearanceCss, /@container app-content \(max-width: 44rem\)\s*\{[\s\S]*?\.m3-preview-surface\s*\{\s*width:\s*100%;\s*min-width:\s*0;\s*flex-wrap:\s*wrap;/);
   assert.match(appearanceCss, /@media \(max-width: 599px\)\s*\{[\s\S]*?\.m3-appearance-preview\s*\{\s*align-items:\s*flex-start;\s*flex-direction:\s*column;/);
   assert.match(appearanceCss, /@media \(max-width: 599px\)\s*\{[\s\S]*?\.m3-preview-surface\s*\{\s*width:\s*100%;\s*min-width:\s*0;\s*flex-wrap:\s*wrap;/);
+});
+
+test("M3 tab indicator uses a retargetable spatial spring and honors reduced motion", () => {
+  const markup = renderToStaticMarkup(createElement(M3Tabs, {
+    value: "in_app",
+    options: [
+      { value: "in_app", label: "In-app" },
+      { value: "missed", label: "Missed" },
+    ],
+    onChange: () => {},
+    "aria-label": "Notification views",
+    idPrefix: "notification-view",
+  }));
+
+  assert.match(tabsSource, /new PhysicsSpring\(target, MOTION_SPRINGS\[scheme\]\.default\.spatial\)/);
+  assert.match(tabsSource, /spring\.retarget\(target\)/);
+  assert.match(tabsSource, /if \(reduced\)\s*\{\s*const settled = spring\.finish\(\)\.position/s);
+  assert.match(markup, /role="tablist" aria-label="Notification views"/);
+  assert.match(markup, /class="m3-tabs-indicator" aria-hidden="true" data-visible="false"/);
+  assert.match(appearanceCss, /\.m3-tabs\s*\{[^}]*position:\s*relative/s);
+  assert.match(appearanceCss, /\.m3-tabs-indicator\s*\{[^}]*transform: translateX\(var\(--m3-tabs-indicator-x, 0px\)\)/s);
+  assert.doesNotMatch(appearanceCss, /\.m3-tab::before\s*\{[^}]*transition:\s*transform/s);
 });
 
 test("saved-holiday load failures have a retry path and cannot appear as an empty list", () => {

@@ -3054,6 +3054,9 @@ textarea {
 }
 
 .m3-tabs {
+  --m3-tabs-indicator-x: 0px;
+  --m3-tabs-indicator-width: 0px;
+  position: relative;
   display: flex;
   min-width: 0;
   max-width: 100%;
@@ -3092,20 +3095,19 @@ textarea {
   font-weight: var(--m3-type-weight-bold);
 }
 
-.m3-tab::before {
+.m3-tabs-indicator {
   position: absolute;
-  inset-inline: var(--m3-space-2);
-  bottom: -1px;
+  left: 0;
+  bottom: 0;
+  width: var(--m3-tabs-indicator-width, 0px);
   height: 3px;
-  transform: scaleX(0);
-  transform-origin: center;
+  transform: translateX(var(--m3-tabs-indicator-x, 0px));
   border-radius: var(--m3-shape-corner-full) var(--m3-shape-corner-full) 0 0;
   background: var(--m3-primary);
-  content: '';
-  transition: transform var(--m3-motion-duration-default-spatial) var(--m3-motion-default-spatial);
+  pointer-events: none;
 }
 
-.m3-tab[aria-selected="true"]::before { transform: scaleX(1); }
+.m3-tabs-indicator[data-visible="false"] { visibility: hidden; }
 
 .m3-tab:focus-visible {
   outline: 3px solid var(--m3-primary);

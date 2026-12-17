@@ -1,5 +1,11 @@
 # Rewrite Progress
 
+## 2026-12-17 continuation — spring-driven notification tabs
+
+- Replaced the Notifications tab underline's CSS timing curve with one measured indicator driven by the shared `PhysicsSpring`. The position and width retarget together when switching tabs, retain in-flight velocity, and settle immediately when app or OS reduced motion is active. The indicator tracks tab/container resizing and remains decorative to assistive technology; the native tab roles and keyboard behavior are unchanged.
+- Added a source/SSR regression. The focused UI accessibility suite passes 96/96; the complete suite passes 183/183; TypeScript and full ESLint pass; isolated production build generates all 32 routes; Playwright passes 7/7 against that build at the configured `localhost:3020` port.
+- This E2E suite covers signed-out routing, legal/login responsive states, shared button press behavior, reduced motion, forced colors, and RTL. It does not mount authenticated Notifications, so rendered tab switching and assistive-technology behavior remain open. Google sign-in reached the account chooser and is waiting for the user to enter their password. No app data or backend configuration was changed.
+
 ## 2026-12-17 continuation — shared button press motion
 
 - Removed competing hard-coded active transforms from shared M3 button and icon-button styles. M3 buttons, icon buttons, and their navigation-link equivalents now drive pressed scale with the existing retargetable spring hook and honor OS/app reduced-motion preference. Appearance theme, density, contrast, motion and navigation choice cards use the same spring-driven press feedback. Typography cleanup replaces residual 600-weight utility emphasis with the app's M3 medium/emphasized roles and uses the shared Body Large page-description style for form intros.

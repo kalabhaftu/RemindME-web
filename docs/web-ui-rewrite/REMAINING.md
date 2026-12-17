@@ -1,5 +1,7 @@
 # Remaining Work
 
+- Notifications' selected-tab indicator now uses the retargetable spatial spring, including resizing and reduced-motion behavior. Source/SSR, all 183 tests, lint, isolated 32-route production build, and 7 signed-out browser checks pass. The current browser suite does not exercise the authenticated Notifications tab interaction; visually verify rapid tab changes, compact horizontal scrolling, focus, and screen-reader output after Google sign-in.
+
 - Shared M3 buttons, icon buttons, and Appearance choice cards now spring their pressed scale with reduced-motion snapping. Button/icon press and outside-release behavior is verified on the public login in the current production build. Continue the motion audit across remaining page-level transforms/clip-path changes and check authenticated components; existing CSS transitions otherwise use spring curves but cannot preserve in-flight velocity when retargeted.
 
 - Typography aliases resolve to M3 roles, residual 600-weight utility emphasis is removed, and form intro copy uses the shared Body Large page-description role. Complete a route-by-route hierarchy audit, then verify wrapping at compact widths, browser zoom and supported scripts; do not force Display roles onto information-dense pages without a content-hierarchy reason.

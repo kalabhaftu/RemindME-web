@@ -1,7 +1,9 @@
 'use client'
 
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
+import { MOTION_SPRINGS, PhysicsSpring } from '@/lib/design/motion'
+import { useMotionPreference } from '@/lib/design/use-motion-preference'
 
 export interface M3TabOption<Value extends string> {
   value: Value
@@ -28,6 +30,84 @@ export function M3Tabs<Value extends string>({
   className,
 }: M3TabsProps<Value>) {
   const tabRefs = useRef(new Map<Value, HTMLButtonElement>())
+  const rootRef = useRef<HTMLDivElement>(null)
+  const indicatorRef = useRef<HTMLSpanElement>(null)
+  const springRef = useRef<PhysicsSpring | null>(null)
+  const { reduced, scheme } = useMotionPreference()
+
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    const indicator = indicatorRef.current
+    const selectedTab = tabRefs.current.get(value)
+    if (!root || !indicator || !selectedTab) {
+      indicatorRef.current?.setAttribute('data-visible', 'false')
+      return
+    }
+
+    const target = [selectedTab.offsetLeft, selectedTab.offsetWidth]
+    const spring = springRef.current
+    if (!spring || spring.state.position.length !== target.length) {
+      const initial = new PhysicsSpring(target, MOTION_SPRINGS[scheme].default.spatial)
+      springRef.current = initial
+      indicator.style.setProperty('--m3-tabs-indicator-x', `${target[0]}px`)
+      indicator.style.setProperty('--m3-tabs-indicator-width', `${target[1]}px`)
+    } else {
+      spring.setSpec(MOTION_SPRINGS[scheme].default.spatial)
+      spring.retarget(target)
+      if (reduced) {
+        const settled = spring.finish().position
+        indicator.style.setProperty('--m3-tabs-indicator-x', `${settled[0]}px`)
+        indicator.style.setProperty('--m3-tabs-indicator-width', `${settled[1]}px`)
+      }
+    }
+    indicator.setAttribute('data-visible', 'true')
+
+    let frame = 0
+    let lastTime: number | undefined
+    const animate = (time: number) => {
+      const activeSpring = springRef.current
+      if (!activeSpring) return
+      const deltaSeconds = lastTime === undefined ? 0 : (time - lastTime) / 1000
+      lastTime = time
+      const position = activeSpring.advance(deltaSeconds).position
+      indicator.style.setProperty('--m3-tabs-indicator-x', `${position[0]}px`)
+      indicator.style.setProperty('--m3-tabs-indicator-width', `${position[1]}px`)
+      if (activeSpring.isSettled()) {
+        const settled = activeSpring.finish().position
+        indicator.style.setProperty('--m3-tabs-indicator-x', `${settled[0]}px`)
+        indicator.style.setProperty('--m3-tabs-indicator-width', `${settled[1]}px`)
+        return
+      }
+      frame = window.requestAnimationFrame(animate)
+    }
+
+    if (!reduced && springRef.current && !springRef.current.isSettled()) {
+      frame = window.requestAnimationFrame(animate)
+    }
+
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => {
+      const next = [selectedTab.offsetLeft, selectedTab.offsetWidth]
+      const activeSpring = springRef.current
+      if (!activeSpring) return
+      activeSpring.setSpec(MOTION_SPRINGS[scheme].default.spatial)
+      activeSpring.retarget(next)
+      if (reduced) {
+        const settled = activeSpring.finish().position
+        indicator.style.setProperty('--m3-tabs-indicator-x', `${settled[0]}px`)
+        indicator.style.setProperty('--m3-tabs-indicator-width', `${settled[1]}px`)
+      } else if (!frame) {
+        lastTime = undefined
+        frame = window.requestAnimationFrame(animate)
+      }
+    })
+    observer?.observe(root)
+    tabRefs.current.forEach((tab) => observer?.observe(tab))
+
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame)
+      observer?.disconnect()
+    }
+  }, [options, reduced, scheme, value])
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, current: Value) => {
     const enabled = options.filter((option) => !option.disabled)
@@ -53,7 +133,7 @@ export function M3Tabs<Value extends string>({
   }
 
   return (
-    <div className={cn('m3-tabs', className)} role="tablist" aria-label={ariaLabel} aria-orientation="horizontal">
+    <div ref={rootRef} className={cn('m3-tabs', className)} role="tablist" aria-label={ariaLabel} aria-orientation="horizontal">
       {options.map((option) => {
         const selected = option.value === value
         const tabId = `${idPrefix}-tab-${option.value}`
@@ -79,6 +159,7 @@ export function M3Tabs<Value extends string>({
           </button>
         )
       })}
+      <span ref={indicatorRef} className="m3-tabs-indicator" aria-hidden="true" data-visible="false" />
     </div>
   )
 }
