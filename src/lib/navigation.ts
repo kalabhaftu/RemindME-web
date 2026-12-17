@@ -1,0 +1,11 @@
+export const BASE_NAV_ITEMS: readonly { href: string; label: string; icon: string; compactLabel?: string }[] = [
+  { href: '/', label: 'Home', icon: 'home' },
+  { href: '/people', label: 'People', icon: 'group' },
+  { href: '/subscriptions', label: 'Subscriptions', compactLabel: 'Subs', icon: 'credit_card' },
+  { href: '/tasks', label: 'Tasks', icon: 'task_alt' },
+  { href: '/holidays', label: 'Holidays', icon: 'event' },
+]
+
+export function shouldShowBottomNavigation(pathname: string) {
+  return BASE_NAV_ITEMS.some(({ href }) => pathname === href)
+}

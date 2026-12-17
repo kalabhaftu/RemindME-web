@@ -7,6 +7,7 @@ import { CheckCircle2, Circle, Search } from "../src/components/ui/MaterialIcons
 import { Modal } from "../src/components/ui/Modal.tsx";
 import { M3TextField } from "../src/components/ui/M3TextField.tsx";
 import { M3AvatarPicker } from "../src/components/ui/M3AvatarPicker.tsx";
+import { shouldShowBottomNavigation } from "../src/lib/navigation.ts";
 import { M3BackLink } from "../src/components/ui/M3BackLink.tsx";
 import { M3ButtonLink, M3IconButtonLink } from "../src/components/ui/M3ButtonLink.tsx";
 import { RouteLoadError } from "../src/components/ui/RouteLoadError.tsx";
@@ -29,6 +30,7 @@ const calendarCss = appearanceCss;
 const fabMenuSource = readFileSync(new URL("../src/components/ui/M3FabMenu.tsx", import.meta.url), "utf8");
 const fabMenuCss = readFileSync(new URL("../src/components/ui/M3FabMenu.module.css", import.meta.url), "utf8");
 const appShellSource = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
+const navigationSource = readFileSync(new URL("../src/lib/navigation.ts", import.meta.url), "utf8");
 const routeFocusSource = readFileSync(new URL("../src/components/RouteFocusManager.tsx", import.meta.url), "utf8");
 const appErrorSource = readFileSync(new URL("../src/app/error.tsx", import.meta.url), "utf8");
 const notificationPrefsSource = readFileSync(new URL("../src/components/forms/NotificationPrefs.tsx", import.meta.url), "utf8");
@@ -613,7 +615,7 @@ test("Appearance single-choice cards render a radio dot for the selected option"
 });
 
 test("compact bottom navigation abbreviates only visually and keeps the full accessible name", () => {
-  assert.match(appShellSource, /label: 'Subscriptions', compactLabel: 'Subs'/);
+  assert.match(navigationSource, /label: 'Subscriptions', compactLabel: 'Subs'/);
   assert.match(appShellSource, /aria-label=\{label\}/);
   assert.match(appShellSource, /className="m3-nav-label-compact" aria-hidden="true"/);
   assert.match(appearanceCss, /@media \(max-width: 360px\)\s*\{\s*\.m3-bottom-nav \.m3-nav-label-compactable\s*\{\s*display: none/);
@@ -974,8 +976,7 @@ test("selectable M3 cards centralize pressed state and disabled semantics", () =
 });
 
 test("holiday navigation uses the event symbol rather than the gift symbol", () => {
-  const appShell = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
-  assert.match(appShell, /href: '\/holidays', label: 'Holidays', icon: 'event'/);
+  assert.match(navigationSource, /href: '\/holidays', label: 'Holidays', icon: 'event'/);
 });
 
 test("category list search controls use the shared M3 field treatment", () => {
@@ -1030,7 +1031,14 @@ test("navigation actions share M3 button-link primitives without replacing link 
 });
 
 test("compact primary navigation is limited to primary destinations", () => {
-  assert.match(appShellSource, /const showBottomNavigation = BASE_NAV_ITEMS\.some\(\(\{ href \}\) => pathname === href\)/);
+  for (const pathname of ["/", "/people", "/subscriptions", "/tasks", "/holidays"]) {
+    assert.equal(shouldShowBottomNavigation(pathname), true, `${pathname} is a primary destination`);
+  }
+  for (const pathname of ["/people/new", "/people/abc", "/people/abc/edit", "/search", "/settings", "/notifications"]) {
+    assert.equal(shouldShowBottomNavigation(pathname), false, `${pathname} is a subsequent page`);
+  }
+  assert.match(appShellSource, /const showBottomNavigation = shouldShowBottomNavigation\(pathname\)/);
+  assert.match(navigationSource, /href: '\/holidays', label: 'Holidays', icon: 'event'/);
   assert.match(appShellSource, /data-bottom-navigation=\{showBottomNavigation \? 'shown' : 'hidden'\}/);
   assert.match(appShellSource, /\{showBottomNavigation && \(/);
   assert.match(appearanceCss, /\.m3-shell\[data-bottom-navigation="hidden"\] \.m3-content\s*\{\s*padding-bottom:\s*var\(--m3-space-8\);\s*\}/);

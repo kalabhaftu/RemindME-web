@@ -11,14 +11,7 @@ import { M3SplitButton, type M3SplitButtonAction } from '@/components/ui/SplitBu
 import { M3Toolbar } from '@/components/ui/Toolbar'
 import { M3AppBar } from '@/components/ui/M3AppBar'
 import { M3IconButtonLink } from '@/components/ui/M3ButtonLink'
-
-const BASE_NAV_ITEMS = [
-  { href: '/', label: 'Home', icon: 'home' },
-  { href: '/people', label: 'People', icon: 'group' },
-  { href: '/subscriptions', label: 'Subscriptions', compactLabel: 'Subs', icon: 'credit_card' },
-  { href: '/tasks', label: 'Tasks', icon: 'task_alt' },
-  { href: '/holidays', label: 'Holidays', icon: 'event' },
-]
+import { BASE_NAV_ITEMS, shouldShowBottomNavigation } from '@/lib/navigation'
 
 const UTILITY_ITEMS = [
   { href: '/search', label: 'Search', icon: 'search' },
@@ -63,7 +56,7 @@ export function AppShell({
   action?: React.ReactNode
 }) {
   const pathname = usePathname()
-  const showBottomNavigation = BASE_NAV_ITEMS.some(({ href }) => pathname === href)
+  const showBottomNavigation = shouldShowBottomNavigation(pathname)
   const [menuOpen, setMenuOpen] = useState(false)
   const initialMenuFocusEdge = useRef<'first' | 'last'>('first')
   const menuRef = useRef<HTMLDivElement>(null)
