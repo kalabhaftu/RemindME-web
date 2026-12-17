@@ -9,7 +9,7 @@
 ## 2026-12-17 continuation — current-build browser and configuration recheck
 
 - Re-ran `npm test` on the rewrite checkout: 183/183 pass. The existing app process on the configured port 3020 serves the `.next-verification` build; its build ID matches the generated output. Re-ran the existing Playwright suite with installed system Chrome and explicit reuse of that one server: 7/7 pass. Coverage remains signed-out routes and public login/policy surfaces, not authenticated controls.
-- Confirmed the `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` in local `.env` and `.env.local` matches the client ID the user provided. The GitHub secret-list request failed with a TLS handshake timeout. Vercel CLI is absent and its browser dashboard is signed out, so its environment value remains unverified. No values were printed or changed.
+- Confirmed the `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` in local `.env` and `.env.local` matches the client ID the user provided; neither file is tracked by Git. GitHub Actions secret listing and setting both failed with a GitHub API TLS handshake timeout. Vercel CLI is absent and its browser dashboard is signed out, so its environment value remains unverified. No values were printed or changed.
 - The Google OAuth browser session has expired and `adb devices -l` reports no connected device. Authenticated browser review and TECNO interaction checks therefore remain open; no production rows or backend settings were changed.
 
 ## 2026-12-17 continuation — spring-driven notification tabs
