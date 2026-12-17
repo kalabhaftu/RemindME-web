@@ -163,7 +163,7 @@ export function AppShell({
                 aria-label="More navigation options"
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
-                aria-controls="app-overflow-menu"
+                aria-controls={menuOpen ? 'app-overflow-menu' : undefined}
                 onClick={() => setMenuOpen((open) => !open)}
                 onKeyDown={handleMenuButtonKeyDown}
               >

@@ -1,5 +1,7 @@
 # Remaining Work
 
+- AppShell's “More navigation options” button no longer references an unmounted menu while closed; focused source regression, all 183 tests, TypeScript, production build and 7 signed-out browser checks pass. Still verify the authenticated overflow menu's keyboard focus, open/close behavior and accessibility tree; the local browser cannot currently reach the deployed preview.
+
 - Notifications' selected-tab indicator now uses the retargetable spatial spring, including resizing and reduced-motion behavior. Source/SSR, all 183 tests, lint, isolated 32-route production build, and 7 signed-out browser checks pass. The current browser suite does not exercise the authenticated Notifications tab interaction; visually verify rapid tab changes, compact horizontal scrolling, focus, and screen-reader output after Google sign-in.
 
 - Shared M3 buttons, icon buttons, and Appearance choice cards now spring their pressed scale with reduced-motion snapping. Button/icon press and outside-release behavior is verified on the public login in the current production build. Continue the motion audit across remaining page-level transforms/clip-path changes and check authenticated components; existing CSS transitions otherwise use spring curves but cannot preserve in-flight velocity when retargeted.

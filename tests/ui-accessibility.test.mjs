@@ -1141,7 +1141,8 @@ test("frequent reminder icon actions use the shared M3 icon button API", () => {
   assert.match(selectedDay, /<M3IconButton[\s\S]*?onClick=\{\(\) => onMarkDone\([\s\S]*?aria-label=\{`Mark \$\{occurrence\.item\.name\} done`\}/);
   assert.match(taskList, /<M3IconButton[\s\S]*?variant="outlined"[\s\S]*?aria-label=\{`Mark \$\{item\.name\} complete`\}/);
   assert.match(snackbar, /<M3IconButton[\s\S]*?className="m3-snackbar-dismiss"[\s\S]*?aria-label="Dismiss message"/);
-  assert.match(appShell, /<M3IconButton[\s\S]*?ref=\{menuButtonRef\}[\s\S]*?aria-label="More navigation options"[\s\S]*?aria-controls="app-overflow-menu"/);
+  assert.match(appShell, /<M3IconButton[\s\S]*?ref=\{menuButtonRef\}[\s\S]*?aria-label="More navigation options"[\s\S]*?aria-haspopup="menu"[\s\S]*?aria-expanded=\{menuOpen\}[\s\S]*?aria-controls=\{menuOpen \? 'app-overflow-menu' : undefined\}/);
+  assert.match(appShell, /\{menuOpen && \([\s\S]*?<nav[\s\S]*?id="app-overflow-menu"[\s\S]*?role="menu"/);
 });
 
 test("Settings actions use the shared M3 button API", () => {
