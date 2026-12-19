@@ -70,7 +70,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: true, botUsername });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Save telegram token error:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
@@ -95,7 +95,7 @@ export async function DELETE(request: Request) {
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Delete telegram token error:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
@@ -155,7 +155,7 @@ export async function GET(request: Request) {
       console.error('Decryption error:', e);
       return NextResponse.json({ hasToken: false, needsReconnect: true, botUsername: null });
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Get telegram token error:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

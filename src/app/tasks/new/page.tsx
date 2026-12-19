@@ -1,47 +1,68 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { Button, ButtonGroup, ButtonGroupItem, Card, Datepicker, LoadingIndicator, Select, SelectOption, TextField } from 'material/react'
+import type { TextFieldElement } from 'material/elements'
+import { Suspense, useMemo, useRef, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { createReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
-import { NotificationPrefsForm, useDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
+import { NotificationPrefsForm, useDefaultPrefs, useEditableDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
 import { TASK_ICONS } from '@/components/tasks/TasksTable'
-import { cn } from '@/lib/cn'
+import { M3DateTimeField } from '@/components/ui/M3DateTimeField'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { symbolMarkup } from '@/components/dashboard-icons'
 import { localTimeZone } from '@/lib/local-time'
+import { isCompleteLocalDateTime } from '@/lib/date-time-local'
+import { applyTemplateNotificationDefaults } from '@/lib/notification-preferences'
 
-export default function NewTaskPage() {
+function NewTaskForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const defaultPrefs = useDefaultPrefs()
-  const [prefsMatrix, setPrefsMatrix] = useState(defaultPrefs)
-  useEffect(() => { setPrefsMatrix(defaultPrefs) }, [defaultPrefs])
+  const templateChannels = searchParams.get('channels')
+  const templateLeadTime = searchParams.get('lead_time')
+  const templatePrefs = useMemo(() => applyTemplateNotificationDefaults(
+    defaultPrefs,
+    templateChannels === null ? null : templateChannels.split(',').filter(Boolean),
+    templateLeadTime,
+  ), [defaultPrefs, templateChannels, templateLeadTime])
+  const [prefsMatrix, setPrefsMatrix] = useEditableDefaultPrefs(templatePrefs)
 
-  const [name, setName] = useState('')
+  const [name, setName] = useState(() => searchParams.get('name') ?? '')
   const [iconKey, setIconKey] = useState('trash')
   const [dueAt, setDueAt] = useState('')
-  const [notes, setNotes] = useState('')
-  const [frequency, setFrequency] = useState<'none' | 'daily' | 'weekly' | 'monthly'>('none')
-  const [ends, setEnds] = useState<'never' | 'after_occurrences' | 'on_date'>('never')
+  const nameInputRef = useRef<TextFieldElement>(null)
+  const dueAtFieldRef = useRef<HTMLFieldSetElement>(null)
+  const [notes, setNotes] = useState(() => searchParams.get('notes') ?? '')
+  const [frequency, setFrequency] = useState<'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'>(() => {
+    const templateFrequency = searchParams.get('frequency')
+    return templateFrequency === 'daily' || templateFrequency === 'weekly' || templateFrequency === 'monthly' || templateFrequency === 'yearly'
+      ? templateFrequency
+      : 'none'
+  })
+  const [ends, setEnds] = useState<'never' | 'after_occurrences' | 'on_date'>(() => {
+    const templateEnds = searchParams.get('ends')
+    return templateEnds === 'after_occurrences' || templateEnds === 'on_date' ? templateEnds : 'never'
+  })
   const [endsValue, setEndsValue] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const params = new URLSearchParams(window.location.search)
-    const nameParam = params.get('name')
-    const notesParam = params.get('notes')
-    if (nameParam) setName(nameParam)
-    if (notesParam) setNotes(notesParam)
-  }, [])
+  const [nameFieldError, setNameFieldError] = useState('')
+  const [dueAtFieldError, setDueAtFieldError] = useState('')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || !dueAt) {
-      setError('Name and due date are required.')
+    if (!name.trim() || !isCompleteLocalDateTime(dueAt)) {
+      setNameFieldError(name.trim() ? '' : 'Enter a task name.')
+      setDueAtFieldError(isCompleteLocalDateTime(dueAt) ? '' : 'Choose a due date and time.')
+      setError('Name, due date, and time are required.')
+      if (!name.trim()) nameInputRef.current?.focus()
+      else if (!isCompleteLocalDateTime(dueAt)) dueAtFieldRef.current?.focus()
       return
     }
+    setNameFieldError('')
+    setDueAtFieldError('')
     setLoading(true)
     setError('')
     try {
@@ -61,7 +82,6 @@ export default function NewTaskPage() {
         notification_preferences: prefsMatrixToPayload(prefsMatrix),
       })
       router.push('/tasks')
-      router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create task')
     } finally {
@@ -71,104 +91,138 @@ export default function NewTaskPage() {
 
   return (
     <AppShell title="Add Task">
-      <div className="max-w-xl mx-auto">
-        <Link href="/tasks" className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.6)] hover:text-white text-sm mb-8 transition-colors">
-          <ArrowLeft size={16} /> Back to Tasks
+      <div className="mx-auto w-full max-w-3xl">
+        <Link href="/tasks" className="mb-8 inline-flex min-h-12 items-center gap-2 text-primary hover:underline">
+          <MaterialSymbol name="arrow_back" size={20} ariaHidden />
+          Back to Tasks
         </Link>
 
-        <h2 className="text-[22px] font-semibold mb-8">Add a task</h2>
+        <h1 className="m3-page-title mb-8">Add a task</h1>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {error && <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>}
+        <form noValidate onSubmit={handleSubmit} className="space-y-6">
+          {error && <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>}
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
-            <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Task name *</label>
-              <input type="text" required value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Take out trash"
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60" />
-            </div>
-
-            <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-3">Icon</label>
-              <div className="grid grid-cols-5 gap-2">
-                {TASK_ICONS.map(({ key, label, Icon }) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setIconKey(key)}
-                    className={cn(
-                      'flex flex-col items-center gap-1 p-3 rounded-lg border transition-colors',
-                      iconKey === key
-                        ? 'border-[#3B82F6] bg-[rgba(59,130,246,0.15)]'
-                        : 'border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.04)]'
-                    )}
-                  >
-                    <Icon size={20} weight="fill" className="text-[#3B82F6]" />
-                    <span className="text-[10px] text-[rgba(255,255,255,0.45)]">{label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Due date & time *</label>
-              <input type="datetime-local" required value={dueAt} onChange={e => setDueAt(e.target.value)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] focus:outline-none focus:border-[#3B82F6]/60" style={{ colorScheme: 'dark' }} />
-              <p className="mt-2 text-[11px] text-[rgba(255,255,255,0.42)]">Uses your device time zone: {localTimeZone()}</p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
+          <Card variant="outlined" fullWidth>
+            <section className="grid gap-5">
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Repeat</label>
-                <select value={frequency} onChange={e => setFrequency(e.target.value as typeof frequency)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-sm focus:outline-none focus:border-[#3B82F6]/60">
-                  <option value="none">Once</option>
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
-                </select>
+                <TextField className="w-full" variant="outlined" id="task-name" label="Task name" ref={nameInputRef} required value={name} error={Boolean(nameFieldError)} supportingText={nameFieldError || undefined}
+                  onInvalid={() => setNameFieldError('Enter a task name.')}
+                  onInput={e => { setName(e.detail.value); if (e.detail.value.trim()) setNameFieldError('') }} placeholder="Task name" />
               </div>
-              {frequency !== 'none' && (
+
+              <fieldset className="grid gap-3">
+                <legend className="m3-type-title-small text-on-surface">Icon</legend>
+                <ButtonGroup
+                  selection="single"
+                  required
+                  value={iconKey}
+                  aria-label="Icon"
+                  className="w-full"
+                  onChange={(event) => {
+                    if (typeof event.detail.value === 'string') setIconKey(event.detail.value)
+                  }}
+                >
+                  {TASK_ICONS.map(({ key, label, icon }) => (
+                    <ButtonGroupItem
+                      key={key}
+                      value={key}
+                      label={label}
+                      icon={symbolMarkup(icon)}
+                    />
+                  ))}
+                </ButtonGroup>
+              </fieldset>
+
+              <div>
+                <M3DateTimeField id="task-due-at" label="Due date and time" focusRef={dueAtFieldRef} required value={dueAt} error={dueAtFieldError || undefined}
+                  onChange={value => { setDueAt(value); if (isCompleteLocalDateTime(value)) setDueAtFieldError('') }} />
+                <p className="m3-type-body-small mt-2 text-on-surface-variant">Uses your device time zone: {localTimeZone()}</p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Ends</label>
-                  <select value={ends} onChange={e => setEnds(e.target.value as typeof ends)}
-                    className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-sm focus:outline-none focus:border-[#3B82F6]/60">
-                    <option value="never">Forever</option>
-                    <option value="after_occurrences">After N times</option>
-                    <option value="on_date">On date</option>
-                  </select>
+                  <Select
+                    id="task-frequency"
+                    className="w-full"
+                    variant="outlined"
+                    popupSurface="expressive"
+                    label="Repeat"
+                    value={frequency}
+                    onChange={event => setFrequency((event.detail.value ?? 'none') as typeof frequency)}
+                  >
+                    <SelectOption value="none">Once</SelectOption>
+                    <SelectOption value="daily">Daily</SelectOption>
+                    <SelectOption value="weekly">Weekly</SelectOption>
+                    <SelectOption value="monthly">Monthly</SelectOption>
+                    <SelectOption value="yearly">Yearly</SelectOption>
+                  </Select>
                 </div>
+                {frequency !== 'none' && (
+                  <div>
+                    <Select
+                      id="task-ends"
+                      className="w-full"
+                      variant="outlined"
+                      popupSurface="expressive"
+                      label="Ends"
+                      value={ends}
+                      onChange={event => setEnds((event.detail.value ?? 'never') as typeof ends)}
+                    >
+                      <SelectOption value="never">Forever</SelectOption>
+                      <SelectOption value="after_occurrences">After N times</SelectOption>
+                      <SelectOption value="on_date">On date</SelectOption>
+                    </Select>
+                  </div>
+                )}
+              </div>
+
+              {frequency !== 'none' && ends === 'on_date' && (
+                <Datepicker
+                  className="w-full"
+                  variant="docked"
+                  id="task-repeat-end"
+                  label="Repeat end date"
+                  value={endsValue}
+                  onChange={event => setEndsValue(event.detail.value)}
+                />
               )}
-            </div>
+              {frequency !== 'none' && ends === 'after_occurrences' && (
+                <TextField
+                  className="w-full"
+                  variant="outlined"
+                  id="task-repeat-end"
+                  label="Number of repetitions"
+                  type="number"
+                  value={endsValue}
+                  onInput={e => setEndsValue(e.detail.value)}
+                  placeholder="Number of times"
+                />
+              )}
 
-            {frequency !== 'none' && ends !== 'never' && (
-              <input
-                type={ends === 'on_date' ? 'date' : 'number'}
-                value={endsValue}
-                onChange={e => setEndsValue(e.target.value)}
-                placeholder={ends === 'after_occurrences' ? 'Number of times' : ''}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-sm focus:outline-none focus:border-[#3B82F6]/60"
-              />
-            )}
+              <div>
+                <TextField className="w-full" variant="outlined" type="multiline" id="task-notes" label="Notes" value={notes} onInput={e => setNotes(e.detail.value)} />
+              </div>
+            </section>
+          </Card>
 
-            <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Notes</label>
-              <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 resize-none focus:outline-none focus:border-[#3B82F6]/60" />
-            </div>
-          </section>
-
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
-            <h3 className="text-[13px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Notification preferences</h3>
+          <section className="grid gap-4">
+            <h3 className="m3-type-title-medium text-on-surface">Notification preferences</h3>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <button type="submit" disabled={loading}
-            className="w-full bg-[#3B82F6] hover:bg-[#5B9CFF] text-white font-medium py-4 rounded-[8px] disabled:opacity-50">
-            {loading ? 'Saving...' : 'Add Task'}
-          </button>
+          <Button type="submit" variant="filled" loading={loading} disabled={loading}>
+            {loading ? 'Saving…' : 'Add Task'}
+          </Button>
         </form>
       </div>
     </AppShell>
+  )
+}
+
+export default function NewTaskPage() {
+  return (
+    <Suspense fallback={<AppShell title="Add Task"><div className="m3-loading-state" role="status"><LoadingIndicator ariaLabel="Loading task form" /><span>Loading form…</span></div></AppShell>}>
+      <NewTaskForm />
+    </Suspense>
   )
 }

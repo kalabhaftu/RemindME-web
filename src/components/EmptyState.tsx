@@ -1,25 +1,19 @@
-import Image from "next/image";
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 
 interface EmptyStateProps {
-  iconPath: string;
-  message: string;
+  kind?: 'templates' | 'notifications'
+  title?: string
+  message: string
 }
 
-export function EmptyState({ iconPath, message }: EmptyStateProps) {
+export function EmptyState({ kind = 'notifications', title, message }: EmptyStateProps) {
+  const showIcon = kind !== 'templates'
+
   return (
-    <div className="flex flex-col items-center justify-center py-16 px-4 text-center h-full">
-      <div className="relative w-32 h-32 mb-6">
-        <Image
-          src={iconPath}
-          alt="Empty state icon"
-          fill
-          sizes="(max-width: 768px) 128px, 128px"
-          className="object-contain"
-        />
-      </div>
-      <p className="text-[rgba(255,255,255,0.38)] text-sm max-w-[240px]">
-        {message}
-      </p>
+    <div className="m3-empty-state" role="status">
+      {showIcon && <MaterialSymbol name="event_upcoming" size={32} ariaHidden />}
+      {title && <h2 className="m3-type-title-large-emphasized">{title}</h2>}
+      <p>{message}</p>
     </div>
-  );
+  )
 }

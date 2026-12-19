@@ -1,11 +1,14 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { AppShell } from '@/components/AppShell'
 import { EmptyState } from '@/components/EmptyState'
-import { Plus, Trash2, CheckSquare, User, RefreshCw, Gift, Copy } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import { Button, Card, Checkbox, Dialog, IconButton, LoadingIndicator, Select, SelectOption, TextField } from 'material/react'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { symbolMarkup } from '@/components/dashboard-icons'
+import { CHANNELS, LEAD_TIME_OPTIONS } from '@/lib/constants'
 
 type Template = {
   id: string
@@ -15,7 +18,6 @@ type Template = {
   color_accent: string | null
   notes_template: string | null
   recurrence_frequency: string
-  recurrence_ends: string
   default_lead_time: string
   default_channels: string[]
   created_at: string
@@ -29,56 +31,104 @@ export default function TemplatesPage() {
   const [newName, setNewName] = useState('')
   const [newCategory, setNewCategory] = useState('task')
   const [newNotes, setNewNotes] = useState('')
+  const [newFrequency, setNewFrequency] = useState('none')
+  const [newLeadTime, setNewLeadTime] = useState('at_time')
+  const [newChannels, setNewChannels] = useState<string[]>(['in_app'])
+  const [loadError, setLoadError] = useState('')
+  const [createError, setCreateError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<Template | null>(null)
+  const [feedback, setFeedback] = useState('')
 
   const supabase = useRef(createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   ))
 
-  useEffect(() => {
-    loadTemplates()
+  const loadTemplates = useCallback(async () => {
+    setLoading(true)
+    setLoadError('')
+    try {
+      const { data: { user }, error: authError } = await supabase.current.auth.getUser()
+      if (authError) throw authError
+      if (!user) throw new Error('Your session has expired. Sign in again to view templates.')
+      const { data, error } = await supabase.current
+        .from('reminder_templates')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+      if (error) throw error
+      setTemplates(data ?? [])
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Templates could not be loaded.')
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
-  const loadTemplates = async () => {
-    const { data: { user } } = await supabase.current.auth.getUser()
-    if (!user) return
-    const { data } = await supabase.current
-      .from('reminder_templates')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-    if (data) setTemplates(data)
-    setLoading(false)
-  }
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- This starts the initial Supabase load; its loading and error state are part of the request lifecycle.
+    void loadTemplates()
+  }, [loadTemplates])
 
   const createTemplate = async (e: React.FormEvent) => {
     e.preventDefault()
-    const { data: { user } } = await supabase.current.auth.getUser()
-    if (!user || !newName.trim()) return
-
-    await supabase.current.from('reminder_templates').insert({
-      user_id: user.id,
-      name: newName.trim(),
-      category: newCategory,
-      notes_template: newNotes || null,
-      default_channels: ['in_app'],
-    })
-
-    setShowCreate(false)
-    setNewName('')
-    setNewNotes('')
-    loadTemplates()
+    setBusy(true)
+    setCreateError('')
+    try {
+      const { data: { user }, error: authError } = await supabase.current.auth.getUser()
+      if (authError) throw authError
+      if (!user) throw new Error('Your session has expired. Sign in again to create a template.')
+      const { error } = await supabase.current.from('reminder_templates').insert({
+        user_id: user.id,
+        name: newName.trim(),
+        category: newCategory,
+        notes_template: newNotes || null,
+        recurrence_frequency: newFrequency,
+        default_lead_time: newLeadTime,
+        default_channels: newChannels,
+      })
+      if (error) throw error
+      setShowCreate(false)
+      setNewName('')
+      setNewNotes('')
+      setNewFrequency('none')
+      setNewLeadTime('at_time')
+      setNewChannels(['in_app'])
+      setFeedback('Template created.')
+      await loadTemplates()
+    } catch (error) {
+      setCreateError(error instanceof Error ? error.message : 'Template could not be created.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   const deleteTemplate = async (id: string) => {
-    await supabase.current.from('reminder_templates').delete().eq('id', id)
-    setTemplates(prev => prev.filter(t => t.id !== id))
+    setBusy(true)
+    try {
+      const { error } = await supabase.current.from('reminder_templates').delete().eq('id', id)
+      if (error) throw error
+      setTemplates(prev => prev.filter(t => t.id !== id))
+      setDeleteTarget(null)
+      setFeedback('Template deleted.')
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : 'Template could not be deleted.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   const applyTemplate = (template: Template) => {
     const query = new URLSearchParams()
     if (template.name) query.set('name', template.name)
     if (template.notes_template) query.set('notes', template.notes_template)
+    if (template.category === 'task' || template.category === 'subscription') {
+      query.set('frequency', template.recurrence_frequency || (template.category === 'subscription' ? 'monthly' : 'none'))
+      query.set('ends', 'never')
+    }
+    query.set('lead_time', template.default_lead_time || 'at_time')
+    query.set('channels', (template.default_channels ?? []).join(','))
     const qs = query.toString() ? `?${query.toString()}` : ''
 
     switch (template.category) {
@@ -89,7 +139,7 @@ export default function TemplatesPage() {
         router.push(`/subscriptions/new${qs}`)
         break
       case 'custom_holiday':
-        router.push(`/holidays`)
+        router.push(`/holidays/new${qs}`)
         break
       case 'task':
       default:
@@ -100,117 +150,241 @@ export default function TemplatesPage() {
 
   const categoryIcon = (cat: string) => {
     switch (cat) {
-      case 'person': return <User size={16} />
-      case 'subscription': return <RefreshCw size={16} />
-      case 'task': return <CheckSquare size={16} />
-      case 'custom_holiday': return <Gift size={16} />
+      case 'person': return <MaterialSymbol name="person" size={16} ariaHidden />
+      case 'subscription': return <MaterialSymbol name="autorenew" size={16} ariaHidden />
+      case 'task': return <MaterialSymbol name="check_box" size={16} ariaHidden />
+      case 'custom_holiday': return <MaterialSymbol name="featured_seasonal_and_gifts" size={16} ariaHidden />
       default: return null
     }
   }
+
+  useEffect(() => {
+    if (!feedback) return
+    const timeout = window.setTimeout(() => setFeedback(''), 3200)
+    return () => window.clearTimeout(timeout)
+  }, [feedback])
 
   return (
     <AppShell
       title="Templates"
       action={
-        <button
+        <Button
           onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 bg-[#3B82F6] hover:bg-[#5B9CFF] text-white px-4 py-2 rounded-[8px] text-sm font-medium transition-colors"
+          type="button"
+          variant="filled"
+          icon={symbolMarkup('add', 18)}
+          ariaLabel="New template"
         >
-          <Plus size={16} /> New
-        </button>
+          New
+        </Button>
       }
     >
-      <div className="max-w-2xl mx-auto space-y-3">
+      <div className="m3-page-stack m3-template-page">
+        <div>
+          <p className="m3-eyebrow m3-type-label-large-emphasized">Reuse your setup</p>
+          <h1 className="sr-only">Templates</h1>
+        </div>
+        {feedback && <p className="m3-inline-feedback" role="status" aria-live="polite">{feedback}</p>}
         {loading ? (
-          <div className="flex justify-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#3B82F6]" />
+          <div className="m3-loading-state" role="status" aria-live="polite">
+            <LoadingIndicator ariaLabel="Loading templates" />
+            <span>Loading templates…</span>
+          </div>
+        ) : loadError ? (
+          <div className="m3-state-panel" role="alert">
+            <MaterialSymbol name="description" size={24} ariaHidden />
+            <p>{loadError}</p>
+            <Button type="button" variant="outlined" onClick={loadTemplates}>Try again</Button>
           </div>
         ) : templates.length === 0 ? (
-          <div className="col-span-full border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] rounded-[12px]">
-            <EmptyState iconPath="/icons/3d/empty_templates.png" message="No templates yet. Create one to quickly add reminders." />
-          </div>
+          <Card variant="filled" fullWidth>
+            <div className="-m-4">
+              <EmptyState kind="templates" message="No templates yet. Create one to quickly add reminders." />
+            </div>
+          </Card>
         ) : (
           templates.map(t => (
-            <div key={t.id} className="p-4 bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] flex items-center gap-3 group">
-              <div className="text-[#3B82F6]">{categoryIcon(t.category)}</div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-[rgba(255,255,255,0.92)] truncate">{t.name}</div>
-                <div className="text-xs text-[rgba(255,255,255,0.45)] mt-0.5">
-                  {t.category} &middot; {t.recurrence_frequency}
-                </div>
+            <Card key={t.id} variant="filled" fullWidth>
+              <article className="m3-template-row -m-4">
+              <span className="m3-template-icon" aria-hidden="true">{categoryIcon(t.category)}</span>
+              <div className="m3-template-copy">
+                <h2 className="m3-type-title-medium-emphasized">{t.name}</h2>
+                <p>
+                  {t.category.replace('_', ' ')} · {t.category === 'person' || t.category === 'custom_holiday'
+                    ? 'Yearly'
+                    : t.recurrence_frequency === 'none' ? 'Once' : t.recurrence_frequency}
+                </p>
+                <p className="m3-template-notes">
+                  Remind {t.default_lead_time?.replace('_', ' ') ?? 'at time'} · {(t.default_channels ?? []).length ? t.default_channels.join(', ').replaceAll('_', ' ') : 'no channels'}
+                </p>
+                {t.notes_template && <p className="m3-template-notes">{t.notes_template}</p>}
               </div>
-              <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button
+              <div className="m3-template-actions">
+                <Button
+                  type="button"
                   onClick={() => applyTemplate(t)}
-                  className="p-2 text-[rgba(255,255,255,0.38)] hover:text-[#34D399] transition-colors"
-                  title="Use template"
+                  variant="tonal"
+                  icon={symbolMarkup('content_copy', 17)}
+                  ariaLabel={`Use ${t.name} template`}
                 >
-                  <Copy size={16} />
-                </button>
-                <button
-                  onClick={() => deleteTemplate(t.id)}
-                  className="p-2 text-[rgba(255,255,255,0.38)] hover:text-red-400 transition-colors"
-                  title="Delete template"
-                >
-                  <Trash2 size={16} />
-                </button>
+                  Use
+                </Button>
+                <IconButton
+                  type="button"
+                  onClick={() => setDeleteTarget(t)}
+                  className="m3-template-delete"
+                  ariaLabel={`Delete ${t.name} template`}
+                  icon={symbolMarkup('delete', 18)}
+                />
               </div>
-            </div>
+              </article>
+            </Card>
           ))
         )}
       </div>
 
       {showCreate && (
-        <div 
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0a0c14]/55 backdrop-blur-[18px] p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowCreate(false)
-          }}
+        <Dialog
+          open={showCreate}
+          onClose={() => { setShowCreate(false); setCreateError('') }}
+          headline="New template"
+          size="medium"
+          closeButton
+          actions={(
+            <>
+              <Button type="button" variant="text" onClick={() => setShowCreate(false)}>Cancel</Button>
+              <Button type="button" loading={busy} disabled={busy} onClick={() => (document.getElementById('new-template-form') as HTMLFormElement | null)?.requestSubmit()}>{busy ? 'Creating…' : 'Create template'}</Button>
+            </>
+          )}
         >
-          <div className="bg-[rgba(255,255,255,0.06)] w-full max-w-sm rounded-[20px] border border-[rgba(255,255,255,0.08)] p-6 shadow-2xl">
-            <h2 className="text-lg font-semibold text-[rgba(255,255,255,0.92)] mb-4">New Template</h2>
-            <form onSubmit={createTemplate} className="space-y-4">
-              <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Name</label>
-                <input
-                  type="text"
-                  required
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-sm focus:outline-none focus:border-[#3B82F6]/60"
-                  placeholder="e.g., Monthly Bills"
-                />
-              </div>
-              <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Category</label>
-                <select
-                  value={newCategory}
-                  onChange={(e) => setNewCategory(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-sm focus:outline-none focus:border-[#3B82F6]/60"
+            <form id="new-template-form" onSubmit={createTemplate} className="space-y-4">
+              <TextField
+                className="w-full"
+                variant="outlined"
+                id="template-name"
+                label="Name"
+                type="text"
+                required
+                value={newName}
+                onInput={(e) => setNewName(e.detail.value)}
+                placeholder="e.g., Monthly Bills"
+              />
+              <Select
+                id="template-category"
+                className="w-full"
+                variant="outlined"
+                popupSurface="expressive"
+                label="Category"
+                value={newCategory}
+                onChange={(event) => {
+                  const category = event.detail.value ?? 'task'
+                  setNewCategory(category)
+                  if (category === 'person' || category === 'custom_holiday') {
+                    setNewFrequency('yearly')
+                  } else if (category === 'subscription') {
+                    setNewFrequency((current) => current === 'weekly' || current === 'yearly' ? current : 'monthly')
+                  } else {
+                    setNewFrequency('none')
+                  }
+                }}
+              >
+                <SelectOption value="task">Task</SelectOption>
+                <SelectOption value="person">Person</SelectOption>
+                <SelectOption value="subscription">Subscription</SelectOption>
+                <SelectOption value="custom_holiday">Event</SelectOption>
+              </Select>
+              {(newCategory === 'task' || newCategory === 'subscription') && <div className="grid gap-4 sm:grid-cols-2">
+                <Select
+                  id="template-frequency"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
+                  label="Repeat"
+                  value={newFrequency}
+                  onChange={(event) => setNewFrequency(event.detail.value ?? 'none')}
                 >
-                  <option value="task">Task</option>
-                  <option value="person">Person</option>
-                  <option value="subscription">Subscription</option>
-                  <option value="custom_holiday">Event</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Default Notes</label>
-                <textarea
-                  value={newNotes}
-                  onChange={(e) => setNewNotes(e.target.value)}
-                  rows={2}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-sm focus:outline-none focus:border-[#3B82F6]/60 resize-none"
-                />
-              </div>
-              <div className="flex gap-3">
-                <button type="button" onClick={() => setShowCreate(false)} className="flex-1 py-3 rounded-[8px] text-sm text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.06)] transition-colors">Cancel</button>
-                <button type="submit" className="flex-1 bg-[#3B82F6] hover:bg-[#5B9CFF] text-white py-3 rounded-[8px] text-sm font-medium transition-colors">Create</button>
-              </div>
+                  {newCategory === 'task' ? (
+                    <>
+                      <SelectOption value="none">Once</SelectOption>
+                      <SelectOption value="daily">Daily</SelectOption>
+                      <SelectOption value="weekly">Weekly</SelectOption>
+                      <SelectOption value="monthly">Monthly</SelectOption>
+                      <SelectOption value="yearly">Yearly</SelectOption>
+                    </>
+                  ) : (
+                    <>
+                      <SelectOption value="weekly">Weekly</SelectOption>
+                      <SelectOption value="monthly">Monthly</SelectOption>
+                      <SelectOption value="yearly">Yearly</SelectOption>
+                    </>
+                  )}
+                </Select>
+                {newFrequency !== 'none' && <p className="m3-dialog-description sm:col-span-2">
+                  This template saves the repeat schedule. Choose a stop date or number of repeats after you use it.
+                </p>}
+              </div>}
+              <Select
+                id="template-lead-time"
+                className="w-full"
+                variant="outlined"
+                popupSurface="expressive"
+                label="Default reminder timing"
+                value={newLeadTime}
+                onChange={(event) => setNewLeadTime(event.detail.value ?? 'at_time')}
+              >
+                {LEAD_TIME_OPTIONS.map((option) => (
+                  <SelectOption key={option.value} value={option.value}>{option.label}</SelectOption>
+                ))}
+              </Select>
+              <fieldset className="grid gap-2 border-0 p-0">
+                <legend className="m3-type-label-large text-on-surface">Default notification channels</legend>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                  {CHANNELS.map((channel) => (
+                    <Checkbox
+                      key={channel}
+                      checked={newChannels.includes(channel)}
+                      ariaLabel={channel.replace('_', ' ').replace(/^./, (letter) => letter.toUpperCase())}
+                      onChange={(event) => {
+                        const checked = event.detail.checked
+                        setNewChannels((current) => checked
+                          ? [...current, channel]
+                          : current.filter((value) => value !== channel))
+                      }}
+                    >
+                      {channel.replace('_', ' ').replace(/^./, (letter) => letter.toUpperCase())}
+                    </Checkbox>
+                  ))}
+                </div>
+              </fieldset>
+              <TextField
+                className="w-full"
+                variant="outlined"
+                type="multiline"
+                id="template-notes"
+                label="Default notes"
+                value={newNotes}
+                onInput={(e) => setNewNotes(e.detail.value)}
+              />
+              {createError && <p className="m3-form-error" role="alert">{createError}</p>}
             </form>
-          </div>
-        </div>
+        </Dialog>
       )}
+
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        headline="Delete template?"
+        size="medium"
+        closeButton
+        actions={(
+          <>
+          <Button type="button" variant="text" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+          <Button type="button" variant="filled" className="bg-error text-on-error" disabled={busy || !deleteTarget} onClick={() => deleteTarget && deleteTemplate(deleteTarget.id)}>{busy ? 'Deleting…' : 'Delete template'}</Button>
+          </>
+        )}
+      >
+        <p>Delete “{deleteTarget?.name}”? This only removes the template; reminders already created from it stay in your account.</p>
+      </Dialog>
     </AppShell>
   )
 }

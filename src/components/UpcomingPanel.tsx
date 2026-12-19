@@ -1,179 +1,165 @@
 'use client'
 
-import React, { useState } from 'react'
-import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { Card, Chip, Chips, IconButton, Tooltip } from 'material/react'
+import { symbolMarkup } from './dashboard-icons'
+import { useState } from 'react'
 import { ReminderOccurrence } from '@/utils/computed-fields'
-import { getZodiacSign } from '@/utils/computed'
 import { getEditHref } from '@/lib/edit-links'
+import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
 import { snoozeReminder } from '@/app/actions/reminders'
 import { format, isToday, isTomorrow, differenceInDays } from 'date-fns'
-import { Circle, Edit2, CheckCircle2, BellRing } from 'lucide-react'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 
 interface UpcomingPanelProps {
   filter: '3d' | '7d' | 'month' | 'all'
   setFilter: (f: '3d' | '7d' | 'month' | 'all') => void
+  now: Date
   occurrences: ReminderOccurrence[]
   onMarkDone: (id: string, date: string) => void
   onSnoozed?: () => void
 }
 
-export function UpcomingPanel({ filter, setFilter, occurrences, onMarkDone, onSnoozed }: UpcomingPanelProps) {
+const FILTERS = [
+  { key: '3d', label: '3 days' },
+  { key: '7d', label: '7 days' },
+  { key: 'month', label: 'Month' },
+  { key: 'all', label: 'All' },
+] as const
+
+function getRelativeTimeText(date: Date, now: Date) {
+  const today = new Date(now)
+  today.setHours(0, 0, 0, 0)
+  const target = new Date(date)
+  target.setHours(0, 0, 0, 0)
+
+  if (isToday(target)) return 'Today'
+  if (isTomorrow(target)) return 'Tomorrow'
+
+  const days = differenceInDays(target, today)
+  if (days > 0) return `In ${days} days`
+  if (days < 0) return `${Math.abs(days)} days ago`
+  return format(target, 'MMM d')
+}
+
+function ItemDetails({ occurrence }: { occurrence: ReminderOccurrence }) {
+  const item = occurrence.item
+  if (item.category === 'person' && item.person_details?.birthdate) {
+    const birthYear = new Date(item.person_details.birthdate).getFullYear()
+    const occurrenceYear = new Date(occurrence.date).getFullYear()
+    const age = occurrenceYear - birthYear
+    if (!Number.isFinite(age) || age <= 0) return null
+    return <p className="m3-type-body-medium mt-1 text-on-surface-variant">Turns {age}</p>
+  }
+
+  if (item.category === 'subscription' && item.subscription_details) {
+    const subscription = item.subscription_details
+    return (
+      <div className="m3-type-body-medium mt-2 flex items-center gap-2 text-on-surface-variant">
+        {(subscription.logo_url || subscription.logo_domain) && <ResilientBrandImage name={item.name} src={subscription.logo_url} brandDomain={subscription.logo_domain} size="sm" />}
+        <span>{subscription.billing_currency} {subscription.billing_amount} / {subscription.cycle}</span>
+      </div>
+    )
+  }
+
+  if (item.category === 'task') {
+    return <p className="m3-type-body-medium mt-1 text-on-surface-variant">Due {format(occurrence.date, 'MMM d, yyyy')}</p>
+  }
+  return null
+}
+
+export function UpcomingPanel({ filter, setFilter, now, occurrences, onMarkDone, onSnoozed }: UpcomingPanelProps) {
+  const router = useRouter()
   const [snoozing, setSnoozing] = useState<string | null>(null)
+  const [snoozeError, setSnoozeError] = useState('')
 
   const handleSnooze = async (id: string, date: string) => {
     const key = `${id}-${date}`
     setSnoozing(key)
+    setSnoozeError('')
     try {
       await snoozeReminder(id, date, 1)
       onSnoozed?.()
-    } catch { /* silent */ }
-    finally { setSnoozing(null) }
-  }
-  const renderItemDetails = (occ: ReminderOccurrence) => {
-    const item = occ.item
-    if (item.category === 'person' && item.person_details) {
-      const p = item.person_details
-      if (!p.birthdate) return null
-      const birthYear = new Date(p.birthdate).getFullYear()
-      const occYear = new Date(occ.date).getFullYear()
-      if (isNaN(birthYear) || isNaN(occYear)) return null
-      const age = occYear - birthYear
-      if (age <= 0) return null
-      return (
-        <div className="flex gap-4 mt-2 text-[12px] font-mono text-[rgba(255,255,255,0.6)]">
-          <span>Turns {age}</span>
-        </div>
-      )
+    } catch (error) {
+      setSnoozeError(error instanceof Error ? error.message : 'Could not snooze this reminder. Please try again.')
+    } finally {
+      setSnoozing(null)
     }
-    
-    if (item.category === 'subscription' && item.subscription_details) {
-      const s = item.subscription_details
-      return (
-        <div className="flex items-center gap-4 mt-2 text-[12px] font-mono text-[rgba(255,255,255,0.6)]">
-          {s.logo_url && <img src={s.logo_url} alt="" className="w-4 h-4 rounded object-contain bg-[rgba(255,255,255,0.06)]" />}
-          <span>{s.billing_currency} {s.billing_amount} / {s.cycle}</span>
-        </div>
-      )
-    }
-
-    if (item.category === 'task') {
-      return (
-        <div className="flex gap-4 mt-2 text-[12px] font-mono text-[rgba(255,255,255,0.6)]">
-          <span>Due: {format(occ.date, 'MMM d, yyyy')}</span>
-        </div>
-      )
-    }
-    return null
-  }
-
-  const getRelativeTimeText = (date: Date) => {
-    const today = new Date()
-    today.setHours(0,0,0,0)
-    const target = new Date(date)
-    target.setHours(0,0,0,0)
-
-    if (isToday(target)) return 'Today'
-    if (isTomorrow(target)) return 'Tomorrow'
-    
-    const days = differenceInDays(target, today)
-    if (days > 0) return `In ${days} days`
-    if (days < 0) return `${Math.abs(days)} days ago`
-    return format(target, 'MMM d')
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex gap-2 p-1 bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)] rounded-full max-w-max flex-wrap">
-        {[
-          { key: '3d', label: '3 Days' },
-          { key: '7d', label: '7 Days' },
-          { key: 'month', label: 'Month' },
-          { key: 'all', label: 'All' },
-        ].map(opt => (
-          <button 
-            key={opt.key}
-            onClick={() => setFilter(opt.key as '3d' | '7d' | 'month' | 'all')}
-            className={`text-[10px] font-bold uppercase tracking-wider px-4 py-2 rounded-full transition-all duration-300 cursor-pointer ${
-              filter === opt.key 
-                ? 'bg-[#3B82F6] text-white shadow-sm border-t border-[rgba(255,255,255,0.25)]' 
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
+    <section className="grid gap-5" aria-label="Upcoming reminders">
+      <Chips selection="single" selection-required label="Filter upcoming reminders" value={filter} onChange={(event) => {
+        const value = FILTERS.find(({ key }) => key === event.detail.value)
+        if (value) setFilter(value.key)
+      }}>
+        {FILTERS.map(({ key, label }) => <Chip key={key} value={key} label={label} variant="filter" />)}
+      </Chips>
 
-      <div className="space-y-4">
-        {occurrences.length === 0 ? (
-          <div 
-            className="p-12 text-center bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[28px] backdrop-blur-[20px] flex flex-col items-center justify-center"
-            style={{
-              boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08)'
-            }}
-          >
-            <Circle size={32} className="text-[rgba(255,255,255,0.15)] mb-4" />
-            <h3 className="text-[14px] font-bold text-[rgba(255,255,255,0.6)] mb-1">All Caught Up</h3>
-            <p className="text-[12px] text-[rgba(255,255,255,0.38)]">No upcoming reminders for this period.</p>
-          </div>
-        ) : (
-          occurrences.map((occ, idx) => (
-            <div 
-              key={`${occ.item.id}-${idx}`} 
-              className="p-5 bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[24px] backdrop-blur-[20px] flex justify-between items-center hover:bg-[rgba(255,255,255,0.08)] transition-all group shadow-[0_8px_32px_rgba(0,0,0,0.15)]"
-              style={{
-                boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-              }}
-            >
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <div 
-                    className="w-2 h-2 rounded-full" 
-                    style={{ backgroundColor: occ.item.color_accent || '#3B82F6' }}
-                  />
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[rgba(255,255,255,0.45)] font-mono">
-                    {getRelativeTimeText(occ.date)}
-                  </span>
+      {snoozeError && <p role="alert" className="m3-form-error">{snoozeError}</p>}
+
+      {occurrences.length === 0 ? (
+        <Card variant="filled"><div className="m3-empty-state p-6">
+          <MaterialSymbol name="radio_button_unchecked" size={30} aria-hidden="true" />
+          <h3 className="m3-type-title-large-emphasized">All caught up</h3>
+          <p>No upcoming reminders for this period.</p>
+        </div></Card>
+      ) : (
+        <ul className="grid gap-3">
+          {occurrences.map((occurrence, index) => {
+            const date = format(occurrence.date, 'yyyy-MM-dd')
+            const snoozeKey = `${occurrence.item.id}-${date}`
+            return (
+              <li key={`${occurrence.item.id}-${index}`}>
+              <Card variant="filled"><div className="flex min-w-0 flex-wrap items-center justify-between gap-4 p-4">
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: occurrence.item.color_accent || 'var(--m3-primary)' }} aria-hidden="true" />
+                    <span className="m3-type-label-large-emphasized text-primary">{getRelativeTimeText(occurrence.date, now)}</span>
+                  </div>
+                  <h3 className="m3-type-title-medium-emphasized truncate text-on-surface">{occurrence.item.name}</h3>
+                  <ItemDetails occurrence={occurrence} />
                 </div>
-                <h3 className="font-bold text-white text-[15px] leading-[1.5]">{occ.item.name}</h3>
-                {renderItemDetails(occ)}
-              </div>
-              
-              <div className="flex items-center gap-2 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                {occ.item.category === 'task' && occ.status !== 'completed-past' && (
-                  <button 
-                    onClick={() => onMarkDone(occ.item.id, format(occ.date, 'yyyy-MM-dd'))} 
-                    className="w-8 h-8 rounded-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] hover:bg-emerald-500/20 hover:text-emerald-400 hover:border-emerald-500/30 text-[rgba(255,255,255,0.6)] flex items-center justify-center transition-all cursor-pointer"
-                    title="Mark Done"
-                  >
-                    <CheckCircle2 size={16} />
-                  </button>
-                )}
-                {occ.status === 'completed-past' && (
-                  <CheckCircle2 size={20} className="text-[#34D399] mx-1.5" />
-                )}
-                {occ.status !== 'completed-past' && (
-                  <button
-                    onClick={() => handleSnooze(occ.item.id, format(occ.date, 'yyyy-MM-dd'))}
-                    disabled={snoozing === `${occ.item.id}-${format(occ.date, 'yyyy-MM-dd')}`}
-                    className="w-8 h-8 rounded-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] hover:bg-amber-500/20 hover:text-amber-400 hover:border-amber-500/30 text-[rgba(255,255,255,0.6)] flex items-center justify-center transition-all disabled:opacity-30 cursor-pointer"
-                    title="Snooze 1 hour"
-                  >
-                    <BellRing size={16} />
-                  </button>
-                )}
-                <Link
-                  href={getEditHref(occ.item)}
-                  className="w-8 h-8 rounded-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.6)] flex items-center justify-center transition-all"
-                  title="Edit"
-                >
-                  <Edit2 size={14} />
-                </Link>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
+
+                <div className="flex shrink-0 items-center gap-1">
+                  {occurrence.item.category === 'task' && occurrence.status !== 'completed-past' && (
+                    <>
+                      <IconButton
+                        id={`mark-done-${occurrence.item.id}-${index}`}
+                        onClick={() => onMarkDone(occurrence.item.id, date)}
+                        aria-label={`Mark ${occurrence.item.name} done`}
+                        icon={symbolMarkup("check_circle")} />
+                      <Tooltip for={`mark-done-${occurrence.item.id}-${index}`} text="Mark done" />
+                    </>
+                  )}
+                  {occurrence.status === 'completed-past' ? (
+                    <span className="grid h-11 w-11 place-items-center text-primary" role="img" aria-label="Completed">
+                      <MaterialSymbol name="check_circle" size={20} aria-hidden="true" />
+                    </span>
+                  ) : (
+                    <>
+                      <IconButton
+                        id={`snooze-${occurrence.item.id}-${index}`}
+                        onClick={() => handleSnooze(occurrence.item.id, date)}
+                        disabled={snoozing === snoozeKey}
+                        aria-label={`Snooze ${occurrence.item.name} for one hour`}
+                        icon={symbolMarkup("snooze")} />
+                      <Tooltip for={`snooze-${occurrence.item.id}-${index}`} text="Snooze one hour" />
+                    </>
+                  )}
+                  <IconButton
+                    id={`edit-reminder-${occurrence.item.id}-${index}`}
+                    onClick={() => router.push(getEditHref(occurrence.item))}
+                    aria-label={`Edit ${occurrence.item.name}`}
+                  icon={symbolMarkup("edit")} />
+                  <Tooltip for={`edit-reminder-${occurrence.item.id}-${index}`} text="Edit reminder" />
+                </div>
+              </div></Card>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
   )
 }

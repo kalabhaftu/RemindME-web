@@ -1,16 +1,15 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { format, parseISO } from 'date-fns'
-import { ChevronUp, ChevronDown, Search } from 'lucide-react'
+import Link from 'next/link'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { getAge, getDaysUntilBirthday, getZodiacSign } from '@/utils/computed'
-import { TagPill } from '@/components/ui/TagPill'
 import { GENDER_LABELS, GENDER_OPTIONS, RELATIONSHIP_LABELS, ZODIAC_META, SortOption } from '@/lib/constants'
-import { cn } from '@/lib/cn'
-import Link from 'next/link'
-import { EmptyState } from '@/components/EmptyState'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { Button, Card, List, ListItem, Search, Select, SelectOption } from 'material/react'
 
 type PersonRow = {
   id: string
@@ -25,23 +24,23 @@ type PersonRow = {
   avatarUrl: string
 }
 
-function toPersonRows(items: ReminderItemWithDetails[]): PersonRow[] {
+function toPersonRows(items: ReminderItemWithDetails[], now: Date): PersonRow[] {
   return items
-    .filter(i => i.category === 'person')
-    .map(i => {
-      const p = i.person_details
-      const birthdate = p?.birthdate
+    .filter((item) => item.category === 'person')
+    .map((item) => {
+      const person = item.person_details
+      const birthdate = person?.birthdate
       return {
-        id: i.id,
-        name: i.name,
+        id: item.id,
+        name: item.name,
         birthdate: birthdate ?? '',
-        gender: p?.gender ?? 'unspecified',
-        relationship: p?.relationship ?? 'other',
-        age: birthdate ? getAge(birthdate) : 0,
+        gender: person?.gender ?? 'unspecified',
+        relationship: person?.relationship ?? 'other',
+        age: birthdate ? getAge(birthdate, now) : 0,
         zodiac: birthdate ? getZodiacSign(birthdate) : 'Unknown',
-        daysToBirthday: birthdate ? getDaysUntilBirthday(birthdate) : 9999,
-        createdAt: i.created_at,
-        avatarUrl: p?.avatar_url ?? '',
+        daysToBirthday: birthdate ? getDaysUntilBirthday(birthdate, now) : 9999,
+        createdAt: item.created_at,
+        avatarUrl: person?.avatar_url ?? '',
       }
     })
 }
@@ -49,225 +48,201 @@ function toPersonRows(items: ReminderItemWithDetails[]): PersonRow[] {
 function sortRows(rows: PersonRow[], sort: SortOption): PersonRow[] {
   const sorted = [...rows]
   switch (sort) {
-    case 'days_asc':
-      return sorted.sort((a, b) => a.daysToBirthday - b.daysToBirthday)
-    case 'name_asc':
-      return sorted.sort((a, b) => a.name.localeCompare(b.name))
-    case 'age_desc':
-      return sorted.sort((a, b) => b.age - a.age)
-    case 'relationship':
-      return sorted.sort((a, b) => a.relationship.localeCompare(b.relationship))
-    case 'recent':
-      return sorted.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    default:
-      return sorted
+    case 'days_asc': return sorted.sort((a, b) => a.daysToBirthday - b.daysToBirthday)
+    case 'name_asc': return sorted.sort((a, b) => a.name.localeCompare(b.name))
+    case 'age_desc': return sorted.sort((a, b) => b.age - a.age)
+    case 'relationship': return sorted.sort((a, b) => a.relationship.localeCompare(b.relationship))
+    case 'recent': return sorted.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    default: return sorted
   }
 }
 
-function SortHeader({
-  label,
-  active,
-  direction,
-  onClick,
-}: {
-  label: string
-  active: boolean
-  direction: 'asc' | 'desc'
-  onClick: () => void
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className="flex items-center gap-1 text-[11px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)] hover:text-[rgba(255,255,255,0.7)] transition-colors"
-    >
-      {label}
-      {active && (direction === 'asc' ? <ChevronUp size={12} /> : <ChevronDown size={12} />)}
-    </button>
-  )
+const SORT_OPTIONS: [SortOption, string][] = [
+  ['days_asc', 'Closest birthday'],
+  ['name_asc', 'Name, A to Z'],
+  ['age_desc', 'Age, oldest first'],
+  ['relationship', 'Relationship'],
+  ['recent', 'Recently added'],
+]
+
+function BirthdayLabel({ row }: { row: PersonRow }) {
+  if (!row.birthdate) return <span className="text-on-surface-variant">Birthday not set</span>
+  const days = row.daysToBirthday
+  const label = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`
+  return <span className="m3-type-label-large text-primary"><span className="sr-only">Next birthday </span>{label}</span>
 }
 
-export function PeopleTable({ items }: { items: ReminderItemWithDetails[] }) {
+export function PeopleTable({ items, now }: { items: ReminderItemWithDetails[]; now: Date }) {
+  const router = useRouter()
   const [sort, setSort] = useState<SortOption>('days_asc')
   const [search, setSearch] = useState('')
-  const [filterRelationship, setFilterRelationship] = useState<string>('all')
-  const [filterGender, setFilterGender] = useState<string>('all')
+  const [filterRelationship, setFilterRelationship] = useState('all')
+  const [filterGender, setFilterGender] = useState('all')
 
+  const sourceRows = useMemo(() => toPersonRows(items, now), [items, now])
   const rows = useMemo(() => {
-    let data = toPersonRows(items)
-    if (search.trim()) {
-      const q = search.toLowerCase()
-      data = data.filter(r => r.name.toLowerCase().includes(q))
-    }
-    if (filterRelationship !== 'all') {
-      data = data.filter(r => r.relationship === filterRelationship)
-    }
-    if (filterGender !== 'all') {
-      data = data.filter(r => r.gender === filterGender)
-    }
+    let data = sourceRows
+    const query = search.trim().toLowerCase()
+    if (query) data = data.filter((row) => row.name.toLowerCase().includes(query))
+    if (filterRelationship !== 'all') data = data.filter((row) => row.relationship === filterRelationship)
+    if (filterGender !== 'all') data = data.filter((row) => row.gender === filterGender)
     return sortRows(data, sort)
-  }, [items, sort, search, filterRelationship, filterGender])
+  }, [sourceRows, sort, search, filterRelationship, filterGender])
 
-  const toggleSort = (option: SortOption) => {
-    setSort(prev => (prev === option ? prev : option))
+  const clearFilters = () => {
+    setSearch('')
+    setFilterRelationship('all')
+    setFilterGender('all')
   }
 
-  if (toPersonRows(items).length === 0) {
+  if (sourceRows.length === 0) {
     return (
-      <EmptyState
-        iconPath="/icons/3d/empty_people.png"
-        message="No people yet. Track birthdays, ages, and zodiac signs for everyone you care about."
-      />
+      <Card variant="filled" fullWidth>
+        <section className="m3-empty-state" aria-labelledby="people-empty-title">
+          <MaterialSymbol name="group" size={32} aria-hidden="true" />
+          <h2 id="people-empty-title" className="m3-type-title-large-emphasized">No people yet</h2>
+          <p>Track birthdays, ages, and the people you care about.</p>
+        </section>
+      </Card>
     )
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[200px] max-w-sm">
-          <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-[rgba(255,255,255,0.4)]" />
-          <input
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search people..."
-            className="w-full pl-10 pr-4 py-2.5 bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full text-xs text-[rgba(255,255,255,0.92)] placeholder-[rgba(255,255,255,0.38)] focus:outline-none focus:border-[#3B82F6]/60 transition-all font-medium"
-          />
-        </div>
-        <select
-          value={filterRelationship}
-          onChange={e => setFilterRelationship(e.target.value)}
-          className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2.5 text-xs text-[rgba(255,255,255,0.92)] focus:outline-none focus:border-[#3B82F6]/60 font-semibold appearance-none pr-8 cursor-pointer"
-        >
-          <option value="all">All relationships</option>
-          {Object.entries(RELATIONSHIP_LABELS).map(([key, { label }]) => (
-            <option key={key} value={key}>{label}</option>
-          ))}
-        </select>
-        <select
-          value={filterGender}
-          onChange={e => setFilterGender(e.target.value)}
-          className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2.5 text-xs text-[rgba(255,255,255,0.92)] focus:outline-none focus:border-[#3B82F6]/60 font-semibold appearance-none pr-8 cursor-pointer"
-        >
-          <option value="all">All genders</option>
-          {GENDER_OPTIONS.map(({ value, label }) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-        <div className="flex gap-1.5 p-1 bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)] rounded-full flex-wrap">
-          {([
-            ['days_asc', 'Closest'],
-            ['name_asc', 'A–Z'],
-            ['age_desc', 'Age'],
-            ['relationship', 'Relationship'],
-            ['recent', 'Recent'],
-          ] as [SortOption, string][]).map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => toggleSort(key)}
-              className={cn(
-                'px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer',
-                sort === key
-                  ? 'bg-[#3B82F6] text-white shadow-sm border-t border-[rgba(255,255,255,0.25)]'
-                  : 'text-gray-400 hover:text-white'
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+    <section className="space-y-5" aria-label="People list">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1.5fr)_minmax(12rem,1fr)_minmax(10rem,1fr)_minmax(13rem,1fr)] xl:items-center">
+        <Search
+          id="people-search"
+          ariaLabel="Search people"
+          fullWidth
+          noExpandOnFocus
+          value={search}
+          onInput={(event) => setSearch(event.detail.value)}
+          placeholder="Search people"
+        />
+
+          <Select
+            className="w-full"
+            variant="outlined"
+            popupSurface="expressive"
+            label="Relationship"
+            value={filterRelationship}
+            onChange={(event) => setFilterRelationship(event.detail.value ?? 'all')}
+          >
+            <SelectOption value="all">All relationships</SelectOption>
+            {Object.entries(RELATIONSHIP_LABELS).map(([value, relationship]) => (
+              <SelectOption key={value} value={value}>{relationship.label}</SelectOption>
+            ))}
+          </Select>
+
+          <Select
+            className="w-full"
+            variant="outlined"
+            popupSurface="expressive"
+            label="Gender"
+            value={filterGender}
+            onChange={(event) => setFilterGender(event.detail.value ?? 'all')}
+          >
+            <SelectOption value="all">All genders</SelectOption>
+            {GENDER_OPTIONS.map((option) => (
+              <SelectOption key={option.value} value={option.value}>{option.label}</SelectOption>
+            ))}
+          </Select>
+
+          <Select
+            className="w-full"
+            variant="outlined"
+            popupSurface="expressive"
+            label="Sort by"
+            value={sort}
+            onChange={(event) => setSort((event.detail.value ?? 'days_asc') as SortOption)}
+          >
+            {SORT_OPTIONS.map(([value, label]) => (
+              <SelectOption key={value} value={value}>{label}</SelectOption>
+            ))}
+          </Select>
       </div>
 
-      <div 
-        className="overflow-x-auto rounded-[28px] border border-[rgba(255,255,255,0.06)] bg-[rgba(15,18,28,0.45)] backdrop-blur-[20px] shadow-[0_8px_32px_rgba(0,0,0,0.15)] no-scrollbar"
-        style={{
-          boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-        }}
-      >
-        <table className="w-full min-w-0 text-left border-collapse">
-          <thead>
-            <tr className="border-b border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)]">
-              <th className="px-4 py-3"><SortHeader label="Person Name" active={sort === 'name_asc'} direction="asc" onClick={() => toggleSort('name_asc')} /></th>
-              <th className="px-4 py-3"><SortHeader label="Age" active={sort === 'age_desc'} direction="desc" onClick={() => toggleSort('age_desc')} /></th>
-              <th className="px-4 py-3 hidden md:table-cell"><span className="text-[11px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Gender</span></th>
-              <th className="px-4 py-3 hidden lg:table-cell"><span className="text-[11px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Zodiac</span></th>
-              <th className="px-4 py-3 hidden sm:table-cell"><SortHeader label="Relationship" active={sort === 'relationship'} direction="asc" onClick={() => toggleSort('relationship')} /></th>
-              <th className="px-4 py-3"><SortHeader label="Next birthday" active={sort === 'days_asc'} direction="asc" onClick={() => toggleSort('days_asc')} /></th>
-              <th className="px-4 py-3 hidden lg:table-cell"><span className="text-[11px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Birthday</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(row => {
-              const defaultGender = { label: '—', color: 'rgba(255,255,255,0.06)' }
-              const gender = (row.gender && GENDER_LABELS[row.gender]) ? GENDER_LABELS[row.gender] : defaultGender
-              const rel = RELATIONSHIP_LABELS[row.relationship] ?? RELATIONSHIP_LABELS.other
-              const zodiac = ZODIAC_META[row.zodiac] ?? { glyph: '★', color: 'rgba(255,255,255,0.06)' }
-              const ageProgress = Math.min(row.age / 100, 1) * 100
+      {rows.length === 0 ? (
+        <Card variant="filled" fullWidth>
+          <div className="m3-empty-state" role="status">
+            <MaterialSymbol name="search" size={28} aria-hidden="true" />
+            <h2 className="m3-type-title-large-emphasized">No matching people</h2>
+            <p>Try a different name or clear the filters.</p>
+            <Button type="button" variant="tonal" onClick={clearFilters}>Clear filters</Button>
+          </div>
+        </Card>
+      ) : (
+        <>
+          <p className="text-sm text-on-surface-variant" aria-live="polite">
+            {rows.length} {rows.length === 1 ? 'person' : 'people'}
+          </p>
 
+          <Card variant="outlined" fullWidth className="!hidden md:!block overflow-hidden">
+            <div className="-m-4 overflow-x-auto">
+                <table className="w-full border-collapse text-start">
+                <caption className="sr-only">People and their next birthdays</caption>
+                <thead className="bg-surface-container">
+                  <tr className="border-b border-outline-variant m3-type-label-medium-emphasized text-on-surface-variant">
+                    <th scope="col" className="px-4 py-3 text-left">Person</th>
+                    <th scope="col" className="px-4 py-3 text-left">Age</th>
+                    <th scope="col" className="px-4 py-3 text-left">Gender</th>
+                    <th scope="col" className="px-4 py-3 text-left">Relationship</th>
+                    <th scope="col" className="px-4 py-3 text-left">Zodiac</th>
+                    <th scope="col" className="px-4 py-3 text-left">Next birthday</th>
+                    <th scope="col" className="px-4 py-3 text-left">Date of birth</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => {
+                    const gender = GENDER_LABELS[row.gender]?.label ?? 'Not specified'
+                    const relationship = RELATIONSHIP_LABELS[row.relationship]?.label ?? RELATIONSHIP_LABELS.other.label
+                    const zodiac = ZODIAC_META[row.zodiac]
+                    return (
+                      <tr key={row.id} className="border-b border-outline-variant last:border-0 hover:bg-surface-container-high">
+                        <th scope="row" className="px-4 py-3 font-medium">
+                          <Link href={`/people/${row.id}`} className="m3-person-link flex min-w-44 items-center gap-3 rounded-md text-primary hover:underline">
+                            <ResilientBrandImage name={row.name} src={row.avatarUrl} size="sm" fallback="initials" />
+                            <span>{row.name}</span>
+                          </Link>
+                        </th>
+                        <td className="px-4 py-3 tabular-nums">{row.birthdate ? row.age : '—'}</td>
+                        <td className="px-4 py-3">{gender}</td>
+                        <td className="px-4 py-3">{relationship}</td>
+                        <td className="px-4 py-3">
+                          {zodiac ? <span className="m3-type-body-medium text-on-surface-variant"><span aria-hidden="true">{zodiac.glyph}</span> {row.zodiac}</span> : '—'}
+                        </td>
+                        <td className="px-4 py-3"><BirthdayLabel row={row} /></td>
+                        <td className="m3-type-body-medium px-4 py-3 text-on-surface-variant">
+                          {row.birthdate ? format(parseISO(row.birthdate), 'MMMM d, yyyy') : '—'}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          <List className="grid gap-3 md:hidden" aria-label="People">
+            {rows.map((row) => {
+              const gender = GENDER_LABELS[row.gender]?.label ?? 'Not specified'
+              const relationship = RELATIONSHIP_LABELS[row.relationship]?.label ?? RELATIONSHIP_LABELS.other.label
+              const birthdayText = !row.birthdate ? 'Birthday not set' : row.daysToBirthday === 0 ? 'Today' : row.daysToBirthday === 1 ? 'Tomorrow' : `In ${row.daysToBirthday} days`
               return (
-                <tr
+                <ListItem
                   key={row.id}
-                  className="border-b border-[rgba(255,255,255,0.05)] hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
-                >
-                  <td className="px-4 py-3">
-                    <Link href={`/people/${row.id}`} className="flex items-center gap-2.5 group-hover:text-[#5B9CFF] transition-colors">
-                      <ResilientBrandImage name={row.name} src={row.avatarUrl} size="sm" fallback="initials" />
-                      <span className="text-[14px] font-medium text-[rgba(255,255,255,0.92)]">{row.name}</span>
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    {row.birthdate ? (
-                      <div className="flex items-center gap-3 min-w-[100px]">
-                        <span className="font-mono text-[13px] text-[rgba(255,255,255,0.7)] w-6">{row.age}</span>
-                        <div className="flex-1 h-1.5 bg-[rgba(255,255,255,0.06)] rounded-full overflow-hidden max-w-[80px]">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#0EA5E9]"
-                            style={{ width: `${ageProgress}%` }}
-                          />
-                        </div>
-                      </div>
-                    ) : (
-                      <span className="text-[13px] text-[rgba(255,255,255,0.45)]">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 hidden md:table-cell">
-                    {gender.label !== '—' ? (
-                      <TagPill color={gender.color}>{gender.label}</TagPill>
-                    ) : (
-                      <span className="text-[13px] text-[rgba(255,255,255,0.45)]">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 hidden lg:table-cell">
-                    <TagPill color={zodiac.color}>
-                      <span>{zodiac.glyph}</span>
-                      <span>{row.zodiac}</span>
-                    </TagPill>
-                  </td>
-                  <td className="px-4 py-3 hidden sm:table-cell">
-                    <span className="text-[13px] text-[rgba(255,255,255,0.7)]">
-                      {rel.emoji} {rel.label}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {row.birthdate ? (
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[13px] text-[rgba(255,255,255,0.7)]">
-                        <span className="px-1.5 py-0.5 bg-[rgba(255,255,255,0.08)] rounded text-[rgba(255,255,255,0.92)]">{row.daysToBirthday}</span>
-                        <span className="text-[rgba(255,255,255,0.45)]">days</span>
-                      </span>
-                    ) : (
-                      <span className="text-[13px] text-[rgba(255,255,255,0.45)]">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 hidden lg:table-cell font-mono text-[13px] text-[rgba(255,255,255,0.6)]">
-                    {row.birthdate ? format(parseISO(row.birthdate), 'MMMM d, yyyy') : '—'}
-                  </td>
-                </tr>
+                  kind="button"
+                  headline={row.name}
+                  supportingText={`${row.birthdate ? `${row.age} · ` : ''}${relationship} · ${gender}`}
+                  trailingText={birthdayText}
+                  leadingImage={row.avatarUrl || undefined}
+                  onClick={() => router.push(`/people/${row.id}`)}
+                />
               )
             })}
-          </tbody>
-        </table>
-      </div>
-
-      <p className="text-[12px] text-[rgba(255,255,255,0.38)]">{rows.length} {rows.length === 1 ? 'person' : 'people'}</p>
-    </div>
+          </List>
+        </>
+      )}
+    </section>
   )
 }

@@ -68,7 +68,7 @@ export function getZodiacSign(birthdateStr: string): string {
 }
 
 import { ReminderItemWithDetails } from '@/app/actions/reminders';
-import { addDays, addWeeks, addMonths, addYears, isAfter, isBefore, isEqual, startOfDay, isLeapYear, setDate, setMonth, setYear, format } from 'date-fns';
+import { addDays, addWeeks, addMonths, addYears, endOfDay, isAfter, isBefore, isEqual, startOfDay, isLeapYear, setDate, setMonth, format } from 'date-fns';
 
 export type OccurrenceStatus = 'upcoming' | 'today' | 'completed-past' | 'missed-past';
 
@@ -99,6 +99,17 @@ function getStatusForDate(
   return 'upcoming';
 }
 
+function isAfterRecurrenceEnd(date: Date, endsValue: string): boolean {
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(endsValue)
+  // A date-only recurrence limit is inclusive in the user's local calendar.
+  // `new Date('YYYY-MM-DD')` parses as UTC midnight and can prematurely drop
+  // evening occurrences in time zones east of UTC.
+  const end = dateOnly
+    ? endOfDay(new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])))
+    : new Date(endsValue)
+  return isAfter(date, end)
+}
+
 export function generateOccurrences(
   items: ReminderItemWithDetails[],
   startDate: Date,
@@ -107,11 +118,13 @@ export function generateOccurrences(
 ): ReminderOccurrence[] {
   const occurrences: ReminderOccurrence[] = [];
   const startD = startOfDay(startDate);
-  const endD = startOfDay(endDate);
+  // Treat the displayed end date as inclusive. Tasks retain a time-of-day, so
+  // comparing them with midnight on the final date dropped evening occurrences.
+  const endD = endOfDay(endDate);
 
   for (const item of items) {
     // Determine the base date and recurrence rules based on category
-    let currentDates: Date[] = [];
+    const currentDates: Date[] = [];
 
     if (item.category === 'person' && item.person_details?.birthdate) {
       // Birthdays repeat yearly
@@ -153,7 +166,7 @@ export function generateOccurrences(
       // Fast forward to start Date
       while (isBefore(curr, startD)) {
         if (rr?.ends === 'after_occurrences' && rr.ends_value && count >= parseInt(rr.ends_value)) break;
-        if (rr?.ends === 'on_date' && rr.ends_value && isAfter(curr, new Date(rr.ends_value))) break;
+        if (rr?.ends === 'on_date' && rr.ends_value && isAfterRecurrenceEnd(curr, rr.ends_value)) break;
         if (cycle === 'weekly') curr = addWeeks(curr, 1);
         else if (cycle === 'monthly') curr = addMonths(curr, 1);
         else if (cycle === 'yearly') curr = addYears(curr, 1);
@@ -163,7 +176,7 @@ export function generateOccurrences(
 
       while (!isAfter(curr, endD)) {
         if (rr?.ends === 'after_occurrences' && rr.ends_value && count >= parseInt(rr.ends_value)) break;
-        if (rr?.ends === 'on_date' && rr.ends_value && isAfter(curr, new Date(rr.ends_value))) break;
+        if (rr?.ends === 'on_date' && rr.ends_value && isAfterRecurrenceEnd(curr, rr.ends_value)) break;
         currentDates.push(curr);
         if (cycle === 'weekly') curr = addWeeks(curr, 1);
         else if (cycle === 'monthly') curr = addMonths(curr, 1);
@@ -200,7 +213,7 @@ export function generateOccurrences(
         // Fast forward
         while (isBefore(curr, startD)) {
           if (rr.ends === 'after_occurrences' && rr.ends_value && count >= parseInt(rr.ends_value)) break;
-          if (rr.ends === 'on_date' && rr.ends_value && isAfter(curr, new Date(rr.ends_value))) break;
+          if (rr.ends === 'on_date' && rr.ends_value && isAfterRecurrenceEnd(curr, rr.ends_value)) break;
 
           if (freq === 'daily') curr = addDays(curr, interval);
           else if (freq === 'weekly') curr = addWeeks(curr, interval);
@@ -211,7 +224,7 @@ export function generateOccurrences(
 
         while (!isAfter(curr, endD)) {
           if (rr.ends === 'after_occurrences' && rr.ends_value && count >= parseInt(rr.ends_value)) break;
-          if (rr.ends === 'on_date' && rr.ends_value && isAfter(curr, new Date(rr.ends_value))) break;
+          if (rr.ends === 'on_date' && rr.ends_value && isAfterRecurrenceEnd(curr, rr.ends_value)) break;
 
           currentDates.push(curr);
 

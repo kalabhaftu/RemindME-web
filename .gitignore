@@ -12,13 +12,17 @@
 
 # testing
 /coverage
+/playwright-report/
+/test-results/
 
 # next.js
 /.next/
+/.next-verification/
 /out/
 
 # production
 /build
+/public/appearance-bootstrap.js
 
 # misc
 .DS_Store

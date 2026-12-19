@@ -1,12 +1,14 @@
 'use client'
 
-import React from 'react'
-import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { Card, IconButton } from 'material/react'
+import { symbolMarkup } from './dashboard-icons'
 import { ReminderOccurrence } from '@/utils/computed-fields'
 import { getZodiacSign } from '@/utils/computed'
 import { getEditHref } from '@/lib/edit-links'
+import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
 import { format, isToday, isTomorrow } from 'date-fns'
-import { Circle, Edit2, CheckCircle2, X } from 'lucide-react'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 
 interface SelectedDayPanelProps {
   date: Date
@@ -15,121 +17,68 @@ interface SelectedDayPanelProps {
   onMarkDone: (id: string, date: string) => void
 }
 
-export function SelectedDayPanel({ date, occurrences, onClose, onMarkDone }: SelectedDayPanelProps) {
-  const renderItemDetails = (occ: ReminderOccurrence) => {
-    const item = occ.item
-    if (item.category === 'person' && item.person_details) {
-      const p = item.person_details
-      if (!p.birthdate) return null
-      const age = new Date(occ.date).getFullYear() - new Date(p.birthdate).getFullYear()
-      const zodiac = getZodiacSign(p.birthdate)
-      return (
-        <div className="flex gap-4 mt-2 text-[12px] font-mono text-[rgba(255,255,255,0.6)]">
-          <span>Turns {age}</span>
-          <span>•</span>
-          <span>{zodiac}</span>
-        </div>
-      )
-    }
-    
-    if (item.category === 'subscription' && item.subscription_details) {
-      const s = item.subscription_details
-      return (
-        <div className="flex items-center gap-4 mt-2 text-[12px] font-mono text-[rgba(255,255,255,0.6)]">
-          {s.logo_url && <img src={s.logo_url} alt="" className="w-4 h-4 rounded-full" />}
-          <span>{s.billing_currency} {s.billing_amount} / {s.cycle}</span>
-        </div>
-      )
-    }
-
-    if (item.category === 'task') {
-      return (
-        <div className="flex gap-4 mt-2 text-[12px] font-mono text-[rgba(255,255,255,0.6)]">
-          <span>Due: {format(occ.date, 'MMM d, yyyy')}</span>
-        </div>
-      )
-    }
-    return null
+function ItemDetails({ occurrence }: { occurrence: ReminderOccurrence }) {
+  const item = occurrence.item
+  if (item.category === 'person' && item.person_details?.birthdate) {
+    const age = new Date(occurrence.date).getFullYear() - new Date(item.person_details.birthdate).getFullYear()
+    const zodiac = getZodiacSign(item.person_details.birthdate)
+    return <p className="m3-type-body-medium mt-1 text-on-surface-variant">Turns {age} · {zodiac}</p>
   }
 
-  const isTodayDate = isToday(date)
-  const isTomorrowDate = isTomorrow(date)
-  const dateTitle = isTodayDate ? 'Today' : isTomorrowDate ? 'Tomorrow' : format(date, 'EEEE, MMM d, yyyy')
+  if (item.category === 'subscription' && item.subscription_details) {
+    const subscription = item.subscription_details
+    return (
+      <div className="m3-type-body-medium mt-2 flex items-center gap-2 text-on-surface-variant">
+        {(subscription.logo_url || subscription.logo_domain) && <ResilientBrandImage name={item.name} src={subscription.logo_url} brandDomain={subscription.logo_domain} size="sm" />}
+        <span>{subscription.billing_currency} {subscription.billing_amount} / {subscription.cycle}</span>
+      </div>
+    )
+  }
+
+  if (item.category === 'task') return <p className="m3-type-body-medium mt-1 text-on-surface-variant">Due {format(occurrence.date, 'MMM d, yyyy')}</p>
+  return null
+}
+
+export function SelectedDayPanel({ date, occurrences, onClose, onMarkDone }: SelectedDayPanelProps) {
+  const router = useRouter()
+  const title = isToday(date) ? 'Today' : isTomorrow(date) ? 'Tomorrow' : format(date, 'EEEE, MMM d, yyyy')
 
   return (
-    <div 
-      className="rm-surface-elevated rounded-[28px] p-6 sticky top-6 mt-6"
-      style={{
-        boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-      }}
-    >
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-[14px] font-bold uppercase tracking-wider text-[rgba(255,255,255,0.85)]">
-          {dateTitle}
-        </h2>
-        <button 
-          onClick={onClose}
-          className="w-7 h-7 rounded-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.6)] hover:text-white flex items-center justify-center transition-all cursor-pointer"
-        >
-          <X size={14} />
-        </button>
-      </div>
+    <Card variant="filled"><aside className="grid gap-3" aria-label={`Reminders for ${title}`}>
+      <header className="flex items-center justify-between gap-3">
+        <h2 className="m3-section-title">{title}</h2>
+        <IconButton onClick={onClose} aria-label="Close selected day" icon={symbolMarkup("close")} />
+      </header>
 
-      <div className="space-y-4">
-        {occurrences.length === 0 ? (
-          <div 
-            className="rm-surface p-8 mt-4 text-center rounded-[24px] flex flex-col items-center justify-center"
-            style={{
-              boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08)'
-            }}
-          >
-            <Circle size={24} className="text-[rgba(255,255,255,0.15)] mb-3" />
-            <p className="text-[12px] text-[rgba(255,255,255,0.38)]">No reminders on this day.</p>
-          </div>
-        ) : (
-          occurrences.map((occ, idx) => (
-            <div 
-              key={`${occ.item.id}-${idx}`} 
-              className="p-4 bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)] rounded-[20px] flex justify-between items-center hover:bg-[rgba(255,255,255,0.06)] transition-all group shadow-[0_4px_12px_rgba(0,0,0,0.1)]"
-              style={{
-                boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08)'
-              }}
-            >
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <div 
-                    className="w-2 h-2 rounded-full" 
-                    style={{ backgroundColor: occ.item.color_accent || '#3B82F6' }}
-                  />
-                </div>
-                <h3 className="font-bold text-white text-[14px] leading-[1.5]">{occ.item.name}</h3>
-                {renderItemDetails(occ)}
+      {occurrences.length === 0 ? (
+        <div className="m3-empty-state rounded-2xl bg-surface-container-low p-6">
+          <MaterialSymbol name="event_upcoming" size={26} aria-hidden="true" />
+          <p>No reminders on this day.</p>
+        </div>
+      ) : (
+        <ul className="grid gap-2">
+          {occurrences.map((occurrence, index) => (
+            <li key={`${occurrence.item.id}-${index}`} className="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-surface-container-low px-4 py-3">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: occurrence.item.color_accent || 'var(--m3-primary)' }} aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <h3 className="m3-type-title-medium-emphasized truncate text-on-surface">{occurrence.item.name}</h3>
+                <ItemDetails occurrence={occurrence} />
               </div>
-              <div className="flex items-center gap-2 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                {occ.item.category === 'task' && occ.status !== 'completed-past' && (
-                  <button 
-                    onClick={() => onMarkDone(occ.item.id, format(occ.date, 'yyyy-MM-dd'))} 
-                    className="w-7 h-7 rounded-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] hover:bg-emerald-500/20 hover:text-emerald-400 hover:border-emerald-500/30 text-[rgba(255,255,255,0.6)] flex items-center justify-center transition-all cursor-pointer"
-                    title="Mark Done"
-                  >
-                    <CheckCircle2 size={12} />
-                  </button>
+              <div className="flex shrink-0 items-center gap-1">
+                {occurrence.item.category === 'task' && occurrence.status !== 'completed-past' && (
+                  <IconButton
+                    onClick={() => onMarkDone(occurrence.item.id, format(occurrence.date, 'yyyy-MM-dd'))}
+                    aria-label={`Mark ${occurrence.item.name} done`}
+                  icon={symbolMarkup("check_circle")} />
                 )}
-                {occ.status === 'completed-past' && (
-                  <CheckCircle2 size={16} className="text-[#34D399] mx-1" />
-                )}
-                <Link
-                  href={getEditHref(occ.item)}
-                  className="w-7 h-7 rounded-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.6)] flex items-center justify-center transition-all"
-                  title="Edit"
-                >
-                  <Edit2 size={12} />
-                </Link>
+                {occurrence.status === 'completed-past' && <MaterialSymbol name="check_circle" className="text-primary" size={19} aria-label="Completed" />}
+                <IconButton
+                    onClick={() => router.push(getEditHref(occurrence.item))} aria-label={`Edit ${occurrence.item.name}`} icon={symbolMarkup("edit")} />
               </div>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </aside></Card>
   )
 }

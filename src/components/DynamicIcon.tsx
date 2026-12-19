@@ -1,14 +1,7 @@
-import Image from 'next/image'
+import { DEFAULT_TASK_ICON, TASK_ICON_MAP } from '@/lib/task-icons'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 
 export function DynamicIcon({ name, className, style }: { name: string, className?: string, style?: React.CSSProperties }) {
-  return (
-    <div className={className} style={{ ...style, position: 'relative' }}>
-      <Image 
-        src={`/${name}.png`} 
-        alt={name}
-        fill
-        className="object-contain"
-      />
-    </div>
-  )
+  const symbol = TASK_ICON_MAP[name] ?? DEFAULT_TASK_ICON
+  return <MaterialSymbol name={symbol} size={24} weight={500} className={className} style={style} />
 }

@@ -1,13 +1,15 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
 import { createBrowserClient } from '@supabase/ssr'
-import { Search as SearchIcon, User, RefreshCw, CheckSquare, Gift } from 'lucide-react'
-import Link from 'next/link'
 import { format } from 'date-fns'
 import { AppShell } from '@/components/AppShell'
 import { getEditHref } from '@/lib/edit-links'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { Button, Card, List, ListItem, LoadingIndicator, Search } from 'material/react'
+import type { SearchElement } from 'material/elements'
 
 type SearchResult = {
   id: string
@@ -18,11 +20,19 @@ type SearchResult = {
 }
 
 export default function SearchPage() {
+  const router = useRouter()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResult[]>([])
   const [loading, setLoading] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<string | null>(null)
+  const searchStatus = !loading && query.trim() && !error
+    ? results.length === 0
+      ? `No reminders found for ${query}.`
+      : `${results.length} results loaded for ${query}.`
+    : ''
+  const inputRef = useRef<SearchElement>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const requestIdRef = useRef(0)
 
   const supabase = useRef(createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -33,19 +43,28 @@ export default function SearchPage() {
     inputRef.current?.focus()
   }, [])
 
+  useEffect(() => () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    requestIdRef.current += 1
+  }, [])
+
   const doSearch = useCallback(async (q: string) => {
     const sanitized = q.replace(/[,.()]/g, ' ').trim()
+    const requestId = ++requestIdRef.current
     if (!sanitized) {
       setResults([])
+      setError(null)
       setLoading(false)
       return
     }
     setLoading(true)
+    setError(null)
     try {
-      const { data: { user } } = await supabase.current.auth.getUser()
-      if (!user) return
+      const { data: { user }, error: authError } = await supabase.current.auth.getUser()
+      if (authError) throw authError
+      if (!user) throw new Error('Your session is unavailable. Sign in again and retry your search.')
 
-      const { data } = await supabase.current
+      const { data, error: queryError } = await supabase.current
         .from('reminder_items')
         .select('*, person_details(*), subscription_details(*), task_details(*)')
         .eq('user_id', user.id)
@@ -53,92 +72,109 @@ export default function SearchPage() {
         .order('updated_at', { ascending: false })
         .limit(20)
 
-      if (data) setResults(data)
+      if (queryError) throw queryError
+      if (requestId === requestIdRef.current) setResults(data ?? [])
     } catch {
-      // silent
+      if (requestId === requestIdRef.current) {
+        setResults([])
+        setError('Search could not be completed. Check your connection and try again.')
+      }
     } finally {
-      setLoading(false)
+      if (requestId === requestIdRef.current) setLoading(false)
     }
   }, [])
 
   const handleChange = (value: string) => {
+    requestIdRef.current += 1
     setQuery(value)
+    setError(null)
+    setLoading(Boolean(value.trim()))
+    if (!value.trim()) setResults([])
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => doSearch(value), 200)
   }
 
-  const categoryIcon = (cat: string) => {
+  const categoryIconName = (cat: string) => {
     switch (cat) {
-      case 'person': return <User size={14} />
-      case 'subscription': return <RefreshCw size={14} />
-      case 'task': return <CheckSquare size={14} />
-      case 'custom_holiday': return <Gift size={14} />
-      default: return null
-    }
-  }
-
-  const categoryColor = (cat: string) => {
-    switch (cat) {
-      case 'person': return 'text-[#3B82F6]'
-      case 'subscription': return 'text-[#34D399]'
-      case 'task': return 'text-[#F59E0B]'
-      case 'custom_holiday': return 'text-[#8B5CF6]'
-      default: return 'text-[rgba(255,255,255,0.38)]'
+      case 'person': return 'person'
+      case 'subscription': return 'autorenew'
+      case 'task': return 'check_box'
+      case 'custom_holiday': return 'featured_seasonal_and_gifts'
+      default: return 'event'
     }
   }
 
   return (
     <AppShell title="Search">
-      <div className="max-w-2xl mx-auto">
-        <div className="relative mb-8">
-          <SearchIcon size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[rgba(255,255,255,0.38)]" />
-          <input
+      <div className="mx-auto grid w-full max-w-3xl gap-5">
+        <header>
+          <h1 className="sr-only">Search</h1>
+        </header>
+        <div className="relative">
+          <Search
             ref={inputRef}
-            type="text"
+            id="reminder-search"
+            ariaLabel="Search reminders, notes, and people"
+            fullWidth
+            noExpandOnFocus
             value={query}
-            onChange={(e) => handleChange(e.target.value)}
+            onInput={(e) => handleChange(e.detail.value)}
             placeholder="Search reminders, notes, people..."
-            className="rm-control w-full rounded-[14px] pl-10 pr-4 py-3 text-[rgba(255,255,255,0.92)] placeholder-[rgba(255,255,255,0.45)] transition-all"
           />
         </div>
 
-        <div className="space-y-2">
-        {loading && (
-          <div className="flex justify-center py-12">
-            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#3B82F6]" />
-          </div>
-        )}
-
-        {!loading && query && results.length === 0 && (
-          <div className="p-12 text-center">
-            <p className="text-[rgba(255,255,255,0.38)] text-sm">No results for &ldquo;{query}&rdquo;</p>
-          </div>
-        )}
-
-        {results.map((item) => (
-          <Link
-            key={item.id}
-            href={getEditHref(item as ReminderItemWithDetails)}
-            className="rm-surface block p-4 rounded-[14px] hover:bg-[var(--surface-hover)] transition-colors"
-          >
-            <div className="flex items-center gap-3">
-              <span className={categoryColor(item.category)}>{categoryIcon(item.category)}</span>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-[rgba(255,255,255,0.92)] truncate">{item.name}</span>
-                  <span className="text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.3)]">{item.category}</span>
-                </div>
-                {item.notes && (
-                  <p className="text-xs text-[rgba(255,255,255,0.45)] mt-0.5 truncate">{item.notes}</p>
-                )}
-              </div>
-              <time className="text-[11px] text-[rgba(255,255,255,0.3)] font-mono shrink-0">
-                {format(new Date(item.created_at), 'MMM d')}
-              </time>
-            </div>
-          </Link>
-        ))}
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {searchStatus}
         </div>
+
+        <div className="grid gap-2">
+        {loading && (
+          <div className="m3-loading-state" role="status">
+            <LoadingIndicator ariaLabel="Searching reminders" />
+            <span>Searching reminders…</span>
+          </div>
+        )}
+
+        {!loading && query.trim() && results.length === 0 && (
+          error ? (
+            <Card variant="filled" fullWidth>
+              <div className="m3-empty-state -m-4">
+                <p role="alert">{error}</p>
+                <Button variant="tonal" onClick={() => doSearch(query)}>
+                  Try again
+                </Button>
+              </div>
+            </Card>
+          ) : (
+            <Card variant="filled" fullWidth>
+              <div className="m3-empty-state -m-4">
+                <MaterialSymbol name="search" size={28} ariaHidden />
+                <h2 className="m3-type-title-large-emphasized">No matching reminders</h2>
+                <p>No results for “{query}”. Try a shorter name or a word from the notes.</p>
+              </div>
+            </Card>
+          )
+        )}
+
+        </div>
+
+        {!loading && results.length > 0 && (
+          <List className="grid gap-2" aria-label="Search results">
+            {results.map((item) => (
+              <ListItem
+                key={item.id}
+                kind="button"
+                headline={item.name}
+                overline={item.category.replace('_', ' ')}
+                supportingText={item.notes ?? undefined}
+                trailingText={format(new Date(item.created_at), 'MMM d')}
+                leadingIcon={`<span aria-hidden="true" style="font:20px/1 'Material Symbols Rounded Variable'">${categoryIconName(item.category)}</span>`}
+                trailingIcon={`<span aria-hidden="true" style="font:18px/1 'Material Symbols Rounded Variable'">arrow_outward</span>`}
+                onClick={() => router.push(getEditHref(item as ReminderItemWithDetails))}
+              />
+            ))}
+          </List>
+        )}
       </div>
     </AppShell>
   )

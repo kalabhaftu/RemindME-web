@@ -1,16 +1,68 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { Button, Card, Checkbox, Dialog, LoadingIndicator, Select, SelectOption, Snackbar, TextField, Timepicker } from 'material/react'
+
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
-import { ArrowLeft, Save, Send, Trash2, ShieldAlert, Mail, Bell, LogOut, Download, CalendarDays, Copy, ExternalLink, Upload, Share2, MessageSquare, ShieldCheck, Users, RefreshCw } from 'lucide-react'
+import type { User } from '@supabase/supabase-js'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Modal } from '@/components/ui/Modal'
 import { AppShell } from '@/components/AppShell'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { symbolMarkup } from '@/components/dashboard-icons'
 
 type BulkContact = { name: string; birthdate?: string }
 const TELEGRAM_STATUS_CACHE = 'remindme.telegram.status.v1'
 const TELEGRAM_STATUS_TTL = 5 * 60 * 1000
+
+type DeliveryLogEntry = {
+  channel: string
+  status: string
+  created_at: string | null
+  scheduled_for: string
+}
+
+type TelegramStatus =
+  | {
+      hasToken: true
+      maskedToken: string
+      botUsername: string | null
+      hasChatId: boolean
+      maskedChatId: string | null
+    }
+  | { hasToken: false; needsReconnect?: boolean; botUsername?: string | null }
+
+type PushPermissionState = 'checking' | 'unsupported' | NotificationPermission
+
+const pushPermissionListeners = new Set<() => void>()
+
+function getPushPermissionSnapshot(): PushPermissionState {
+  if (typeof window === 'undefined') return 'checking'
+  if (!('serviceWorker' in navigator) || !('Notification' in window)) return 'unsupported'
+  return Notification.permission
+}
+
+function subscribeToPushPermission(onChange: () => void) {
+  if (typeof window === 'undefined') return () => {}
+  pushPermissionListeners.add(onChange)
+  window.addEventListener('focus', onChange)
+  return () => {
+    pushPermissionListeners.delete(onChange)
+    window.removeEventListener('focus', onChange)
+  }
+}
+
+function notifyPushPermissionChanged() {
+  for (const listener of pushPermissionListeners) listener()
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof Error) return error.message
+  if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
+    return error.message
+  }
+  return fallback
+}
 
 function parseVCardDate(value: string): string | undefined {
   const normalized = value.trim().replace(/^[^:]*:/, '').replace(/T.*$/, '')
@@ -51,15 +103,21 @@ export default function SettingsPage() {
   const [chatIdInput, setChatIdInput] = useState('')
   const [detectingChatId, setDetectingChatId] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [logs, setLogs] = useState<Record<string, any>[]>([])
+  const [loadingAccountSettings, setLoadingAccountSettings] = useState(true)
+  const [accountSettingsError, setAccountSettingsError] = useState(false)
+  const [logs, setLogs] = useState<DeliveryLogEntry[]>([])
   const [nudgeDelayHours, setNudgeDelayHours] = useState(4)
   const [toast, setToast] = useState<{message: string, type: 'success' | 'error'} | null>(null)
-  const [currentUser, setCurrentUser] = useState<any>(null)
+  const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [calendarUrl, setCalendarUrl] = useState<string | null>(null)
   const [loadingCalendar, setLoadingCalendar] = useState(false)
+  const pushPermission = useSyncExternalStore(subscribeToPushPermission, getPushPermissionSnapshot, () => 'checking')
+  const [registeringPush, setRegisteringPush] = useState(false)
+  const [pushRegisteredHere, setPushRegisteredHere] = useState(false)
   const importInputRef = useRef<HTMLInputElement>(null)
   const contactInputRef = useRef<HTMLInputElement>(null)
   const [importingContacts, setImportingContacts] = useState(false)
+  const [restoreImportedSettings, setRestoreImportedSettings] = useState(false)
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -75,7 +133,6 @@ export default function SettingsPage() {
 
   const showToast = (message: string, type: 'success' | 'error') => {
     setToast({ message, type })
-    setTimeout(() => setToast(null), 3000)
   }
   
   const [defaultChannels, setDefaultChannels] = useState<Record<string, boolean>>({
@@ -86,6 +143,7 @@ export default function SettingsPage() {
   });
   const [defaultLeadTime, setDefaultLeadTime] = useState('at_time');
   const [defaultCustomTime, setDefaultCustomTime] = useState('09:00');
+  const [customTimeOpen, setCustomTimeOpen] = useState(false);
   
   const supabaseRef = useRef(createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -99,35 +157,6 @@ export default function SettingsPage() {
 
     const supabase = supabaseRef.current
 
-    // Register service worker + FCM
-    const registerPush = async () => {
-      if (!('serviceWorker' in navigator) || !('Notification' in window)) return
-      try {
-        const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' })
-        await navigator.serviceWorker.ready
-
-
-        const { requestFcmToken } = await import('@/lib/firebase-client')
-        const token = await requestFcmToken(reg)
-        if (token) {
-          const { data: { user } } = await supabase.auth.getUser()
-          if (user) {
-            const { error: pushError } = await supabase.from('notification_channels').insert({
-              user_id: user.id,
-              channel: 'push',
-              encrypted_token: token,
-            })
-            if (pushError && pushError.code !== '23505') {
-              console.warn('Failed to save push token to DB:', pushError)
-            }
-          }
-        }
-      } catch (err) {
-        console.warn('FCM registration failed:', err)
-      }
-    }
-    registerPush()
-
     fetch('/api/calendar/feed-url')
       .then(res => res.ok ? res.json() : null)
       .then(data => setCalendarUrl(data?.webcalUrl ?? null))
@@ -138,7 +167,7 @@ export default function SettingsPage() {
         if (data) setLogs(data)
       })
 
-    const applyTelegramStatus = (data: any) => {
+    const applyTelegramStatus = (data: TelegramStatus) => {
         if (data.hasToken) {
           setHasTelegramToken(true)
           setMaskedTelegramToken(data.maskedToken)
@@ -176,31 +205,104 @@ export default function SettingsPage() {
 
     // Load defaults from local storage (fallback), then from Supabase
     const storedChannels = localStorage.getItem('defaultChannels');
-    if (storedChannels) setDefaultChannels(JSON.parse(storedChannels));
+    if (storedChannels) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Restore client-persisted values before the async Supabase load overrides them; a client initializer would break SSR hydration parity.
+      setDefaultChannels(JSON.parse(storedChannels));
+    }
     const storedLeadTime = localStorage.getItem('defaultLeadTime');
-    if (storedLeadTime) setDefaultLeadTime(storedLeadTime);
+    if (storedLeadTime) {
+      setDefaultLeadTime(storedLeadTime);
+    }
     const storedCustomTime = localStorage.getItem('defaultCustomTime');
-    if (storedCustomTime) setDefaultCustomTime(storedCustomTime);
+    if (storedCustomTime) {
+      setDefaultCustomTime(storedCustomTime);
+    }
 
-    // Load user settings from Supabase (overrides local storage)
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) {
+    // Load account values before allowing a save; fallback values must not overwrite a slow remote read.
+    const loadAccountSettings = async () => {
+      try {
+        const { data: { user }, error: userError } = await supabase.auth.getUser()
+        if (userError || !user) throw userError ?? new Error('No authenticated user')
+
         setCurrentUser(user)
-        supabase.from('user_settings').select('*').eq('user_id', user.id).single()
-          .then(({ data }) => {
-            if (data) {
-              if (data.nudge_delay_hours) setNudgeDelayHours(data.nudge_delay_hours)
-              if (data.default_channels) setDefaultChannels(data.default_channels)
-              if (data.default_lead_time) setDefaultLeadTime(data.default_lead_time)
-              if (data.default_custom_time) setDefaultCustomTime(data.default_custom_time)
-            }
-          })
+        const { data, error } = await supabase
+          .from('user_settings')
+          .select('*')
+          .eq('user_id', user.id)
+          .maybeSingle()
+        if (error) throw error
+
+        if (data) {
+          if (data.timezone) setTimezone(data.timezone)
+          if (data.nudge_delay_hours != null) setNudgeDelayHours(data.nudge_delay_hours)
+          if (data.default_channels) setDefaultChannels(data.default_channels)
+          if (data.default_lead_time) setDefaultLeadTime(data.default_lead_time)
+          if (data.default_custom_time) setDefaultCustomTime(data.default_custom_time)
+        }
+      } catch {
+        setAccountSettingsError(true)
+      } finally {
+        setLoadingAccountSettings(false)
       }
-    })
+    }
+    void loadAccountSettings()
   }, [])
+
+  const enablePushNotifications = async () => {
+    if (!('serviceWorker' in navigator) || !('Notification' in window)) {
+      notifyPushPermissionChanged()
+      return
+    }
+    if (Notification.permission === 'denied') {
+      notifyPushPermissionChanged()
+      return
+    }
+
+    setRegisteringPush(true)
+    try {
+      // Request permission directly from this click, before any async setup.
+      const permission = Notification.permission === 'granted'
+        ? 'granted'
+        : await Notification.requestPermission()
+      notifyPushPermissionChanged()
+      if (permission !== 'granted') return
+
+      const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' })
+      await navigator.serviceWorker.ready
+      const { requestFcmToken } = await import('@/lib/firebase-client')
+      const token = await requestFcmToken(registration)
+      if (!token) throw new Error('Push registration did not return a device token.')
+
+      const { data: { user } } = await supabaseRef.current.auth.getUser()
+      if (!user) throw new Error('Sign in again before enabling push notifications.')
+
+      const { error } = await supabaseRef.current.from('notification_channels').insert({
+        user_id: user.id,
+        channel: 'push',
+        encrypted_token: token,
+      })
+      if (error && error.code !== '23505') throw error
+
+      setPushRegisteredHere(true)
+      showToast('Push notifications are ready on this browser.', 'success')
+    } catch (error) {
+      showToast(getErrorMessage(error, 'Could not enable push notifications.'), 'error')
+    } finally {
+      setRegisteringPush(false)
+    }
+  }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (loadingAccountSettings || accountSettingsError) {
+      showToast('Saved settings could not be loaded. Reload before saving.', 'error')
+      return
+    }
+    const validatedNudgeDelay = Number(nudgeDelayHours)
+    if (!Number.isInteger(validatedNudgeDelay) || validatedNudgeDelay < 1 || validatedNudgeDelay > 72) {
+      showToast('Choose a nudge delay between 1 and 72 hours.', 'error')
+      return
+    }
     setLoading(true)
     const supabase = supabaseRef.current
     try {
@@ -236,7 +338,7 @@ export default function SettingsPage() {
       const { error: settingsError } = await supabase.from('user_settings').upsert({
         user_id: user.id,
         timezone,
-        nudge_delay_hours: nudgeDelayHours,
+        nudge_delay_hours: validatedNudgeDelay,
         default_channels: defaultChannels,
         default_lead_time: defaultLeadTime,
         default_custom_time: defaultCustomTime,
@@ -265,8 +367,8 @@ export default function SettingsPage() {
         throw new Error(errorData.error || 'Failed to send test notification')
       }
       showToast(`Test notification sent via ${channel}!`, 'success')
-    } catch (err: any) {
-      showToast(err.message, 'error')
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, 'Failed to send test notification'), 'error')
     }
   }
 
@@ -329,8 +431,8 @@ export default function SettingsPage() {
           setTelegramToken('');
           sessionStorage.removeItem(TELEGRAM_STATUS_CACHE)
           showToast('Telegram token deleted', 'success');
-        } catch (err: any) {
-          showToast(err.message, 'error');
+        } catch (err: unknown) {
+          showToast(getErrorMessage(err, 'Failed to delete Telegram token'), 'error');
         } finally {
           setLoading(false);
         }
@@ -359,7 +461,7 @@ export default function SettingsPage() {
             const errorData = await res.json().catch(() => ({}))
             showToast(errorData.error || 'Failed to delete account', 'error')
           }
-        } catch (err) {
+        } catch {
           showToast('Error deleting account', 'error')
         }
       }
@@ -371,10 +473,7 @@ export default function SettingsPage() {
       const res = await fetch('/api/account/export')
       if (!res.ok) throw new Error('Export failed')
       const payload = await res.json()
-      if (!Array.isArray(payload.reminders) || payload.reminders.length === 0) {
-        showToast('There are no reminders to export yet.', 'error')
-        return
-      }
+      if (!Array.isArray(payload.reminders)) throw new Error('The account export could not be read')
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -391,18 +490,49 @@ export default function SettingsPage() {
   const importData = async (file: File) => {
     try {
       if (!file.name.toLowerCase().endsWith('.json')) throw new Error('Only JSON exports are supported')
+      const backup = JSON.parse(await file.text()) as {
+        settings?: {
+          timezone: string
+          nudge_delay_hours: number
+          default_channels: Record<string, boolean>
+          default_lead_time: string
+          default_custom_time: string
+        } | null
+      }
       const res = await fetch('/api/account/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: await file.text(),
+        body: JSON.stringify({ ...backup, restoreSettings: restoreImportedSettings }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Import failed')
-      if (!data.imported && !data.skipped) {
+      const imported = typeof data.imported === 'number' ? data.imported : 0
+      const skipped = typeof data.skipped === 'number' ? data.skipped : 0
+      const errorCount = Array.isArray(data.errors) ? data.errors.length : 0
+      const settingsRestored = data.settingsRestored === true
+      if (settingsRestored && backup.settings) {
+        setTimezone(backup.settings.timezone)
+        setNudgeDelayHours(backup.settings.nudge_delay_hours)
+        setDefaultChannels(backup.settings.default_channels)
+        setDefaultLeadTime(backup.settings.default_lead_time)
+        setDefaultCustomTime(backup.settings.default_custom_time)
+        try {
+          localStorage.setItem('defaultChannels', JSON.stringify(backup.settings.default_channels))
+          localStorage.setItem('defaultLeadTime', backup.settings.default_lead_time)
+          localStorage.setItem('defaultCustomTime', backup.settings.default_custom_time)
+        } catch {
+          // The account-level settings were restored remotely; local cache may be unavailable.
+        }
+      }
+      if (!imported && !skipped && !errorCount && !settingsRestored) {
         showToast('This JSON file contains no reminders.', 'error')
         return
       }
-      showToast(`Imported ${data.imported} reminders; skipped ${data.skipped} duplicates`, 'success')
+      const summary = `Imported ${imported} reminders; skipped ${skipped} duplicates${settingsRestored ? '; account settings restored' : ''}`
+      showToast(
+        errorCount ? `${summary}; ${errorCount} items could not be restored.` : summary,
+        errorCount ? 'error' : 'success',
+      )
       router.refresh()
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Import failed', 'error')
@@ -489,99 +619,111 @@ export default function SettingsPage() {
 
   return (
     <AppShell title="Settings">
-      <main className="max-w-2xl mx-auto space-y-8">
-        
+      <div className="mx-auto grid w-full max-w-3xl gap-5">
+        <header className="grid gap-2">
+          <h1 className="sr-only">Settings</h1>
+        </header>
+        <Card variant="filled" fullWidth>
+          <Link className="m3-appearance-entry" href="/settings/appearance">
+            <span className="m3-appearance-entry-icon"><MaterialSymbol name="palette" size={21} ariaHidden /></span>
+            <span className="min-w-0 flex-1">
+              <span className="m3-type-title-medium-emphasized block text-on-surface">Appearance</span>
+              <span className="m3-type-body-medium mt-1 block text-on-surface-variant">Theme, color, density, motion, and navigation</span>
+            </span>
+            <MaterialSymbol name="chevron_right" size={20} ariaHidden />
+          </Link>
+        </Card>
+
         {/* Telegram Bot Setup */}
-        <section 
-          className="bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[28px] p-6 backdrop-blur-[20px]"
-          style={{
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-          }}
-        >
-          <h2 className="text-lg font-bold text-white mb-2">Telegram Bot Setup</h2>
-          <p className="text-xs text-[rgba(255,255,255,0.5)] mb-6 leading-relaxed">
-            1. Message <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="text-[#3B82F6] hover:underline font-bold">@BotFather</a> on Telegram.<br/>
-            2. Send <code>/newbot</code> and follow the instructions to create your own bot.<br/>
-            3. Copy the HTTP API Token and paste it below. You own this bot completely.
-          </p>
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="telegram-heading" className="grid gap-5">
+            <h2 id="telegram-heading" className="m3-section-title">Telegram Bot Setup</h2>
+          <ol className="m3-section-supporting list-decimal space-y-1 ps-5">
+            <li>Message <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-4 hover:underline">@BotFather</a> on Telegram.</li>
+            <li>Send <code className="rounded bg-surface-container-high px-1.5 py-0.5">/newbot</code> and follow the instructions to create your own bot.</li>
+            <li>Copy the HTTP API token and paste it below. You own this bot completely.</li>
+          </ol>
           
           {loadingTelegram ? (
-            <div className="flex justify-center items-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#3B82F6]"></div>
+            <div className="flex min-h-24 items-center justify-center gap-3 text-sm text-on-surface-variant" role="status" aria-live="polite">
+              <LoadingIndicator ariaLabel="Loading settings" />
+              Loading Telegram connection status…
             </div>
           ) : hasTelegramToken ? (
             <div className="space-y-4">
-              <div className="flex items-center justify-between p-4 bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.08)] rounded-[20px]">
-                <div className="space-y-1">
-                  <div className="text-[10px] uppercase tracking-wider font-bold text-gray-400">Saved Token</div>
-                  <div className="font-mono text-xs text-[rgba(255,255,255,0.92)]">{maskedTelegramToken}</div>
+              <div className="grid min-w-0 gap-4 rounded-2xl border border-outline-variant bg-surface-container p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+                <div className="grid min-w-0 gap-1">
+                  <div className="m3-type-label-large-emphasized text-on-surface-variant">Saved token</div>
+                  <div className="font-mono text-sm text-on-surface">{maskedTelegramToken}</div>
                   {botUsername && (
                     <a
                       href={`https://t.me/${botUsername}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center gap-1 text-[#3B82F6] hover:underline text-xs font-bold mt-1"
+                      className="m3-type-label-large-emphasized inline-flex min-h-12 items-center gap-2 text-primary underline-offset-4 hover:underline"
                     >
                       <span>@{botUsername}</span>
-                      <span className="text-[rgba(255,255,255,0.38)] text-[10px]">↗</span>
+                      <MaterialSymbol name="open_in_new" size={15} ariaHidden />
+                      <span className="sr-only"> (opens in a new tab)</span>
                     </a>
                   )}
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={deleteTelegramToken}
                   disabled={loading}
-                  className="p-2 text-red-400 hover:bg-red-400/10 rounded-full transition-colors cursor-pointer"
-                  title="Delete Token"
+                  icon={symbolMarkup('delete', 18)}
+                  className="m3-button-danger justify-self-start"
                 >
-                  <Trash2 size={16} />
-                </button>
+                  Delete token
+                </Button>
               </div>
-              <p className="text-[10px] text-[rgba(255,255,255,0.4)]">To update your token, delete the existing one first.</p>
+              <p className="text-sm text-on-surface-variant">To update your token, delete the existing one first.</p>
 
-              <div className="pt-4 border-t border-[rgba(255,255,255,0.06)] space-y-4">
-                <h3 className="text-xs uppercase tracking-wider font-bold text-gray-400">Chat ID</h3>
-                <p className="text-[11px] text-[rgba(255,255,255,0.5)]">
+              <div className="grid gap-4 border-t border-outline-variant pt-5">
+                <h3 className="m3-type-title-medium-emphasized text-on-surface">Chat ID</h3>
+                <p className="text-sm leading-relaxed text-on-surface-variant">
                   4. Open your bot in Telegram and send <code>/start</code>.<br/>
                   5. Click Detect below, or paste your Chat ID manually.
                 </p>
                 {hasChatId ? (
-                  <div className="flex items-center justify-between p-3 bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.08)] rounded-[20px]">
-                    <div>
-                      <div className="text-[10px] uppercase tracking-wider font-bold text-gray-400">Saved Chat ID</div>
-                      <div className="font-mono text-xs mt-1">{maskedChatId}</div>
+                  <div className="grid gap-3 rounded-2xl border border-outline-variant bg-surface-container p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+                    <div className="grid gap-1">
+                      <div className="m3-type-label-large-emphasized text-on-surface-variant">Saved Chat ID</div>
+                      <div className="mt-1 font-mono text-sm text-on-surface">{maskedChatId}</div>
                     </div>
-                    <button type="button" onClick={detectChatId} disabled={detectingChatId}
-                      className="text-xs font-bold text-[#3B82F6] hover:underline disabled:opacity-50 cursor-pointer">
+                    <Button type="button" onClick={detectChatId} disabled={detectingChatId}
+                      variant="outlined">
                       {detectingChatId ? 'Detecting…' : 'Re-detect'}
-                    </button>
+                    </Button>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <button 
+                    <Button
                       type="button" 
                       onClick={detectChatId} 
                       disabled={detectingChatId}
-                      className="w-full bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] text-white px-4 py-2.5 rounded-full text-xs font-bold transition-all disabled:opacity-50 cursor-pointer border border-[rgba(255,255,255,0.08)]"
+                      variant="outlined"
                     >
                       {detectingChatId ? 'Detecting Chat ID…' : 'Detect Chat ID from /start message'}
-                    </button>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
+                    </Button>
+                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <TextField
+                        variant="outlined"
+                        id="telegram-chat-id"
+                        label="Telegram Chat ID"
                         value={chatIdInput}
-                        onChange={e => setChatIdInput(e.target.value)}
+                        onInput={e => setChatIdInput(e.detail.value)}
                         placeholder="Or paste Chat ID manually"
-                        className="flex-1 bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2 text-xs font-mono focus:outline-none focus:border-[#3B82F6]/60 text-white"
+                        className="w-full font-mono"
                       />
-                      <button 
+                      <Button
                         type="button" 
                         onClick={saveChatId} 
                         disabled={loading || !chatIdInput.trim()}
-                        className="bg-[#3B82F6] hover:bg-[#5B9CFF] text-white px-5 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50 active:scale-95 border-t border-[rgba(255,255,255,0.25)] shadow-md cursor-pointer"
                       >
                         Save
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -589,295 +731,358 @@ export default function SettingsPage() {
             </div>
           ) : (
             <form onSubmit={handleSave} className="space-y-6">
-              <div>
-                <label className="block text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-2 ml-1">Telegram Bot Token</label>
-                <input
-                  type="text"
-                  value={telegramToken}
-                  onChange={(e) => setTelegramToken(e.target.value)}
-                  placeholder="123456789:ABCdefGHIjklmNOPqrstUVwxyZ"
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2.5 text-[rgba(255,255,255,0.92)] focus:outline-none focus:border-[#3B82F6]/60 transition-all font-mono text-xs"
-                />
-              </div>
+              <TextField
+                variant="outlined"
+                id="telegram-token"
+                label="Telegram Bot Token"
+                type="text"
+                value={telegramToken}
+                onInput={(e) => setTelegramToken(e.detail.value)}
+                placeholder="123456789:ABCdefGHIjklmNOPqrstUVwxyZ"
+                className="w-full font-mono"
+              />
 
-              <button
+              <Button
                 type="submit"
-                disabled={loading || !telegramToken}
-                className="bg-[#3B82F6] hover:bg-[#5B9CFF] text-white px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all border-t border-[rgba(255,255,255,0.25)] active:scale-95 cursor-pointer shadow-md disabled:opacity-50 flex items-center gap-2"
+                icon={symbolMarkup('save', 16)}
+                loading={loading}
+                disabled={loading || loadingAccountSettings || accountSettingsError || !telegramToken}
               >
-                <Save size={14} />
                 {loading ? 'Saving...' : 'Save Token'}
-              </button>
+              </Button>
             </form>
           )}
-        </section>
+          </section>
+        </Card>
 
         {/* Timezone */}
-        <section 
-          className="bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[28px] p-6 backdrop-blur-[20px]"
-          style={{
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-          }}
-        >
-          <h2 className="text-lg font-bold text-white mb-2">Timezone</h2>
-          <p className="text-xs text-[rgba(255,255,255,0.5)] mb-4">
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="timezone-heading" className="grid gap-4">
+          <h2 id="timezone-heading" className="m3-section-title">Timezone</h2>
+          <p className="m3-section-supporting">
             Used to resolve reminder times. Auto-detected from your browser.
           </p>
-          <div className="relative">
-            <select
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#3B82F6]/60 transition-all appearance-none pr-8 cursor-pointer font-semibold"
-            >
-              {Intl.supportedValuesOf('timeZone').map(tz => (
-                <option key={tz} value={tz}>{tz}</option>
-              ))}
-            </select>
-          </div>
-          <button
+          <Select
+            id="settings-timezone"
+            className="w-full"
+            variant="outlined"
+            popupSurface="expressive"
+            label="Timezone"
+            value={timezone}
+            onChange={(event) => setTimezone(event.detail.value ?? timezone)}
+          >
+            {Intl.supportedValuesOf('timeZone').map(tz => (
+              <SelectOption key={tz} value={tz}>{tz}</SelectOption>
+            ))}
+          </Select>
+          <Button
             onClick={handleSave}
-            disabled={loading}
-            className="mt-4 bg-[#3B82F6] hover:bg-[#5B9CFF] text-white px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all border-t border-[rgba(255,255,255,0.25)] active:scale-95 cursor-pointer shadow-md disabled:opacity-50"
+            loading={loading}
+            disabled={loading || loadingAccountSettings || accountSettingsError}
+            type="button"
+            className="mt-2"
           >
             {loading ? 'Saving...' : 'Save Timezone'}
-          </button>
-        </section>
+          </Button>
+          </section>
+        </Card>
 
         {/* Global Notification Defaults */}
-        <section 
-          className="bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[28px] p-6 backdrop-blur-[20px]"
-          style={{
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-          }}
-        >
-          <h2 className="text-lg font-bold text-white mb-2">Global Notification Defaults</h2>
-          <p className="text-xs text-[rgba(255,255,255,0.5)] mb-6">
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="defaults-heading" className="grid gap-5">
+          <h2 id="defaults-heading" className="m3-section-title">Global Notification Defaults</h2>
+          <p className="m3-section-supporting">
             These settings will be inherited by new reminders unless you override them per-item.
           </p>
+          {loadingAccountSettings ? (
+            <div role="status" aria-live="polite" className="m3-loading-state">
+              <LoadingIndicator ariaLabel="Loading saved account settings" />
+              <span>Loading your saved account settings…</span>
+            </div>
+          ) : accountSettingsError ? (
+            <p role="alert" className="m3-section-supporting">Saved account settings could not be loaded. Reload before saving.</p>
+          ) : null}
           
           <div className="space-y-6">
             <div>
-              <label className="block text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-3 ml-1">Default Channels</label>
-              <div className="flex gap-4 flex-wrap">
+              <fieldset className="grid gap-3 border-0 p-0">
+                <legend className="m3-type-label-large-emphasized text-on-surface">Default channels</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
                 {['email', 'push', 'telegram', 'in_app'].map(ch => (
-                  <label key={ch} className="flex items-center gap-2 text-xs text-[rgba(255,255,255,0.8)] cursor-pointer select-none">
-                    <input 
-                      type="checkbox" 
-                      checked={defaultChannels[ch] || false}
-                      onChange={(e) => setDefaultChannels({...defaultChannels, [ch]: e.target.checked})}
-                      className="rounded bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] text-[#3B82F6] focus:ring-[#3B82F6]"
-                    />
-                    <span className="capitalize">{ch.replace('_', '-')}</span>
-                  </label>
+                  <Checkbox
+                    key={ch}
+                    checked={defaultChannels[ch] || false}
+                    label={ch.replace('_', '-').replace(/^./, (letter) => letter.toUpperCase())}
+                    onChange={(event) => setDefaultChannels({ ...defaultChannels, [ch]: event.detail.checked })}
+                    className="w-full rounded-xl border border-outline-variant bg-surface-container-low px-4 py-2 text-on-surface"
+                  />
                 ))}
-              </div>
+                </div>
+              </fieldset>
             </div>
 
             <div>
-              <label className="block text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-3 ml-1">Default Timing</label>
-              <div className="relative">
-                <select
-                  value={defaultLeadTime}
-                  onChange={(e) => setDefaultLeadTime(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#3B82F6]/60 transition-all appearance-none pr-8 cursor-pointer font-semibold"
-                >
-                  <option value="at_time">At time of event</option>
-                  <option value="morning_of">Morning of</option>
-                  <option value="noon_of">Noon of</option>
-                  <option value="evening_of">Evening of</option>
-                  <option value="custom">Custom Time</option>
-                </select>
-              </div>
+              <Select
+                id="default-lead-time"
+                className="w-full"
+                variant="outlined"
+                popupSurface="expressive"
+                label="Default timing"
+                value={defaultLeadTime}
+                onChange={(event) => setDefaultLeadTime(event.detail.value ?? 'at_time')}
+              >
+                <SelectOption value="at_time">At time of event</SelectOption>
+                <SelectOption value="morning_of">Morning of</SelectOption>
+                <SelectOption value="noon_of">Noon of</SelectOption>
+                <SelectOption value="evening_of">Evening of</SelectOption>
+                <SelectOption value="custom">Custom Time</SelectOption>
+              </Select>
               {defaultLeadTime === 'custom' && (
-                <input
-                  type="time"
-                  value={defaultCustomTime}
-                  onChange={(e) => setDefaultCustomTime(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#3B82F6]/60 transition-all mt-3 font-semibold"
-                />
+                <div className="mt-3 grid gap-2 m3-type-label-large text-on-surface">
+                  <span className="m3-type-body-small text-on-surface-variant">Custom reminder time</span>
+                  <Button
+                    id="default-custom-time"
+                    type="button"
+                    variant="outlined"
+                    icon={symbolMarkup('schedule', 18)}
+                    ariaLabel={`Custom reminder time: ${defaultCustomTime}`}
+                    onClick={() => setCustomTimeOpen(true)}
+                  >
+                    {defaultCustomTime}
+                  </Button>
+                  <Timepicker
+                    open={customTimeOpen}
+                    label="Custom reminder time"
+                    value={defaultCustomTime}
+                    onConfirm={(event) => {
+                      setCustomTimeOpen(false)
+                      setDefaultCustomTime(event.detail.value)
+                    }}
+                    onClose={() => setCustomTimeOpen(false)}
+                  />
+                </div>
               )}
             </div>
 
             <div>
-              <label className="block text-[10px] uppercase tracking-wider font-bold text-gray-400 mb-3 ml-1">Escalation Nudge Delay (Hours)</label>
-              <input
+              <TextField
+                className="w-full sm:max-w-xs"
+                variant="outlined"
+                id="settings-nudge-delay"
+                label="Escalation nudge delay (hours)"
                 type="number"
-                min="1"
-                max="72"
-                value={nudgeDelayHours}
-                onChange={(e) => setNudgeDelayHours(parseInt(e.target.value) || 4)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-full px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#3B82F6]/60 transition-all font-semibold"
+                value={String(nudgeDelayHours)}
+                onInput={(e) => setNudgeDelayHours(parseInt(e.detail.value, 10) || 4)}
               />
-              <p className="text-[10px] text-[rgba(255,255,255,0.4)] mt-2">Time to wait before sending a follow-up nudge if a task is not marked done.</p>
+              <p className="mt-1 text-sm text-on-surface-variant">Time to wait before sending a follow-up nudge if a task is not marked done.</p>
             </div>
             
-            <button
+            <Button
               onClick={handleSave}
-              disabled={loading}
-              className="bg-[#3B82F6] hover:bg-[#5B9CFF] text-white px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all border-t border-[rgba(255,255,255,0.25)] active:scale-95 cursor-pointer shadow-md disabled:opacity-50"
+              loading={loading}
+              disabled={loading || loadingAccountSettings || accountSettingsError}
+              type="button"
             >
               {loading ? 'Saving...' : 'Save Defaults'}
-            </button>
+            </Button>
           </div>
-        </section>
+          </section>
+        </Card>
+
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="browser-push-heading" className="grid gap-4">
+          <div>
+            <h2 id="browser-push-heading" className="m3-section-title">Browser push notifications</h2>
+            <p role="status" className="mt-2 text-sm text-on-surface-variant">
+              {pushPermission === 'checking' && 'Checking browser notification support…'}
+              {pushPermission === 'unsupported' && 'This browser does not support push notifications.'}
+              {pushPermission === 'default' && 'Push permission is off. Choose Enable to ask this browser for permission.'}
+              {pushPermission === 'denied' && 'Notifications are blocked in browser settings. Change that permission before enabling push.'}
+              {pushPermission === 'granted' && (pushRegisteredHere
+                ? 'Push notifications are registered for this browser.'
+                : 'Notification permission is allowed on this browser.')}
+            </p>
+          </div>
+          {pushPermission !== 'unsupported' && pushPermission !== 'denied' && (
+            <Button
+              type="button"
+              variant="outlined"
+              icon={symbolMarkup('notifications', 18)}
+              onClick={enablePushNotifications}
+              disabled={registeringPush || pushPermission === 'checking'}
+              aria-busy={registeringPush}
+            >
+              {registeringPush
+                ? 'Enabling push…'
+                : pushRegisteredHere
+                  ? 'Refresh this browser'
+                  : pushPermission === 'granted'
+                    ? 'Register this browser'
+                    : 'Enable push notifications'}
+            </Button>
+          )}
+          </section>
+        </Card>
 
         {/* Testing & Diagnostics */}
-        <section 
-          className="bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[28px] p-6 backdrop-blur-[20px]"
-          style={{
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-          }}
-        >
-          <h2 className="text-lg font-bold text-white mb-6">Test Notifications</h2>
-          <div className="flex gap-4 flex-wrap">
-            <button
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="test-notifications-heading" className="grid gap-4">
+          <h2 id="test-notifications-heading" className="m3-section-title">Test Notifications</h2>
+          <div className="flex flex-wrap gap-3">
+            <Button
+              type="button"
+              icon={symbolMarkup('mail', 18)}
               onClick={() => testChannel('email')}
-              className="bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)] text-white px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
+              variant="outlined"
             >
-              <Mail size={14} className="text-[#3B82F6]" /> Email
-            </button>
-            <button
+              Email
+            </Button>
+            <Button
+              type="button"
+              icon={symbolMarkup('notifications', 18)}
               onClick={() => testChannel('push')}
-              className="bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)] text-white px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
+              variant="outlined"
             >
-              <Bell size={14} className="text-[#3B82F6]" /> Push
-            </button>
-            <button
+              Push
+            </Button>
+            <Button
+              type="button"
+              icon={symbolMarkup('send', 18)}
               onClick={() => testChannel('telegram')}
-              className="bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)] text-white px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
+              variant="outlined"
             >
-              <Send size={14} className="text-[#3B82F6]" /> Telegram
-            </button>
+              Telegram
+            </Button>
           </div>
-        </section>
+          </section>
+        </Card>
 
         {/* Delivery Logs */}
-        <section 
-          className="bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[28px] p-6 backdrop-blur-[20px]"
-          style={{
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-          }}
-        >
-          <h2 className="text-lg font-bold text-white mb-4">Recent Delivery Logs</h2>
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="delivery-logs-heading" className="grid gap-4">
+          <h2 id="delivery-logs-heading" className="m3-section-title">Recent Delivery Logs</h2>
           {logs.length === 0 ? (
-            <p className="text-xs text-[rgba(255,255,255,0.4)]">No logs available.</p>
+            <p className="rounded-2xl bg-surface-container p-4 text-sm text-on-surface-variant" role="status">No logs available.</p>
           ) : (
             <div className="space-y-3">
               {logs.map((log, i) => (
-                <div key={i} className="flex justify-between items-center text-xs p-3 bg-[rgba(255,255,255,0.02)] rounded-[20px] border border-[rgba(255,255,255,0.04)]">
-                  <div>
-                    <span className="text-[rgba(255,255,255,0.92)] capitalize font-semibold">{log.channel}</span>
-                    <span className="mx-2 text-[rgba(255,255,255,0.38)]">•</span>
-                    <span className={log.status === 'sent' ? 'text-emerald-400 font-semibold' : 'text-red-400 font-semibold'}>{log.status}</span>
+                <div key={i} className="grid gap-2 rounded-2xl border border-outline-variant bg-surface-container p-4 text-sm sm:grid-cols-[1fr_auto] sm:items-center">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="m3-type-body-medium-emphasized text-on-surface capitalize">{log.channel}</span>
+                    <span className="mx-2 text-on-surface-variant">•</span>
+                    <span className={log.status === 'sent' ? 'm3-type-body-medium-emphasized text-success' : 'm3-type-body-medium-emphasized text-error'}>{log.status}</span>
                   </div>
-                  <div className="text-[rgba(255,255,255,0.38)] font-mono text-[10px]">
+                  <div className="text-xs text-on-surface-variant">
                     {new Date(log.created_at || log.scheduled_for).toLocaleString()}
                   </div>
                 </div>
               ))}
             </div>
           )}
-        </section>
+          </section>
+        </Card>
 
-        <section className="rm-surface rounded-[28px] p-6">
-          <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2"><CalendarDays size={20} className="text-[#A78BFA]" /> Calendar subscription</h2>
-          <p className="text-xs text-[var(--text-secondary)] mb-5 leading-relaxed">Subscribe once; calendar apps refresh this read-only feed with your reminder dates.</p>
-          <div className="flex gap-3 flex-wrap">
-            <button type="button" onClick={copyCalendarUrl} disabled={!calendarUrl} className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 disabled:opacity-40"><Copy size={14} /> Copy webcal link</button>
-            {calendarUrl && <a href={calendarUrl} className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2"><ExternalLink size={14} /> Open calendar app</a>}
-            <button type="button" onClick={rotateCalendarUrl} disabled={loadingCalendar} className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 disabled:opacity-40"><RefreshCw size={14} /> {loadingCalendar ? 'Regenerating…' : 'Regenerate link'}</button>
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="calendar-heading" className="grid gap-4">
+          <h2 id="calendar-heading" className="m3-section-title flex items-center gap-2"><MaterialSymbol name="calendar_month" size={20} ariaHidden /> Calendar subscription</h2>
+          <p className="m3-section-supporting">Subscribe once; calendar apps refresh this read-only feed with your reminder dates.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" icon={symbolMarkup('content_copy', 18)} onClick={copyCalendarUrl} disabled={!calendarUrl} variant="outlined">Copy webcal link</Button>
+            {calendarUrl && <a href={calendarUrl} className="inline-flex items-center gap-2 text-primary hover:underline"><MaterialSymbol name="open_in_new" size={18} ariaHidden /> Open calendar app</a>}
+            <Button type="button" icon={symbolMarkup('refresh', 18)} onClick={rotateCalendarUrl} disabled={loadingCalendar} variant="tonal">{loadingCalendar ? 'Regenerating…' : 'Regenerate link'}</Button>
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <details className="rm-control rounded-2xl p-4">
-              <summary className="cursor-pointer text-sm font-semibold text-white">Google Calendar</summary>
-              <ol className="mt-3 list-decimal pl-5 text-xs leading-6 text-[var(--text-secondary)]">
+            <details className="min-w-0">
+              <summary className="m3-type-label-large cursor-pointer">Google Calendar setup</summary>
+              <ol className="list-decimal space-y-1 ps-5 m3-type-body-medium text-on-surface-variant">
                 <li>Open Google Calendar.</li>
                 <li>Open Other calendars and choose Add by URL.</li>
                 <li>Paste the copied webcal link and add the calendar.</li>
               </ol>
             </details>
-            <details className="rm-control rounded-2xl p-4">
-              <summary className="cursor-pointer text-sm font-semibold text-white">Outlook Calendar</summary>
-              <ol className="mt-3 list-decimal pl-5 text-xs leading-6 text-[var(--text-secondary)]">
+            <details className="min-w-0">
+              <summary className="m3-type-label-large cursor-pointer">Outlook Calendar setup</summary>
+              <ol className="list-decimal space-y-1 ps-5 m3-type-body-medium text-on-surface-variant">
                 <li>Open Outlook Calendar.</li>
                 <li>Choose Add calendar and Subscribe from web.</li>
                 <li>Paste the copied webcal link and subscribe.</li>
               </ol>
             </details>
           </div>
-        </section>
+          </section>
+        </Card>
 
-        <section className="rm-surface rounded-[28px] p-6">
-          <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2"><Users size={20} className="text-[#A78BFA]" /> Import all contacts</h2>
-          <p className="text-xs text-[var(--text-secondary)] mb-5 leading-relaxed">Export your contacts once as a vCard file, then import the whole file here. RemindME checks every contact for a birthday, creates people with or without birthday data, and skips duplicate names.</p>
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="contact-import-heading" className="grid gap-4">
+          <h2 id="contact-import-heading" className="m3-section-title flex items-center gap-2"><MaterialSymbol name="group" size={20} ariaHidden /> Import all contacts</h2>
+          <p className="m3-section-supporting">Export your contacts once as a vCard file, then import the whole file here. RemindME checks every contact for a birthday, creates people with or without birthday data, and skips duplicate names.</p>
           <input ref={contactInputRef} type="file" accept=".vcf,.vcard,text/vcard" className="hidden" onChange={e => e.target.files?.[0] && importContacts(e.target.files[0])} />
-          <button type="button" disabled={importingContacts} onClick={() => contactInputRef.current?.click()} className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 disabled:opacity-40">
-            <Upload size={14} /> {importingContacts ? 'Importing contacts…' : 'Choose contact export'}
-          </button>
-          <p className="text-[11px] text-[var(--text-tertiary)] mt-3">The web app accepts vCard files so your browser never grants RemindME access to your full address book.</p>
-        </section>
+          <Button type="button" icon={symbolMarkup('upload', 18)} disabled={importingContacts} onClick={() => contactInputRef.current?.click()} variant="outlined">
+            {importingContacts ? 'Importing contacts…' : 'Choose contact export'}
+          </Button>
+          <p className="text-sm leading-relaxed text-on-surface-variant">The web app accepts vCard files so your browser never grants RemindME access to your full address book.</p>
+          </section>
+        </Card>
 
-        <section className="rm-surface rounded-[28px] p-6">
-          <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2"><ShieldCheck size={20} className="text-[#A78BFA]" /> About & support</h2>
-          <p className="text-xs text-[var(--text-secondary)] mb-5 leading-relaxed">RemindME keeps important dates close without making them noisy.</p>
-          <p className="text-[11px] text-[rgba(255,255,255,0.42)] mb-4">Version {process.env.NEXT_PUBLIC_APP_VERSION || 'web'}</p>
-          <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={shareApp} className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2"><Share2 size={14} /> Share RemindME</button>
-            <a href="mailto:kalabhaftu1@gmail.com?subject=RemindME%20feedback" className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2"><MessageSquare size={14} /> Send feedback</a>
-            <a href="/terms" className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2">Terms</a>
-            <a href="/privacy" className="rm-control text-white px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-2">Privacy</a>
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="support-heading" className="grid gap-4">
+          <h2 id="support-heading" className="m3-section-title flex items-center gap-2"><MaterialSymbol name="verified_user" size={20} ariaHidden /> About &amp; support</h2>
+          <p className="m3-section-supporting">RemindME keeps important dates close without making them noisy.</p>
+          <p className="text-sm text-on-surface-variant">Version {process.env.NEXT_PUBLIC_APP_VERSION || 'web'}</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <Button type="button" icon={symbolMarkup('share', 18)} onClick={shareApp} variant="outlined">Share RemindME</Button>
+            <a href="mailto:kalabhaftu1@gmail.com?subject=RemindME%20feedback" className="inline-flex items-center gap-2 text-primary hover:underline"><MaterialSymbol name="chat" size={18} ariaHidden /> Send feedback</a>
+            <a href="/terms" className="text-primary hover:underline">Terms</a>
+            <a href="/privacy" className="text-primary hover:underline">Privacy</a>
           </div>
-        </section>
+          </section>
+        </Card>
 
         {/* Account & Sessions */}
-        <section 
-          className="bg-[rgba(15,18,28,0.45)] border border-[rgba(255,255,255,0.06)] rounded-[28px] p-6 backdrop-blur-[20px]"
-          style={{
-            boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-          }}
-        >
-          <h2 className="text-lg font-bold text-white mb-2">Account & Sessions</h2>
-          <p className="text-xs text-[rgba(255,255,255,0.5)] mb-6">
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="account-heading" className="grid gap-5">
+          <h2 id="account-heading" className="m3-section-title">Account &amp; Sessions</h2>
+          <p className="m3-section-supporting">
             Manage your account data and active sessions.
           </p>
 
           <div className="space-y-6">
             {currentUser && (
-              <div className="flex items-center justify-between p-4 bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.08)] rounded-[20px]">
-                <div>
-                  <div className="text-[10px] uppercase tracking-wider font-bold text-gray-400">Current Session</div>
-                  <div className="font-bold text-sm mt-1">{currentUser.email}</div>
-                  <div className="text-[10px] text-[rgba(255,255,255,0.45)] mt-1">
+              <div className="grid gap-3 rounded-2xl border border-outline-variant bg-surface-container p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+                <div className="grid min-w-0 gap-1">
+                  <div className="m3-type-title-medium-emphasized text-on-surface">Current session</div>
+                  <div className="break-all text-sm text-on-surface">{currentUser.email}</div>
+                  <div className="text-sm text-on-surface-variant">
                     Last signed in: {currentUser.last_sign_in_at ? new Date(currentUser.last_sign_in_at).toLocaleString() : 'Unknown'}
                   </div>
                 </div>
-                <div className="px-3 py-1 bg-[rgba(16,185,129,0.15)] text-emerald-400 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                <div className="m3-type-label-medium text-on-surface-variant" role="status">
                   Active now
                 </div>
               </div>
             )}
 
-            <div className="flex gap-4 flex-wrap">
-                <button
-                  onClick={exportData}
-                className="bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)] text-white px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
-              >
-                <Download size={14} className="text-[#3B82F6]" /> Export Data
-              </button>
+            <div className="flex flex-wrap gap-3">
+              <Button type="button" icon={symbolMarkup('download', 18)} onClick={exportData} variant="outlined">
+                Export Data
+              </Button>
               <input ref={importInputRef} type="file" accept="application/json,.json" className="hidden" onChange={e => e.target.files?.[0] && importData(e.target.files[0])} />
-              <button
-                onClick={() => importInputRef.current?.click()}
-                className="bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)] text-white px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
-              >
-                <Upload size={14} className="text-[#3B82F6]" /> Import JSON
-              </button>
-              <button
-                onClick={logoutAllDevices}
-                className="bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.08)] text-white px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
-              >
-                <LogOut size={14} className="text-[#3B82F6]" /> Sign Out All Devices
-              </button>
-              <button
+              <Button type="button" icon={symbolMarkup('upload', 18)} onClick={() => importInputRef.current?.click()} variant="outlined">
+                Import JSON
+              </Button>
+              <div className="w-full">
+                <Checkbox
+                  checked={restoreImportedSettings}
+                  onChange={(event) => setRestoreImportedSettings(event.detail.checked)}
+                  label="Also restore account settings from the backup"
+                />
+                <p className="m3-section-supporting">When enabled, importing a backup replaces your current timezone and reminder defaults with the saved values.</p>
+              </div>
+              <Button type="button" icon={symbolMarkup('logout', 18)} onClick={logoutAllDevices} variant="tonal">
+                Sign Out All Devices
+              </Button>
+              <Button type="button"
+                icon={symbolMarkup('logout', 18)}
                 onClick={async () => {
                   try {
                     localStorage.removeItem('defaultPrefsMatrix')
@@ -889,66 +1094,68 @@ export default function SettingsPage() {
                   router.refresh()
                   window.location.href = '/login'
                 }}
-                className="bg-[rgba(239,68,68,0.1)] hover:bg-[rgba(239,68,68,0.15)] border border-red-500/20 text-red-400 px-5 py-2.5 rounded-full text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-2"
-              >
-                <LogOut size={14} /> Sign Out Current
-              </button>
+                variant="outlined">
+                Sign Out Current
+              </Button>
             </div>
           </div>
-        </section>
+          </section>
+        </Card>
 
         {/* Danger Zone */}
-        <section className="bg-[rgba(239,68,68,0.06)] border border-red-500/20 rounded-[28px] p-6 mt-12">
-          <h2 className="text-lg font-bold text-red-400 mb-2 flex items-center gap-2">
-            <ShieldAlert size={20} /> Danger Zone
+        <section aria-labelledby="danger-zone-heading" className="grid gap-4 rounded-3xl border border-error bg-error-container p-4 sm:p-6">
+          <h2 id="danger-zone-heading" className="m3-type-title-large-emphasized flex items-center gap-2 text-on-error-container">
+            <MaterialSymbol name="gpp_maybe" size={20} ariaHidden /> Danger Zone
           </h2>
-          <p className="text-xs text-red-400/80 mb-6 leading-relaxed">
+          <p className="text-sm leading-relaxed text-on-error-container">
             Permanently delete your account, all reminders, and revoke all external tokens. This action cannot be undone.
           </p>
-          <button
+          <Button
             onClick={deleteAccount}
-            className="bg-red-500/20 hover:bg-red-500/30 text-red-400 px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all border border-red-500/30 active:scale-95 cursor-pointer flex items-center gap-2 shadow-md"
+            type="button"
+            icon={symbolMarkup('delete', 18)}
+            className="m3-button-danger justify-self-start"
           >
-            <Trash2 size={14} />
             Delete Account
-          </button>
+          </Button>
         </section>
 
-      </main>
+      </div>
 
-      {toast && (
-        <div className={`fixed bottom-6 right-6 z-[70] px-4 py-3 rounded-full shadow-lg text-xs font-bold transition-all ${
-          toast.type === 'error' ? 'bg-red-500/10 border border-red-500/20 text-red-400' : 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400'
-        }`}>
-          {toast.message}
-        </div>
-      )}
+      <Snackbar
+        message={toast?.message ?? ''}
+        open={Boolean(toast?.message)}
+        onClose={() => setToast(null)}
+      />
 
-      <Modal 
-        isOpen={confirmModal.isOpen} 
-        onClose={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))} 
-        title={confirmModal.title}
+      <Dialog
+        open={confirmModal.isOpen}
+        onClose={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+        headline={confirmModal.title}
+        size="medium"
+        closeButton
+        actions={(
+          <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
+            <Button
+              onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+              type="button"
+              variant="text"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={confirmModal.onConfirm}
+              type="button"
+              variant="filled"
+              className={confirmModal.isDestructive ? 'bg-error text-on-error' : undefined}
+            >
+              Confirm
+            </Button>
+          </div>
+        )}
       >
-        <p className="text-[rgba(255,255,255,0.8)] text-sm mb-6">{confirmModal.message}</p>
-        <div className="flex justify-end gap-3">
-          <button
-            onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-[rgba(255,255,255,0.6)] hover:text-white transition-colors cursor-pointer"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={confirmModal.onConfirm}
-            className={`px-5 py-2.5 text-xs font-bold uppercase tracking-wider rounded-full text-white transition-all active:scale-95 cursor-pointer ${
-              confirmModal.isDestructive 
-                ? 'bg-red-500 hover:bg-red-600 border-t border-[rgba(255,255,255,0.2)] shadow-md' 
-                : 'bg-[#3B82F6] hover:bg-[#5B9CFF] border-t border-[rgba(255,255,255,0.25)] shadow-md'
-            }`}
-          >
-            Confirm
-          </button>
-        </div>
-      </Modal>
+        <p className="text-sm text-on-surface-variant">{confirmModal.message}</p>
+      </Dialog>
     </AppShell>
   )
 }

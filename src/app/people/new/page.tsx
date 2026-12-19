@@ -1,48 +1,76 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
 import { createReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
-import { NotificationPrefsForm, useDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
-import { CustomSelect } from '@/components/forms/CustomSelect'
+import { M3DateTimeField } from '@/components/ui/M3DateTimeField'
+import { M3AvatarPicker } from '@/components/ui/M3AvatarPicker'
+import { NotificationPrefsForm, useDefaultPrefs, useEditableDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { Button, Card, LoadingIndicator, Select, SelectOption, TextField } from 'material/react'
+import type { TextFieldElement } from 'material/elements'
 import { RELATIONSHIP_LABELS, GENDER_OPTIONS } from '@/lib/constants'
+import { isCompleteLocalDateTime } from '@/lib/date-time-local'
+import { validatePersonForm } from '@/lib/people-form-validation'
+import { applyTemplateNotificationDefaults } from '@/lib/notification-preferences'
 
-export default function NewPersonPage() {
+function NewPersonForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const defaultPrefs = useDefaultPrefs()
-  const [prefsMatrix, setPrefsMatrix] = useState(defaultPrefs)
+  const templateChannels = searchParams.get('channels')
+  const templateLeadTime = searchParams.get('lead_time')
+  const templatePrefs = useMemo(() => applyTemplateNotificationDefaults(
+    defaultPrefs,
+    templateChannels === null ? null : templateChannels.split(',').filter(Boolean),
+    templateLeadTime,
+  ), [defaultPrefs, templateChannels, templateLeadTime])
+  const [prefsMatrix, setPrefsMatrix] = useEditableDefaultPrefs(templatePrefs)
 
-  useEffect(() => { setPrefsMatrix(defaultPrefs) }, [defaultPrefs])
-
-  const [name, setName] = useState('')
+  const [name, setName] = useState(() => searchParams.get('name') ?? '')
   const [birthdate, setBirthdate] = useState('')
+  const nameInputRef = useRef<TextFieldElement>(null)
+  const birthdateFieldRef = useRef<HTMLFieldSetElement>(null)
+  const customRelationshipInputRef = useRef<TextFieldElement>(null)
   const [gender, setGender] = useState('male')
   const [relationship, setRelationship] = useState('friend')
   const [customRelationship, setCustomRelationship] = useState('')
-  const [notes, setNotes] = useState('')
+  const [notes, setNotes] = useState(() => searchParams.get('notes') ?? '')
   const [avatarUrl, setAvatarUrl] = useState('')
-  const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [nameFieldError, setNameFieldError] = useState('')
+  const [birthdateFieldError, setBirthdateFieldError] = useState('')
+  const [customRelationshipFieldError, setCustomRelationshipFieldError] = useState('')
+  const [pendingFocus, setPendingFocus] = useState<{ field: 'name' | 'birthdate' | 'customRelationship'; sequence: number } | null>(null)
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    const params = new URLSearchParams(window.location.search)
-    const nameParam = params.get('name')
-    const notesParam = params.get('notes')
-    if (nameParam) setName(nameParam)
-    if (notesParam) setNotes(notesParam)
-  }, [])
+    if (!pendingFocus) return
+    const target = pendingFocus.field === 'name'
+      ? nameInputRef.current
+      : pendingFocus.field === 'birthdate'
+        ? birthdateFieldRef.current
+        : customRelationshipInputRef.current
+    target?.focus()
+  }, [pendingFocus])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || !birthdate) {
-      setError('Name and birthdate are required.')
+    const fieldErrors = validatePersonForm({ name, birthdate, relationship, customRelationship })
+    if (Object.keys(fieldErrors).length > 0) {
+      setNameFieldError(fieldErrors.name ?? '')
+      setBirthdateFieldError(fieldErrors.birthdate ?? '')
+      setCustomRelationshipFieldError(fieldErrors.customRelationship ?? '')
+      setError('')
+      const field = fieldErrors.name ? 'name' : fieldErrors.birthdate ? 'birthdate' : 'customRelationship'
+      setPendingFocus(current => ({ field, sequence: (current?.sequence ?? 0) + 1 }))
       return
     }
+    setNameFieldError('')
+    setBirthdateFieldError('')
+    setCustomRelationshipFieldError('')
     setLoading(true)
     setError('')
     try {
@@ -65,7 +93,6 @@ export default function NewPersonPage() {
         notification_preferences: prefsMatrixToPayload(prefsMatrix),
       })
       router.push('/people')
-      router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create person')
     } finally {
@@ -75,142 +102,119 @@ export default function NewPersonPage() {
 
   return (
     <AppShell title="Add Person">
-      <div className="max-w-xl mx-auto">
-        <Link href="/people" className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.6)] hover:text-white text-sm mb-8 transition-colors">
-          <ArrowLeft size={16} /> Back to People
+      <div className="mx-auto w-full max-w-3xl">
+        <Link href="/people" className="mb-8 inline-flex min-h-12 items-center gap-2 text-primary hover:underline">
+          <MaterialSymbol name="arrow_back" size={20} ariaHidden />
+          Back to People
         </Link>
 
-        <h2 className="text-[22px] font-semibold text-[rgba(255,255,255,0.92)] mb-1">Add a person</h2>
-        <p className="text-[13px] text-[rgba(255,255,255,0.45)] mb-8">We&apos;ll track their age, zodiac sign, and days until their next birthday automatically.</p>
+        <h1 className="m3-page-title mb-6">Add a person</h1>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form noValidate onSubmit={handleSubmit} className="space-y-6">
           {error && (
-            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>
+            <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>
           )}
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
-            <h3 className="text-[13px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Basic info</h3>
+          <Card variant="filled" className="grid gap-5 p-5">
+            <h3 className="m3-type-title-medium text-on-surface">Basic info</h3>
 
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-full bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center overflow-hidden shrink-0">
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-[rgba(255,255,255,0.2)] text-xs">No image</span>
-                )}
-              </div>
-              <div className="flex-1">
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Avatar</label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingAvatar}
-                  onChange={async e => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    setUploadingAvatar(true);
-                    try {
-                      const formData = new FormData();
-                      formData.append('file', file);
-                      const res = await fetch('/api/cloudinary/upload', {
-                        method: 'POST',
-                        body: formData,
-                      });
-                      if (res.ok) {
-                        const data = await res.json();
-                        if (data.url) setAvatarUrl(data.url);
-                      } else {
-                        setError('Failed to upload image');
-                      }
-                    } catch (err) {
-                      setError('Error uploading image');
-                    } finally {
-                      setUploadingAvatar(false);
-                    }
-                  }}
-                  className="block w-full text-sm text-[rgba(255,255,255,0.6)] file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-medium file:bg-[rgba(255,255,255,0.05)] file:text-white hover:file:bg-[rgba(255,255,255,0.1)] transition-colors"
-                />
-              </div>
-            </div>
+            <M3AvatarPicker value={avatarUrl} onChange={setAvatarUrl} onError={setError} />
 
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Full name *</label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder="e.g. Nafi"
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] placeholder-[rgba(255,255,255,0.38)] focus:outline-none focus:border-[#3B82F6]/60"
-              />
+              <TextField className="w-full" variant="outlined" id="person-name" label="Full name" ref={nameInputRef} required value={name} error={Boolean(nameFieldError)} supportingText={nameFieldError || undefined}
+                onInvalid={() => setNameFieldError('Enter a name.')}
+                onInput={e => { setName(e.detail.value); if (e.detail.value.trim()) setNameFieldError('') }} placeholder="Full name" />
             </div>
 
-            <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Birthdate & time *</label>
-              <input type="datetime-local" required value={birthdate} onChange={e => setBirthdate(e.target.value)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] focus:outline-none focus:border-[#3B82F6]/60" style={{ colorScheme: 'dark' }} />
-            </div>
+            <M3DateTimeField id="person-birthdate" label="Birthdate and time" focusRef={birthdateFieldRef} dateVariant="modal" required value={birthdate} error={birthdateFieldError || undefined}
+              onChange={value => { setBirthdate(value); if (isCompleteLocalDateTime(value)) setBirthdateFieldError('') }} />
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Gender</label>
-                <CustomSelect
+                <Select
+                  id="person-gender"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
+                  label="Gender"
                   value={gender}
-                  onChange={setGender}
-                  options={GENDER_OPTIONS.map(({ value, label }) => ({ value, label }))}
-                />
+                  onChange={event => setGender(event.detail.value ?? 'male')}
+                >
+                  {GENDER_OPTIONS.map(({ value, label }) => (
+                    <SelectOption key={value} value={value}>{label}</SelectOption>
+                  ))}
+                </Select>
               </div>
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Relationship</label>
-                <CustomSelect
+                <Select
+                  id="person-relationship"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
+                  label="Relationship"
                   value={relationship}
-                  onChange={setRelationship}
-                  options={Object.entries(RELATIONSHIP_LABELS).map(([value, { label, emoji }]) => ({ value, label: `${emoji} ${label}` }))}
-                />
+                  onChange={event => {
+                    const value = event.detail.value ?? 'friend'
+                    setRelationship(value)
+                    if (value !== 'other') setCustomRelationshipFieldError('')
+                  }}
+                >
+                  {Object.entries(RELATIONSHIP_LABELS).map(([value, { label }]) => (
+                    <SelectOption key={value} value={value}>{label}</SelectOption>
+                  ))}
+                </Select>
               </div>
             </div>
 
             {relationship === 'other' && (
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Custom Relationship</label>
-                <input
+                <TextField className="w-full" variant="outlined"
+                  id="person-custom-relationship"
+                  label="Custom relationship"
                   type="text"
+                  ref={customRelationshipInputRef}
                   required
                   value={customRelationship}
-                  onChange={e => setCustomRelationship(e.target.value)}
-                  placeholder="e.g. Neighbor, Mentor"
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] placeholder-[rgba(255,255,255,0.38)] focus:outline-none focus:border-[#3B82F6]/60"
+                  error={Boolean(customRelationshipFieldError)}
+                  supportingText={customRelationshipFieldError || undefined}
+                  onInput={e => {
+                    setCustomRelationship(e.detail.value)
+                    if (e.detail.value.trim()) setCustomRelationshipFieldError('')
+                  }}
+                  placeholder="Relationship"
                 />
               </div>
             )}
 
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Notes</label>
-              <textarea
-                value={notes}
-                onChange={e => setNotes(e.target.value)}
-                rows={3}
-                placeholder="Gift ideas, preferences..."
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 text-[rgba(255,255,255,0.92)] placeholder-[rgba(255,255,255,0.38)] focus:outline-none focus:border-[#3B82F6]/60 resize-none"
-              />
+                <TextField className="w-full" variant="outlined" type="multiline" id="person-notes" label="Notes" value={notes} onInput={e => setNotes(e.detail.value)} placeholder="Gift ideas, preferences..." />
             </div>
-          </section>
+          </Card>
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
-            <h3 className="text-[13px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Notification preferences</h3>
-            <p className="text-[12px] text-[rgba(255,255,255,0.38)]">Saved per person — not shared across your list.</p>
+          <section className="grid gap-4">
+            <h3 className="m3-type-title-medium text-on-surface">Notification preferences</h3>
+            <p className="text-sm text-on-surface-variant">Saved per person — not shared across your list.</p>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <button
+          <Button
+            variant="filled"
             type="submit"
+            loading={loading}
             disabled={loading}
-            className="w-full bg-[#3B82F6] hover:bg-[#5B9CFF] text-white font-medium py-4 rounded-[8px] transition-colors disabled:opacity-50"
           >
-            {loading ? 'Saving...' : 'Add Person'}
-          </button>
+            {loading ? 'Saving…' : 'Add Person'}
+          </Button>
         </form>
       </div>
     </AppShell>
+  )
+}
+
+export default function NewPersonPage() {
+  return (
+    <Suspense fallback={<AppShell title="Add Person"><div className="m3-loading-state" role="status"><LoadingIndicator ariaLabel="Loading person form" /><span>Loading form…</span></div></AppShell>}>
+      <NewPersonForm />
+    </Suspense>
   )
 }

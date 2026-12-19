@@ -1,25 +1,71 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { createBrowserClient } from '@supabase/ssr'
 import { CHANNELS, LEAD_TIME_OPTIONS } from '@/lib/constants'
-import { CustomSelect } from './CustomSelect'
-import { CustomCheckbox } from './CustomCheckbox'
+import {
+  applyNotificationPrefsOverrides,
+  captureNotificationPrefsEdits,
+  DEFAULT_NOTIFICATION_PREFS,
+  mergeGlobalNotificationDefaults,
+  parseNotificationPrefs,
+  type GlobalNotificationDefaults,
+  type PrefsMatrix,
+  type PrefsOverrides,
+} from '@/lib/notification-preferences'
+import { Button, Card, Select, SelectOption, Switch, Timepicker } from 'material/react'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { symbolMarkup } from '@/components/dashboard-icons'
 
-export type PrefsMatrix = Record<string, {
-  enabled: boolean
-  lead_time: string
-  custom_time?: string
-  offset_days?: number
-}>
-
-const DEFAULT_MATRIX: PrefsMatrix = {
-  email: { enabled: true, lead_time: 'at_time', custom_time: '09:00', offset_days: 0 },
-  push: { enabled: true, lead_time: 'at_time', custom_time: '09:00', offset_days: 0 },
-  telegram: { enabled: false, lead_time: 'at_time', custom_time: '09:00', offset_days: 0 },
-  in_app: { enabled: true, lead_time: 'at_time', custom_time: '09:00', offset_days: 0 },
-}
+export type { PrefsMatrix } from '@/lib/notification-preferences'
 
 const PREFS_STORAGE_KEY = 'defaultPrefsMatrix'
+
+function safeGetPreference(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function safeRemovePreference(key: string) {
+  try {
+    window.localStorage.removeItem(key)
+  } catch {
+    // Storage can be unavailable in private or restricted browsing contexts.
+  }
+}
+
+function readLocalNotificationDefaults(): PrefsMatrix {
+  let matrix = DEFAULT_NOTIFICATION_PREFS
+  const storedMatrix = safeGetPreference(PREFS_STORAGE_KEY)
+  if (storedMatrix) {
+    try {
+      const parsed = parseNotificationPrefs(JSON.parse(storedMatrix))
+      if (parsed) matrix = parsed
+      else safeRemovePreference(PREFS_STORAGE_KEY)
+    } catch {
+      safeRemovePreference(PREFS_STORAGE_KEY)
+    }
+  }
+
+  const storedChannels = safeGetPreference('defaultChannels')
+  let defaultChannels: unknown
+  if (storedChannels) {
+    try {
+      defaultChannels = JSON.parse(storedChannels)
+    } catch {
+      safeRemovePreference('defaultChannels')
+    }
+  }
+
+  return mergeGlobalNotificationDefaults(matrix, {
+    default_channels: defaultChannels,
+    default_lead_time: safeGetPreference('defaultLeadTime'),
+    default_custom_time: safeGetPreference('defaultCustomTime'),
+  })
+}
 
 export const OFFSET_DAY_OPTIONS = [
   { value: '0', label: 'Same day' },
@@ -30,42 +76,60 @@ export const OFFSET_DAY_OPTIONS = [
 ]
 
 export function useDefaultPrefs(): PrefsMatrix {
-  const [matrix, setMatrix] = useState<PrefsMatrix>(DEFAULT_MATRIX)
+  const [matrix, setMatrix] = useState<PrefsMatrix>(DEFAULT_NOTIFICATION_PREFS)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const storedMatrix = localStorage.getItem(PREFS_STORAGE_KEY)
-    if (storedMatrix) {
+    let active = true
+    const localDefaults = readLocalNotificationDefaults()
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate persisted defaults after the stable server snapshot.
+    setMatrix(localDefaults)
+
+    const loadAccountDefaults = async () => {
       try {
-        const parsed = JSON.parse(storedMatrix) as Partial<PrefsMatrix>
-        const merged = Object.fromEntries(
-          Object.entries(DEFAULT_MATRIX).map(([channel, fallback]) => [
-            channel,
-            { ...fallback, ...(parsed[channel] ?? {}) },
-          ])
-        ) as PrefsMatrix
-        setMatrix(merged)
-        return
+        const supabase = createBrowserClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL!,
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        )
+        const { data: { user }, error: userError } = await supabase.auth.getUser()
+        if (userError || !user) return
+
+        const { data, error } = await supabase
+          .from('user_settings')
+          .select('default_channels, default_lead_time, default_custom_time')
+          .eq('user_id', user.id)
+          .maybeSingle()
+        if (!active || error || !data) return
+
+        setMatrix((current) => mergeGlobalNotificationDefaults(current, data as GlobalNotificationDefaults))
       } catch {
-        localStorage.removeItem(PREFS_STORAGE_KEY)
+        // Keep the local/default values when auth or settings are temporarily unavailable.
       }
     }
-    const storedChannels = localStorage.getItem('defaultChannels')
-    const storedLead = localStorage.getItem('defaultLeadTime')
-    const storedCustom = localStorage.getItem('defaultCustomTime')
-    if (storedChannels && storedLead) {
-      const channels = JSON.parse(storedChannels)
-      setMatrix({
-        email: { enabled: channels.email ?? false, lead_time: storedLead, custom_time: storedCustom || '09:00', offset_days: 0 },
-        push: { enabled: channels.push ?? false, lead_time: storedLead, custom_time: storedCustom || '09:00', offset_days: 0 },
-        telegram: { enabled: channels.telegram ?? false, lead_time: storedLead, custom_time: storedCustom || '09:00', offset_days: 0 },
-        in_app: { enabled: channels.in_app ?? false, lead_time: storedLead, custom_time: storedCustom || '09:00', offset_days: 0 },
-      })
-    }
+
+    void loadAccountDefaults()
+    return () => { active = false }
   }, [])
 
   return matrix
 }
+
+export function useEditableDefaultPrefs(defaults: PrefsMatrix): [PrefsMatrix, (next: PrefsMatrix) => void] {
+  const [overrides, setOverrides] = useState<PrefsOverrides>({})
+  const matrix = applyNotificationPrefsOverrides(defaults, overrides)
+  const handleChange = useCallback((next: PrefsMatrix) => {
+    setOverrides((current) => captureNotificationPrefsEdits(defaults, matrix, next, current))
+  }, [defaults, matrix])
+
+  return [matrix, handleChange]
+}
+
+const channelIcons = {
+  email: 'mail',
+  push: 'notifications',
+  telegram: 'send',
+  in_app: 'inbox',
+} as const
 
 export function NotificationPrefsForm({
   matrix,
@@ -74,80 +138,131 @@ export function NotificationPrefsForm({
   matrix: PrefsMatrix
   onChange: (m: PrefsMatrix) => void
 }) {
+  const [openTimeChannel, setOpenTimeChannel] = useState<string | null>(null)
   const handleChange = (next: PrefsMatrix) => {
     onChange(next)
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next))
-    }
   }
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-4 text-[11px] uppercase tracking-[0.04em] text-[rgba(255,255,255,0.45)] font-medium px-2">
-        <div>Channel</div>
-        <div>When</div>
-        <div>Advance notice</div>
-      </div>
-      {CHANNELS.map(channel => (
-        <div key={channel} className={`grid grid-cols-3 gap-4 items-start rounded-xl p-2 transition-colors ${matrix[channel]?.enabled ? 'bg-[rgba(255,255,255,0.02)]' : ''}`}>
-          <div className="pt-3">
-            <CustomCheckbox
-              checked={matrix[channel]?.enabled ?? false}
-              onChange={checked => handleChange({
-                ...matrix,
-                [channel]: { ...matrix[channel], enabled: checked },
-              })}
-              label={channel.replace('_', ' ')}
-              className="capitalize"
-            />
-          </div>
-          
-          <div className="space-y-2">
-            <div className={!matrix[channel]?.enabled ? 'opacity-30 pointer-events-none' : ''}>
-              <CustomSelect
-                value={matrix[channel]?.lead_time ?? 'at_time'}
-              onChange={val => handleChange({
-                ...matrix,
-                [channel]: {
-                  ...matrix[channel],
-                  lead_time: val,
-                  offset_days: val === 'at_time' || val === 'custom' ? 0 : matrix[channel].offset_days ?? 0,
-                },
-              })}
-                options={LEAD_TIME_OPTIONS as unknown as { value: string; label: string }[]}
+    <div className="grid gap-3">
+      {CHANNELS.map((channel) => {
+        const enabled = matrix[channel]?.enabled ?? false
+        const leadTime = matrix[channel]?.lead_time ?? 'at_time'
+        const channelLabel = channel.replace('_', ' ')
+        const whenId = `notification-${channel}-when`
+        const timeId = `notification-${channel}-time`
+        const offsetId = `notification-${channel}-offset`
+
+        const setEnabled = (checked: boolean) => handleChange({
+          ...matrix,
+          [channel]: { ...matrix[channel], enabled: checked },
+        })
+
+        const channelControls = (
+          <section className="grid gap-4" aria-labelledby={`notification-${channel}-heading`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 id={`notification-${channel}-heading`} className="m3-section-title flex items-center gap-3 capitalize">
+                <MaterialSymbol name={channelIcons[channel]} size={20} />
+                {channelLabel}
+              </h3>
+              <Switch
+                id={`notification-${channel}-enabled`}
+                checked={enabled}
+                ariaLabel={`Enable ${channelLabel}`}
+                onChange={(event) => setEnabled(event.detail.checked)}
               />
             </div>
-            
-            {matrix[channel]?.enabled && matrix[channel]?.lead_time === 'custom' && (
-              <div className="flex items-center bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-3 py-2.5 text-sm">
-                <input
-                  type="time"
-                  value={matrix[channel]?.custom_time || '09:00'}
-                  onChange={e => handleChange({
-                    ...matrix,
-                    [channel]: { ...matrix[channel], custom_time: e.target.value },
-                  })}
-                  className="w-full bg-transparent text-[rgba(255,255,255,0.92)] focus:outline-none focus:border-none"
-                  style={{ colorScheme: 'dark' }}
-                />
+
+            {enabled && <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <div className="grid min-w-0 gap-2">
+                <Select
+                  id={whenId}
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
+                  label="When"
+                  disabled={!enabled}
+                  value={leadTime}
+                  onChange={(event) => {
+                    const val = event.detail.value ?? 'at_time'
+                    handleChange({
+                      ...matrix,
+                      [channel]: {
+                        ...matrix[channel],
+                        lead_time: val,
+                        offset_days: val === 'at_time' || val === 'custom' ? 0 : matrix[channel].offset_days ?? 0,
+                      },
+                    })
+                  }}
+                >
+                  {LEAD_TIME_OPTIONS.map((option) => (
+                    <SelectOption key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectOption>
+                  ))}
+                </Select>
               </div>
-            )}
-          </div>
-          
-          {matrix[channel]?.lead_time !== 'at_time' && matrix[channel]?.lead_time !== 'custom' ? (
-            <div className={!matrix[channel]?.enabled ? 'opacity-30 pointer-events-none' : ''}>
-              <CustomSelect
-                value={String(matrix[channel]?.offset_days ?? 0)}
-                onChange={val => handleChange({
-                  ...matrix,
-                  [channel]: { ...matrix[channel], offset_days: parseInt(val, 10) },
-                })}
-                options={OFFSET_DAY_OPTIONS}
-              />
-            </div>
-          ) : <div aria-hidden="true" />}
-        </div>
-      ))}
+
+              {enabled && leadTime === 'custom' && (
+                <div className="grid min-w-0 gap-2 m3-type-label-large text-on-surface-variant">
+                  <span id={`${timeId}-label`} className="m3-type-body-small text-on-surface-variant">Custom time</span>
+                  <Button
+                    id={timeId}
+                    type="button"
+                    variant="outlined"
+                    icon={symbolMarkup('schedule', 18)}
+                    ariaLabel={`Custom time: ${matrix[channel]?.custom_time || '09:00'}`}
+                    onClick={() => setOpenTimeChannel(channel)}
+                  >
+                    {matrix[channel]?.custom_time || '09:00'}
+                  </Button>
+                  <Timepicker
+                    open={openTimeChannel === channel}
+                    label="Custom time"
+                    value={matrix[channel]?.custom_time || '09:00'}
+                    onConfirm={(event) => {
+                      setOpenTimeChannel(null)
+                      handleChange({
+                        ...matrix,
+                        [channel]: { ...matrix[channel], custom_time: event.detail.value },
+                      })
+                    }}
+                    onClose={() => setOpenTimeChannel((current) => (current === channel ? null : current))}
+                  />
+                </div>
+              )}
+
+              {leadTime !== 'at_time' && leadTime !== 'custom' && (
+                <div className="grid min-w-0 gap-2">
+                  <Select
+                    id={offsetId}
+                    className="w-full"
+                    variant="outlined"
+                    popupSurface="expressive"
+                    label="Advance notice"
+                    disabled={!enabled}
+                    value={String(matrix[channel]?.offset_days ?? 0)}
+                    onChange={(event) => {
+                      const val = event.detail.value ?? '0'
+                      handleChange({
+                        ...matrix,
+                        [channel]: { ...matrix[channel], offset_days: parseInt(val, 10) },
+                      })
+                    }}
+                  >
+                    {OFFSET_DAY_OPTIONS.map((option) => (
+                      <SelectOption key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectOption>
+                    ))}
+                  </Select>
+                </div>
+              )}
+            </div>}
+          </section>
+        )
+        return <Card key={channel} variant="filled" fullWidth>{channelControls}</Card>
+      })}
     </div>
   )
 }

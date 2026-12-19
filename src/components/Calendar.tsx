@@ -1,13 +1,15 @@
 'use client'
 
-import React from 'react'
+import { Button, ButtonGroup, ButtonGroupItem, Card, IconButton } from 'material/react'
+import { symbolMarkup } from './dashboard-icons'
+import { KeyboardEvent, useEffect, useRef, useState } from 'react'
 import {
   format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
   eachDayOfInterval, isSameMonth, isSameDay, isToday, addDays,
 } from 'date-fns'
 import { ReminderOccurrence } from '@/utils/computed-fields'
 import { cn } from '@/lib/cn'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { getCalendarNavigationDate, getCalendarPeriodNavigationDate } from '@/lib/design/calendar-navigation'
 
 export type CalendarView = 'month' | 'week' | 'agenda'
 
@@ -23,45 +25,56 @@ interface CalendarProps {
 
 function DayDots({ dayOccurrences }: { dayOccurrences: ReminderOccurrence[] }) {
   return (
-    <div className="absolute bottom-1 w-full flex justify-center gap-0.5 flex-wrap px-1">
+    <div className="m3-calendar-dots" aria-hidden="true">
       {dayOccurrences.slice(0, 3).map((occ, idx) => {
-        const color = occ.item.color_accent || 'var(--accent-500)'
+        const color = occ.item.color_accent || 'var(--m3-primary)'
         if (occ.status === 'completed-past') {
           return (
-            <div key={idx} className="w-1.5 h-1.5 rounded-sm bg-[var(--state-success)] opacity-50 flex items-center justify-center">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" className="w-1 h-1 text-white"><polyline points="20 6 9 17 4 12" /></svg>
+            <div key={idx} className="m3-calendar-dot m3-calendar-dot-success" aria-label="Completed">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
             </div>
           )
         }
         if (occ.status === 'missed-past') {
-          return <div key={idx} className="w-1.5 h-1.5 rounded-full bg-[var(--state-warning)] opacity-50" />
+          return <div key={idx} className="m3-calendar-dot m3-calendar-dot-missed" aria-label="Missed" />
         }
-        return <div key={idx} className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: color }} />
+        return <div key={idx} className="m3-calendar-dot" style={{ backgroundColor: color }} aria-label={occ.item.name} />
       })}
       {dayOccurrences.length > 3 && (
-        <div className="text-[8px] leading-none opacity-60">+{dayOccurrences.length - 3}</div>
+        <div className="m3-calendar-dot-overflow">+{dayOccurrences.length - 3}</div>
       )}
     </div>
   )
 }
 
+function describeDayOccurrences(dayOccurrences: ReminderOccurrence[]): string {
+  if (dayOccurrences.length === 0) return 'no reminders'
+
+  const descriptions = dayOccurrences.map(({ item, status }) => {
+    const statusLabel = status === 'completed-past'
+      ? 'completed'
+      : status === 'missed-past'
+        ? 'missed'
+        : status === 'today'
+          ? 'due today'
+          : 'upcoming'
+    return `${item.name}, ${statusLabel}`
+  })
+
+  return `${dayOccurrences.length} ${dayOccurrences.length === 1 ? 'reminder' : 'reminders'}: ${descriptions.join('; ')}`
+}
+
 function ViewToggle({ view, onViewChange }: { view: CalendarView; onViewChange?: (v: CalendarView) => void }) {
   if (!onViewChange) return null
   return (
-    <div className="flex gap-1 bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)] rounded-full p-1">
-      {(['month', 'week', 'agenda'] as CalendarView[]).map(v => (
-        <button
-          key={v}
-          onClick={() => onViewChange(v)}
-          className={cn(
-            'px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all duration-300 capitalize cursor-pointer',
-            view === v ? 'bg-[#3B82F6] text-white shadow-sm border-t border-[rgba(255,255,255,0.2)]' : 'text-[rgba(255,255,255,0.5)] hover:text-white'
-          )}
-        >
-          {v}
-        </button>
-      ))}
-    </div>
+    <ButtonGroup selection="single" required value={view} aria-label="Calendar view" onChange={(event) => {
+      const value = event.detail.value
+      if (value === 'month' || value === 'week' || value === 'agenda') onViewChange(value)
+    }}>
+      <ButtonGroupItem value="month" label="Month" />
+      <ButtonGroupItem value="week" label="Week" />
+      <ButtonGroupItem value="agenda" label="Agenda" />
+    </ButtonGroup>
   )
 }
 
@@ -74,6 +87,15 @@ export function Calendar({
   view = 'month',
   onViewChange,
 }: CalendarProps) {
+  const [focusDate, setFocusDate] = useState(selectedDate ?? currentDate)
+  const selectedDateTimestamp = selectedDate?.getTime() ?? null
+  const [previousSelectedDateTimestamp, setPreviousSelectedDateTimestamp] = useState(selectedDateTimestamp)
+  if (selectedDateTimestamp !== previousSelectedDateTimestamp) {
+    setPreviousSelectedDateTimestamp(selectedDateTimestamp)
+    if (selectedDate) setFocusDate(selectedDate)
+  }
+  const gridRef = useRef<HTMLDivElement>(null)
+  const pendingFocusDateRef = useRef<string | null>(null)
   const monthStart = startOfMonth(currentDate)
   const monthEnd = endOfMonth(monthStart)
   const gridStart = startOfWeek(monthStart)
@@ -87,130 +109,164 @@ export function Calendar({
     .filter(day => occurrences.some(occ => isSameDay(occ.date, day)))
 
   const navigate = (dir: -1 | 1) => {
-    const d = new Date(currentDate)
-    if (view === 'week') d.setDate(d.getDate() + dir * 7)
-    else d.setMonth(d.getMonth() + dir)
+    const d = getCalendarPeriodNavigationDate(currentDate, dir, view === 'week' ? 'week' : 'month')
+    setFocusDate(d)
     onMonthChange(d)
+  }
+
+  useEffect(() => {
+    const dateKey = pendingFocusDateRef.current
+    if (!dateKey) return
+    const focusFrame = requestAnimationFrame(() => {
+      gridRef.current?.querySelector(`[data-calendar-date="${dateKey}"]`)?.shadowRoot?.querySelector("button")?.focus()
+      pendingFocusDateRef.current = null
+    })
+    return () => cancelAnimationFrame(focusFrame)
+  }, [currentDate, focusDate, view])
+
+  const handleGridKeyDown = (event: KeyboardEvent<HTMLElement>, day: Date) => {
+    const direction = getComputedStyle(event.currentTarget).direction === 'rtl' ? 'rtl' : 'ltr'
+    const nextDate = getCalendarNavigationDate(day, event.key, event.shiftKey, direction)
+    if (!nextDate) return
+
+    event.preventDefault()
+    setFocusDate(nextDate)
+    pendingFocusDateRef.current = format(nextDate, 'yyyy-MM-dd')
+    const outsideVisiblePeriod = view === 'week'
+      ? nextDate < weekStart || nextDate > addDays(weekStart, 6)
+      : !isSameMonth(nextDate, monthStart)
+    if (outsideVisiblePeriod) onMonthChange(nextDate)
+  }
+
+  const renderDayCell = (day: Date, kind: 'month' | 'week') => {
+    const dayOccurrences = occurrences.filter(occ => isSameDay(occ.date, day))
+    const isCurrentMonth = isSameMonth(day, monthStart)
+    const isTodayDate = isToday(day)
+    const isSelected = Boolean(selectedDate && isSameDay(day, selectedDate))
+    const isFocusTarget = isSameDay(day, focusDate)
+    return (
+      <div key={day.toISOString()} role="gridcell" aria-selected={isSelected} className="m3-calendar-gridcell home-calendar-day-content">
+        {kind === 'week' && <span className="m3-calendar-week-label m3-type-label-small">{format(day, 'EEE')}</span>}
+        <IconButton
+          type="button"
+          data-calendar-date={format(day, 'yyyy-MM-dd')}
+          data-calendar-view={kind}
+          toggle
+          selected={isSelected}
+          data-selected={isSelected ? 'true' : 'false'}
+          ref={(element) => {
+            const control = element?.shadowRoot?.querySelector("button")
+            if (control) control.tabIndex = isFocusTarget ? 0 : -1
+          }}
+          size="s"
+          variant={isSelected ? "tonal" : isTodayDate ? "outlined" : "standard"}
+          icon={`<span aria-hidden="true">${format(day, 'd')}</span>`}
+          onFocus={() => setFocusDate(day)}
+          onClick={() => {
+            setFocusDate(day)
+            onSelectDate(day)
+          }}
+          onKeyDown={(event) => handleGridKeyDown(event, day)}
+          aria-label={`${format(day, 'EEEE, MMMM d, yyyy')}${isTodayDate ? ', today' : ''}, ${describeDayOccurrences(dayOccurrences)}`}
+          className={cn('home-calendar-day', kind === 'month' && !isCurrentMonth && 'home-calendar-day-muted')}
+        />
+        <DayDots dayOccurrences={dayOccurrences} />
+      </div>
+    )
   }
 
   const headerLabel = view === 'week'
     ? `${format(weekStart, 'MMM d')} – ${format(addDays(weekStart, 6), 'MMM d, yyyy')}`
     : format(currentDate, 'MMMM yyyy')
+  const compactHeaderLabel = view === 'week'
+    ? `${format(weekStart, 'MMM d')} – ${format(addDays(weekStart, 6), isSameMonth(weekStart, addDays(weekStart, 6)) ? 'd' : 'MMM d')}`
+    : format(currentDate, 'MMM yyyy')
 
   return (
-    <div 
-      className="rm-surface rounded-[28px] p-6"
-      style={{
-        boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.08), 0 8px 32px rgba(0,0,0,0.15)'
-      }}
-    >
-      <div className="flex items-center justify-between mb-6 gap-2">
-        <h2 className="text-[14px] font-bold uppercase tracking-wider text-[rgba(255,255,255,0.85)]">{headerLabel}</h2>
-        <div className="flex items-center gap-2">
-          <ViewToggle view={view} onViewChange={onViewChange} />
-          <button 
-            onClick={() => navigate(-1)} 
-            aria-label="Previous month"
-            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.8)] transition-all cursor-pointer active:scale-90"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <button 
-            onClick={() => navigate(1)} 
-            aria-label="Next month"
-            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.8)] transition-all cursor-pointer active:scale-90"
-          >
-            <ChevronRight size={16} />
-          </button>
+    <Card variant="filled" className="home-calendar" aria-label="Reminder calendar">
+      <div className="m3-calendar-header flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 basis-full items-center justify-between gap-2 sm:basis-auto">
+          <h2 className="m3-calendar-title m3-type-title-large-emphasized whitespace-nowrap" aria-live="polite" aria-atomic="true">
+            <span className="sm:hidden">{compactHeaderLabel}</span>
+            <span className="hidden sm:inline">{headerLabel}</span>
+          </h2>
+          <div className="flex shrink-0 items-center">
+            <IconButton onClick={() => navigate(-1)} aria-label={view === "week" ? "Previous week" : "Previous month"} icon={symbolMarkup("chevron_left")} />
+            <IconButton onClick={() => navigate(1)} aria-label={view === "week" ? "Next week" : "Next month"} icon={symbolMarkup("chevron_right")} />
+          </div>
         </div>
+        <ViewToggle view={view} onViewChange={onViewChange} />
       </div>
+
 
       {view === 'month' && (
         <>
-          <div className="grid grid-cols-7 gap-2 text-center text-[10px] font-bold uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-3">
-            {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((d, i) => <div key={i}>{d}</div>)}
-          </div>
-          <div className="grid grid-cols-7 gap-2">
-            {calendarDays.map((day, i) => {
-              const dayOccurrences = occurrences.filter(occ => isSameDay(occ.date, day))
-              const isCurrentMonth = isSameMonth(day, monthStart)
-              const isTodayDate = isToday(day)
-              const isSelected = selectedDate && isSameDay(day, selectedDate)
-              return (
-                <button
-                  key={i}
-                  onClick={() => onSelectDate(day)}
-                  className={cn(
-                    'aspect-square relative flex flex-col items-center justify-start pt-2 rounded-xl text-[12px] font-bold transition-all cursor-pointer',
-                    isCurrentMonth ? 'text-[rgba(255,255,255,0.92)]' : 'text-[rgba(255,255,255,0.25)]',
-                    isTodayDate && 'bg-[rgba(59,130,246,0.15)] text-[#60a5fa] border border-[#3b82f6]/40',
-                    !isTodayDate && 'hover:bg-[rgba(255,255,255,0.06)] border border-transparent',
-                    isSelected && !isTodayDate && 'bg-[rgba(255,255,255,0.1)] border-[rgba(255,255,255,0.15)]'
-                  )}
-                >
-                  <span>{format(day, 'd')}</span>
-                  <DayDots dayOccurrences={dayOccurrences} />
-                </button>
-              )
-            })}
+          <p className="m3-calendar-scroll-hint m3-type-body-small">Swipe horizontally to see every day.</p>
+          <div className="m3-calendar-days-scroll">
+            <div ref={gridRef} className="m3-calendar-grid" role="grid" aria-label={headerLabel} aria-colcount={7} aria-rowcount={calendarDays.length / 7 + 1}>
+              <div className="m3-calendar-grid-row m3-calendar-weekdays" role="row">
+                {['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((day) => (
+                  <div key={day} className="m3-type-label-small" role="columnheader" aria-label={day}>{day.slice(0, 3)}</div>
+                ))}
+              </div>
+              {Array.from({ length: calendarDays.length / 7 }, (_, weekIndex) => (
+                <div key={weekIndex} className="m3-calendar-grid-row" role="row">
+                  {calendarDays.slice(weekIndex * 7, weekIndex * 7 + 7).map((day) => renderDayCell(day, 'month'))}
+                </div>
+              ))}
+            </div>
           </div>
         </>
       )}
 
       {view === 'week' && (
-        <div className="grid grid-cols-7 gap-2">
-          {weekDays.map((day, i) => {
-            const dayOccurrences = occurrences.filter(occ => isSameDay(occ.date, day))
-            const isTodayDate = isToday(day)
-            const isSelected = selectedDate && isSameDay(day, selectedDate)
-            return (
-              <button
-                key={i}
-                onClick={() => onSelectDate(day)}
-                className={cn(
-                  'min-h-[80px] relative flex flex-col items-center pt-2 pb-6 rounded-xl text-[12px] font-bold transition-all cursor-pointer',
-                  isTodayDate && 'bg-[rgba(59,130,246,0.15)] text-[#60a5fa] border border-[#3b82f6]/40',
-                  !isTodayDate && 'hover:bg-[rgba(255,255,255,0.06)] border border-transparent',
-                  isSelected && !isTodayDate && 'bg-[rgba(255,255,255,0.1)] border-[rgba(255,255,255,0.15)]'
-                )}
-              >
-                <span className="text-[9px] uppercase tracking-wider font-mono text-[rgba(255,255,255,0.45)]">{format(day, 'EEE')}</span>
-                <span className="mt-1">{format(day, 'd')}</span>
-                <DayDots dayOccurrences={dayOccurrences} />
-              </button>
-            )
-          })}
+        <>
+        <p className="m3-calendar-scroll-hint m3-type-body-small">Swipe horizontally to see every day.</p>
+        <div className="m3-calendar-days-scroll">
+          <div ref={gridRef} className="m3-calendar-grid m3-calendar-week-grid" role="grid" aria-label={headerLabel} aria-colcount={7} aria-rowcount={1}>
+            <div className="m3-calendar-grid-row" role="row">
+              {weekDays.map((day) => renderDayCell(day, 'week'))}
+            </div>
+          </div>
         </div>
+        </>
       )}
 
       {view === 'agenda' && (
-        <div className="space-y-2 max-h-[320px] overflow-y-auto no-scrollbar">
+        <div className="m3-calendar-agenda">
           {agendaDays.length === 0 ? (
-            <p className="text-[12px] text-[rgba(255,255,255,0.38)] text-center py-8">No events in the next 2 weeks.</p>
+            <p className="m3-calendar-empty">No events in the next 2 weeks.</p>
           ) : (
             agendaDays.map(day => {
               const dayOccurrences = occurrences.filter(occ => isSameDay(occ.date, day))
               return (
-                <button
+                <Button
+                  variant="text"
                   key={day.toISOString()}
-                  onClick={() => onSelectDate(day)}
-                  className="w-full text-left p-3.5 rounded-2xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.06)] transition-all cursor-pointer"
+                  type="button"
+                  onClick={() => {
+                    setFocusDate(day)
+                    onSelectDate(day)
+                  }}
+                  className="m3-calendar-agenda-day"
+                  aria-label={`${format(day, 'EEEE, MMMM d, yyyy')}${isToday(day) ? ', today' : ''}, ${describeDayOccurrences(dayOccurrences)}`}
+                  aria-pressed={Boolean(selectedDate && isSameDay(day, selectedDate))}
                 >
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[rgba(255,255,255,0.45)] mb-2">
+                  <div className="m3-calendar-agenda-date">
                     {isToday(day) ? 'Today' : format(day, 'EEE, MMM d')}
                   </div>
                   {dayOccurrences.map((occ, i) => (
                     <div key={i} className="flex items-center gap-2 py-1">
-                      <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: occ.item.color_accent || '#3B82F6' }} />
-                      <span className="text-[12px] text-[rgba(255,255,255,0.85)] truncate">{occ.item.name}</span>
+                      <div className="m3-calendar-dot" style={{ backgroundColor: occ.item.color_accent || 'var(--m3-primary)' }} />
+                      <span className="m3-calendar-agenda-name">{occ.item.name}</span>
                     </div>
                   ))}
-                </button>
+                </Button>
               )
             })
           )}
         </div>
       )}
-    </div>
+    </Card>
   )
 }

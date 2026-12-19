@@ -1,29 +1,29 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { useRouter } from 'next/navigation'
 import { AppShell, AddButton } from '@/components/AppShell'
 import { TasksTable } from '@/components/tasks/TasksTable'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
+import { useRefreshOnReturn } from '@/lib/use-refresh-on-return'
+import { listenForReminderDataChanges } from '@/lib/reminder-realtime'
 
 export function TasksClient({ initialItems }: { initialItems: ReminderItemWithDetails[] }) {
-  const [items, setItems] = useState(initialItems)
   const router = useRouter()
-  const supabaseRef = useRef<ReturnType<typeof createBrowserClient> | null>(null)
-  if (!supabaseRef.current) {
-    supabaseRef.current = createBrowserClient(
+  useRefreshOnReturn(() => router.refresh())
+  const supabase = useMemo(() => createBrowserClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    )
-  }
-  const supabase = supabaseRef.current
+    ), [])
 
-  useEffect(() => { setItems(initialItems) }, [initialItems])
   useEffect(() => {
-    const ch = supabase.channel('tasks').on('postgres_changes', { event: '*', schema: 'public', table: 'reminder_items' }, () => router.refresh()).subscribe()
+    const ch = listenForReminderDataChanges(supabase.channel('tasks'), () => router.refresh())
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') router.refresh()
+      })
     return () => { supabase.removeChannel(ch) }
-  }, [router])
+  }, [router, supabase])
 
   const markDone = async (id: string, occurrenceDate: string) => {
     await supabase.from('escalation_state').upsert({
@@ -36,11 +36,8 @@ export function TasksClient({ initialItems }: { initialItems: ReminderItemWithDe
 
   return (
     <AppShell title="Tasks" action={<AddButton href="/tasks/new" label="Add Task" />}>
-      <div className="mb-6">
-        <h2 className="text-[22px] font-semibold tracking-tight">Task Reminders</h2>
-        <p className="text-[13px] text-[rgba(255,255,255,0.45)] mt-1">Chores, habits, and one-off to-dos with icons and repeat schedules.</p>
-      </div>
-      <TasksTable items={items} onMarkDone={markDone} />
+      <h1 className="sr-only">Tasks</h1>
+      <TasksTable items={initialItems} onMarkDone={markDone} />
     </AppShell>
   )
 }

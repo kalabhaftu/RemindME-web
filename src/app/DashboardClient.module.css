@@ -1,0 +1,135 @@
+.dashboard {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat {
+  --mtrl-sys-color-surface-container-highest: var(--stat-background);
+  --mtrl-sys-color-on-surface: var(--stat-foreground);
+}
+
+.stat[data-tone='primary'] {
+  --stat-background: var(--m3-primary-container);
+  --stat-foreground: var(--m3-on-primary-container);
+}
+
+.stat[data-tone='secondary'] {
+  --stat-background: var(--m3-secondary-container);
+  --stat-foreground: var(--m3-on-secondary-container);
+}
+
+.stat[data-tone='tertiary'] {
+  --stat-background: var(--m3-tertiary-container);
+  --stat-foreground: var(--m3-on-tertiary-container);
+}
+
+.statLink {
+  display: grid;
+  align-content: center;
+  min-block-size: 4.5rem;
+  gap: 4px;
+  justify-items: center;
+  padding: 14px 4px;
+  color: var(--stat-foreground);
+
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.statLink strong {
+
+  font-variant-numeric: tabular-nums;
+}
+
+.content,
+.calendar,
+.upcoming {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.calendar :global(.home-calendar) {
+  min-width: 0;
+}
+
+.calendar :global(.m3-calendar-header) {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.calendar :global(.m3-calendar-weekdays),
+.calendar :global(.m3-calendar-grid),
+.calendar :global(.m3-calendar-grid-row) {
+  min-width: 0;
+}
+
+.calendar :global(.m3-calendar-grid-row) {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.fab {
+  position: fixed;
+  inset-inline-end: 24px;
+  inset-block-end: 24px;
+  z-index: 20;
+}
+
+@media (max-width: 599px) {
+  .fab {
+    inset-block-end: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 1000px) {
+  .content {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+
+.quick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quick > * {
+  flex: none;
+}
+
+.calendar :global(.home-calendar-day-content) {
+  display: flex;
+  min-height: 3rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.calendar :global(.m3-calendar-scroll-hint) {
+  display: none;
+  margin: 0 0 0.5rem;
+  color: var(--mtrl-sys-color-on-surface-variant);
+  text-align: end;
+}
+
+@container m3-calendar (max-width: 28rem) {
+  .calendar :global(.m3-calendar-scroll-hint) {
+    display: block;
+  }
+}
+
+.calendar :global(.home-calendar-day-content .m3-calendar-dots) {
+  position: static;
+  min-height: 6px;
+}

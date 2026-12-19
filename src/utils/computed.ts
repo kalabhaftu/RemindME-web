@@ -19,12 +19,12 @@ export function getZodiacSign(dateString: string): string {
   return 'Pisces'
 }
 
-export function getAge(birthdateStr: string): number {
-  return differenceInYears(new Date(), parseISO(birthdateStr))
+export function getAge(birthdateStr: string, now = new Date()): number {
+  return differenceInYears(now, parseISO(birthdateStr))
 }
 
-export function getDaysUntilBirthday(birthdateStr: string): number {
-  const today = startOfDay(new Date())
+export function getDaysUntilBirthday(birthdateStr: string, now = new Date()): number {
+  const today = startOfDay(now)
   const birthdate = parseISO(birthdateStr)
   
   // Create this year's birthday

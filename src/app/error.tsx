@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import Link from 'next/link'
-import { RefreshCw, Home, AlertCircle } from 'lucide-react'
+import { Button, Card } from 'material/react'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { symbolMarkup } from '@/components/dashboard-icons'
 
 export default function ErrorBoundary({
   error,
@@ -11,35 +13,48 @@ export default function ErrorBoundary({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
   useEffect(() => {
     console.error('App runtime error caught by boundary:', error)
+    headingRef.current?.focus()
   }, [error])
 
+  function handleRetry() {
+    const observer = new MutationObserver(() => {
+      if (document.getElementById('error-heading')) return
+      const mainContent = document.getElementById('main-content')
+      if (!mainContent) return
+
+      observer.disconnect()
+      window.clearTimeout(expiration)
+      mainContent.focus()
+    })
+    const expiration = window.setTimeout(() => observer.disconnect(), 30_000)
+    observer.observe(document.body, { childList: true, subtree: true })
+    reset()
+    window.setTimeout(() => {
+      if (document.getElementById('error-heading')) headingRef.current?.focus()
+    }, 0)
+  }
+
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 text-center">
-      <div className="max-w-md w-full bg-[rgba(15,18,28,0.55)] border border-[rgba(255,255,255,0.08)] rounded-[24px] p-8 backdrop-blur-xl shadow-2xl">
-        <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto mb-6">
-          <AlertCircle size={32} className="text-red-400" />
-        </div>
-        <h1 className="text-2xl font-bold text-white mb-2">Something went wrong</h1>
-        <p className="text-sm text-[rgba(255,255,255,0.6)] mb-6 leading-relaxed">
-          An unexpected error occurred while loading this view. You can reload or return to the dashboard.
-        </p>
-        <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <button
-            onClick={() => reset()}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-sm font-semibold transition-all shadow-lg shadow-blue-500/20 cursor-pointer"
-          >
-            <RefreshCw size={16} /> Try Again
-          </button>
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[rgba(255,255,255,0.06)] hover:bg-[rgba(255,255,255,0.1)] border border-[rgba(255,255,255,0.08)] text-white text-sm font-medium transition-colors"
-          >
-            <Home size={16} /> Dashboard
-          </Link>
-        </div>
-      </div>
-    </div>
+    <main className="m3-system-state">
+      <Card variant="outlined" fullWidth className="mx-auto max-w-[31rem]">
+        <section className="m3-system-state-card -m-4" aria-labelledby="error-heading">
+          <div className="m3-system-state-icon m3-system-state-icon-error" aria-hidden="true">
+            <MaterialSymbol name="error" size={30} ariaHidden />
+          </div>
+          <h1 ref={headingRef} className="m3-section-heading" id="error-heading" tabIndex={-1}>Something went wrong</h1>
+          <p className="m3-system-state-description">
+            An unexpected error occurred while loading this view. You can reload or return to the dashboard.
+          </p>
+          <div className="m3-system-state-actions">
+            <Button type="button" icon={symbolMarkup('refresh', 18)} onClick={handleRetry}>Try again</Button>
+            <Link href="/" className="inline-flex items-center gap-2 text-primary hover:underline"><MaterialSymbol name="home" size={18} ariaHidden /> Home</Link>
+          </div>
+        </section>
+      </Card>
+    </main>
   )
 }

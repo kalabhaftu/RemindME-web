@@ -1,12 +1,15 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { Button, Datepicker, LoadingIndicator, Select, SelectOption, TextField } from 'material/react'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 import { getReminder, updateReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
+import { BrandPicker } from '@/components/subscriptions/BrandPicker'
 import { NotificationPrefsForm, prefsMatrixToPayload, PrefsMatrix } from '@/components/forms/NotificationPrefs'
+import { getBrandfetchLogoUrl } from '@/lib/brandfetch'
 import { prefsFromItem } from '@/lib/prefs-utils'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
 
@@ -22,6 +25,7 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
   const [notes, setNotes] = useState('')
   const [logoUrl, setLogoUrl] = useState('')
   const [logoDomain, setLogoDomain] = useState('')
+  const [logoPreviewUrl, setLogoPreviewUrl] = useState('')
   const [colorAccent, setColorAccent] = useState('')
   const [ends, setEnds] = useState<'never' | 'after_occurrences' | 'on_date'>('never')
   const [endsValue, setEndsValue] = useState('')
@@ -46,6 +50,7 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
           setCycle((s.cycle as 'weekly' | 'monthly' | 'yearly') ?? 'monthly')
           setLogoUrl(s.logo_url ?? '')
           setLogoDomain(s.logo_domain ?? '')
+          setLogoPreviewUrl('')
           setColorAccent(data.color_accent ?? '')
         }
         const rr = data.recurrence_rules
@@ -70,10 +75,10 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
       const freq = cycle === 'weekly' ? 'weekly' : cycle === 'yearly' ? 'yearly' : 'monthly'
       await updateReminder(item.id, {
         name: name.trim(),
-        notes: notes || undefined,
+        notes,
         color_accent: colorAccent || undefined,
         subscription_details: {
-          logo_url: logoUrl || undefined,
+          logo_url: getBrandfetchLogoUrl(logoDomain) ?? (logoUrl || undefined),
           logo_domain: logoDomain || undefined,
           billing_amount: billingAmount ? parseFloat(billingAmount) : undefined,
           billing_currency: billingCurrency,
@@ -89,7 +94,6 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
         notification_preferences: prefsMatrix ? prefsMatrixToPayload(prefsMatrix) : [],
       })
       router.push('/subscriptions')
-      router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update')
     } finally {
@@ -100,8 +104,9 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
   if (!item || !prefsMatrix) {
     return (
       <AppShell title="Edit Subscription">
-        <div className="flex justify-center py-20">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#3B82F6]" />
+        <div className="flex justify-center py-20" role="status" aria-live="polite">
+          <span className="sr-only">Loading subscription details</span>
+          <LoadingIndicator size={32} ariaLabel="Loading subscription details" />
         </div>
       </AppShell>
     )
@@ -109,73 +114,122 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
 
   return (
     <AppShell title="Edit Subscription">
-      <div className="max-w-xl mx-auto">
-        <Link href="/subscriptions" className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.6)] hover:text-white text-sm mb-8 transition-colors">
-          <ArrowLeft size={16} /> Back
+      <div className="mx-auto w-full max-w-3xl">
+        <Link href="/subscriptions" className="mb-8 inline-flex min-h-12 items-center gap-2 text-primary hover:underline">
+          <MaterialSymbol name="arrow_back" size={20} ariaHidden />
+          Back
         </Link>
 
-        <h2 className="text-[22px] font-semibold mb-8">Edit {item.name}</h2>
+        <h1 className="m3-page-title mb-8">Edit {item.name}</h1>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {error && <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>}
+          {error && <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>}
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
-            {logoUrl && (
-              <div className="flex items-center gap-3 p-3 bg-[rgba(0,0,0,0.2)] rounded-lg">
-                <img src={logoUrl} alt="" className="w-10 h-10 rounded-lg object-contain" />
-              </div>
-            )}
+          <section className="grid gap-4">
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Name *</label>
-              <input type="text" required value={name} onChange={e => setName(e.target.value)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60" />
+              <TextField className="w-full" variant="outlined" id="subscription-name" label="Name" required value={name} onInput={e => { setName(e.detail.value); setLogoUrl(''); setLogoDomain(''); setLogoPreviewUrl('') }} />
+              <BrandPicker
+                name={name}
+                logoUrl={logoUrl}
+                logoDomain={logoDomain}
+                previewUrl={logoPreviewUrl}
+                onSelect={({ domain, icon }) => {
+                  setLogoDomain(domain)
+                  setLogoPreviewUrl(icon)
+                  setLogoUrl(getBrandfetchLogoUrl(domain) ?? icon)
+                }}
+              />
             </div>
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Renewal date & time *</label>
-              <input type="date" required value={renewalDate} onChange={e => setRenewalDate(e.target.value)}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60" style={{ colorScheme: 'dark' }} />
+              <Datepicker
+                className="w-full"
+                variant="docked"
+                id="subscription-renewal"
+                label="Renewal date"
+                required
+                value={renewalDate}
+                onChange={event => setRenewalDate(event.detail.value)}
+              />
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="m3-subscription-billing-grid">
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Amount</label>
-                <input type="number" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60" />
+                <TextField className="w-full" variant="outlined" id="subscription-amount" label="Amount" type="number" value={billingAmount} onInput={e => setBillingAmount(e.detail.value)} />
               </div>
               <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Currency</label>
-                <select value={billingCurrency} onChange={e => setBillingCurrency(e.target.value)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60">
-                  <option value="USD">USD</option>
-                  <option value="EUR">EUR</option>
-                  <option value="GBP">GBP</option>
-                </select>
+                <Select
+                  id="subscription-currency"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
+                  label="Currency"
+                  value={billingCurrency}
+                  onChange={e => setBillingCurrency(e.detail.value ?? 'USD')}
+                >
+                  <SelectOption value="USD">USD</SelectOption>
+                  <SelectOption value="EUR">EUR</SelectOption>
+                  <SelectOption value="GBP">GBP</SelectOption>
+                </Select>
               </div>
-              <div>
-                <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Cycle</label>
-                <select value={cycle} onChange={e => setCycle(e.target.value as typeof cycle)}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 focus:outline-none focus:border-[#3B82F6]/60">
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
-                  <option value="yearly">Yearly</option>
-                </select>
+              <div className="m3-subscription-cycle">
+                <Select
+                  id="subscription-cycle"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
+                  label="Cycle"
+                  value={cycle}
+                  onChange={e => setCycle((e.detail.value ?? 'monthly') as typeof cycle)}
+                >
+                  <SelectOption value="weekly">Weekly</SelectOption>
+                  <SelectOption value="monthly">Monthly</SelectOption>
+                  <SelectOption value="yearly">Yearly</SelectOption>
+                </Select>
               </div>
             </div>
             <div>
-              <label className="block text-[12px] uppercase tracking-[0.02em] font-medium text-[rgba(255,255,255,0.6)] mb-2">Notes</label>
-              <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2}
-                className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[8px] px-4 py-3 resize-none focus:outline-none focus:border-[#3B82F6]/60" />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Select
+                  id="subscription-ends"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
+                  label="Repeat for"
+                  value={ends}
+                  onChange={e => setEnds((e.detail.value ?? 'never') as typeof ends)}
+                >
+                  <SelectOption value="never">Forever</SelectOption>
+                  <SelectOption value="after_occurrences">Number of renewals</SelectOption>
+                  <SelectOption value="on_date">Until date</SelectOption>
+                </Select>
+                {ends === 'after_occurrences' && (
+                  <TextField className="w-full" variant="outlined" id="subscription-repeat-count" label="Number of renewals" type="number" required value={endsValue} onInput={e => setEndsValue(e.detail.value)} placeholder="Number of renewals" />
+                )}
+                {ends === 'on_date' && (
+                  <Datepicker
+                    className="w-full"
+                    variant="docked"
+                    id="subscription-ends-date"
+                    label="Subscription end date"
+                    required
+                    value={endsValue}
+                    onChange={event => setEndsValue(event.detail.value)}
+                  />
+                )}
+              </div>
+            </div>
+            <div>
+              <TextField className="w-full" variant="outlined" type="multiline" id="subscription-notes" label="Notes" value={notes} onInput={e => setNotes(e.detail.value)} />
             </div>
           </section>
 
-          <section className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-[12px] p-5 space-y-4">
-            <h3 className="text-[13px] uppercase tracking-[0.04em] font-medium text-[rgba(255,255,255,0.45)]">Notification preferences</h3>
+          <section className="grid gap-4">
+            <h3 className="m3-type-title-medium-emphasized text-on-surface">Notification preferences</h3>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <button type="submit" disabled={loading}
-            className="w-full bg-[#3B82F6] hover:bg-[#5B9CFF] text-white font-medium py-4 rounded-[8px] disabled:opacity-50">
+          <Button type="submit" loading={loading} disabled={loading} variant="filled">
             {loading ? 'Saving...' : 'Save Changes'}
-          </button>
+          </Button>
         </form>
       </div>
     </AppShell>
