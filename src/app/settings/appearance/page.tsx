@@ -1,80 +1,81 @@
 'use client'
 
-import { useRef, type ReactNode } from 'react'
+import { Button, Card, Chip, Divider, Radio, Radios } from 'material/react'
+import type { ReactNode } from 'react'
 import { AppShell } from '@/components/AppShell'
-import { M3Button } from '@/components/ui/Button'
-import { useInteractiveSpringValue } from '@/components/ui/useInteractiveSpringValue'
 import { useAppearance } from '@/components/theme/AppearanceProvider'
-import { CURATED_PALETTES, DensityMode, MotionMode, NavigationMode, ThemeMode } from '@/lib/design/theme'
+import { CURATED_PALETTES, THEME_VARIANTS, type ThemeMode } from '@/lib/design/theme'
+import styles from './appearance.module.css'
 
-const themeModes: { value: ThemeMode; label: string; description: string }[] = [
-  { value: 'system', label: 'Follow system', description: 'Match your device appearance' },
-  { value: 'light', label: 'Light', description: 'Bright surfaces' },
-  { value: 'dark', label: 'Dark', description: 'Tonal dark surfaces' },
-  { value: 'amoled', label: 'AMOLED black', description: 'Black background and surfaces' },
+const themeModes: { value: ThemeMode; label: string }[] = [
+  { value: 'system', label: 'Follow system' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'amoled', label: 'AMOLED black' },
 ]
 
-function initialChoiceScale() {
-  return 1
+function ChoiceButton({
+  label,
+  selected,
+  onSelect,
+  color,
+}: {
+  label: string
+  selected: boolean
+  onSelect: () => void
+  color?: string
+}) {
+  return (
+    <Button
+      className={styles.choice}
+      variant="outlined"
+      toggle
+      selected={selected}
+      onChange={(event) => {
+        if (event.detail.selected) onSelect()
+      }}
+    >
+      <span className={styles.choiceLabel}>
+        {color && <span className={styles.swatch} style={{ backgroundColor: color }} aria-hidden="true" />}
+        {label}
+      </span>
+    </Button>
+  )
 }
 
-function targetChoiceScale(element: HTMLElement) {
-  return element.matches(':active') ? 0.99 : 1
-}
-
-function SpringChoiceLabel({ className, children }: { className: string; children: ReactNode }) {
-  const elementRef = useRef<HTMLLabelElement>(null)
-  useInteractiveSpringValue({
-    elementRef,
-    variable: '--m3-appearance-choice-press-scale',
-    initialValue: initialChoiceScale,
-    targetValue: targetChoiceScale,
-  })
-
-  return <label ref={elementRef} className={className}>{children}</label>
-}
-
-function ChoiceGroup<T extends string>({
+function RadioOptions<T extends string>({
   label,
   value,
   options,
   onChange,
-  className = '',
 }: {
   label: string
   value: T
-  options: { value: T; label: string; description?: string }[]
+  options: { value: T; label: string }[]
   onChange: (value: T) => void
-  className?: string
 }) {
   return (
-    <fieldset className={`grid gap-3 border-0 p-0 ${className}`}>
-      <legend className="m3-type-title-small-emphasized mb-2 text-on-surface">{label}</legend>
-      <div className="m3-choice-grid">
-        {options.map((option) => {
-          const selected = value === option.value
-          return (
-            <SpringChoiceLabel
-              key={option.value}
-              className={`m3-choice${selected ? ' m3-choice-selected' : ''}`}
-            >
-              <input
-                type="radio"
-                name={label}
-                value={option.value}
-                checked={selected}
-                onChange={() => onChange(option.value)}
-              />
-              <span className="m3-choice-indicator" aria-hidden="true" />
-              <span className="min-w-0 text-start">
-                <span className="m3-type-label-large-emphasized block text-on-surface">{option.label}</span>
-                {option.description && <span className="mt-1 block text-sm text-on-surface-variant">{option.description}</span>}
-              </span>
-            </SpringChoiceLabel>
-          )
-        })}
+    <Radios
+      aria-label={label}
+      value={value}
+      onChange={(event) => {
+        const option = options.find((item) => item.value === event.detail.value)
+        if (option) onChange(option.value)
+      }}
+    >
+      {options.map((option) => <Radio key={option.value} value={option.value} label={option.label} />)}
+    </Radios>
+  )
+}
+
+function AppearanceSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card fullWidth variant="filled" className={styles.section}>
+      <div className={styles.sectionContent}>
+        <h2 className="m3-type-title-medium-emphasized">{title}</h2>
+        {children}
       </div>
-    </fieldset>
+    </Card>
   )
 }
 
@@ -83,66 +84,56 @@ export default function AppearancePage() {
 
   return (
     <AppShell title="Appearance">
-      <h1 className="m3-page-title">Appearance</h1>
-      <p className="m3-page-description">Choose the colors, density, and motion that feel right. Changes apply across RemindME and stay on this device.</p>
+      <div className={styles.page}>
+        <h1 className="sr-only">Appearance</h1>
 
-      <div className="m3-appearance-layout">
-        <section className="m3-card m3-appearance-preview" aria-labelledby="appearance-preview-heading">
-          <div>
-            <h2 className="m3-section-title" id="appearance-preview-heading">Live preview</h2>
-            <p className="m3-section-supporting">Sample controls update with your chosen theme.</p>
-          </div>
-          <div className="m3-preview-surface" role="img" aria-label="Example primary action, secondary container, and surface colors">
-            <span className="m3-preview-label">Primary action</span>
-            <span className="m3-preview-button">Save changes</span>
-            <span className="m3-preview-secondary">Secondary surface</span>
-          </div>
-        </section>
-
-        <section className="m3-card m3-appearance-section">
-          <ChoiceGroup
-            label="Theme mode"
-            className="m3-theme-mode-choice-group"
-            value={preferences.mode}
-            options={themeModes}
-            onChange={(mode) => updatePreferences({ mode })}
+        <AppearanceSection title="Live preview">
+          <Card
+            fullWidth
+            variant="outlined"
+            className={styles.preview}
+            avatar={<span className={styles.avatar} aria-hidden="true">A</span>}
+            headline="Alex's Birthday"
+            headingLevel={3}
+            subhead={
+              <span className={styles.previewDetails}>
+                <span>Turns 28 · In 3 days</span>
+                <Chip label="Morning · 9:00 AM" />
+              </span>
+            }
           />
-        </section>
+        </AppearanceSection>
 
-        <section className="m3-card m3-appearance-section m3-appearance-color-section" aria-labelledby="color-heading">
-          <h2 id="color-heading" className="m3-section-title">Color and Material You</h2>
-          <p className="m3-section-supporting">Choose a seed color. Material Color Utilities generates the accessible tonal roles for the whole app.</p>
+        <AppearanceSection title="Theme mode">
+          <div className={styles.choiceGrid} role="group" aria-label="Theme mode">
+            {themeModes.map(({ value, label }) => (
+              <ChoiceButton
+                key={value}
+                label={label}
+                selected={preferences.mode === value}
+                onSelect={() => updatePreferences({ mode: value })}
+              />
+            ))}
+          </div>
+        </AppearanceSection>
 
-          <fieldset className="m3-palette-fieldset">
-            <legend className="m3-palette-legend m3-type-title-small-emphasized text-on-surface">Curated color palettes</legend>
-            <div className="m3-palette-grid">
-              {CURATED_PALETTES.map((palette) => {
-                const selected = preferences.seed === palette.seed
-                return (
-                  <SpringChoiceLabel
-                    key={palette.name}
-                    className={`m3-palette-choice${selected ? ' m3-palette-choice-selected' : ''}`}
-                  >
-                    <input
-                      type="radio"
-                      name="appearance-palette"
-                      value={palette.seed}
-                      checked={selected}
-                      onChange={() => updatePreferences({ seed: palette.seed })}
-                    />
-                    <span className="m3-palette-swatch" style={{ backgroundColor: palette.seed }} aria-hidden="true" />
-                    <span className="m3-palette-label m3-type-label-large-emphasized">{palette.name}</span>
-                  </SpringChoiceLabel>
-                )
-              })}
-            </div>
-          </fieldset>
+        <AppearanceSection title="Color & Material You">
+          <h3 id="curated-themes-heading" className="m3-type-title-small">Curated themes</h3>
+          <div className={`${styles.choiceGrid} ${styles.paletteGrid}`} role="group" aria-labelledby="curated-themes-heading">
+            {CURATED_PALETTES.map(({ name, seed }) => (
+              <ChoiceButton
+                key={seed}
+                label={name}
+                color={seed}
+                selected={preferences.seed === seed}
+                onSelect={() => updatePreferences({ seed })}
+              />
+            ))}
+          </div>
 
-          <label className="m3-color-picker-row" htmlFor="custom-seed-color">
-            <span>
-              <span className="m3-type-label-large-emphasized block text-on-surface">Custom seed color</span>
-              <span className="mt-1 block text-sm text-on-surface-variant">Used to generate this theme’s color palette</span>
-            </span>
+          <Divider />
+          <label className={styles.colorPicker} htmlFor="custom-seed-color">
+            <span className="m3-type-title-small">Custom seed color</span>
             <input
               id="custom-seed-color"
               type="color"
@@ -151,68 +142,76 @@ export default function AppearancePage() {
             />
           </label>
 
-          <div className="m3-choice-group-spaced">
-            <ChoiceGroup
-              label="Contrast"
-              value={preferences.contrast}
-              options={[
-                { value: 'standard' as const, label: 'Standard', description: 'Default color contrast' },
-                { value: 'medium' as const, label: 'Medium contrast', description: 'Increase contrast moderately' },
-                { value: 'high' as const, label: 'High contrast', description: 'Increase contrast further' },
-              ]}
-              onChange={(contrast) => updatePreferences({ contrast })}
-            />
+          <Divider />
+          <h3 id="theme-variant-heading" className="m3-type-title-small">Theme variant</h3>
+          <div className={styles.choiceGrid} role="group" aria-labelledby="theme-variant-heading">
+            {THEME_VARIANTS.map(({ value, label }) => (
+              <ChoiceButton
+                key={value}
+                label={label}
+                selected={preferences.variant === value}
+                onSelect={() => updatePreferences({ variant: value })}
+              />
+            ))}
           </div>
-        </section>
 
-        <section className="m3-card m3-appearance-section" aria-labelledby="density-heading">
-          <h2 id="density-heading" className="m3-section-title">Content density</h2>
-          <p className="m3-section-supporting">Compact mode tightens shared spacing and selected control heights. Text size stays the same, and interactive targets stay at least 48 px.</p>
-          <ChoiceGroup<DensityMode>
-            label="Density"
+          <Divider />
+          <h3 className="m3-type-title-small">Contrast</h3>
+          <RadioOptions
+            label="Contrast"
+            value={preferences.contrast}
+            options={[
+              { value: 'standard', label: 'Standard' },
+              { value: 'medium', label: 'Medium contrast' },
+              { value: 'high', label: 'High contrast' },
+            ]}
+            onChange={(contrast) => updatePreferences({ contrast })}
+          />
+        </AppearanceSection>
+
+        <AppearanceSection title="Layout density">
+          <RadioOptions
+            label="Layout density"
             value={preferences.density}
             options={[
-              { value: 'comfortable', label: 'Comfortable', description: 'Standard spacing and control heights' },
-              { value: 'compact', label: 'Compact', description: 'Tighter spacing, shorter fields, rows, and summary cards' },
+              { value: 'comfortable', label: 'Comfortable' },
+              { value: 'compact', label: 'Compact' },
             ]}
             onChange={(density) => updatePreferences({ density })}
           />
-        </section>
+        </AppearanceSection>
 
-        <section className="m3-card m3-appearance-section" aria-labelledby="motion-heading">
-          <h2 id="motion-heading" className="m3-section-title">Motion</h2>
-          <p className="m3-section-supporting">Choose how much motion the interface uses. System follows your device preference, and your device’s Reduce Motion setting is always respected.</p>
-          <ChoiceGroup<MotionMode>
+        <AppearanceSection title="Motion & animations">
+          <RadioOptions
             label="Motion preference"
             value={preferences.motion}
             options={[
-              { value: 'system', label: 'Follow system', description: 'Use your device preference' },
-              { value: 'expressive', label: 'Expressive', description: 'Spring-based expressive motion' },
-              { value: 'standard', label: 'Standard', description: 'Spring-based standard motion' },
-              { value: 'reduced', label: 'Reduced', description: 'Minimize non-essential motion' },
+              { value: 'system', label: 'Follow system' },
+              { value: 'expressive', label: 'Expressive' },
+              { value: 'standard', label: 'Standard' },
+              { value: 'reduced', label: 'Reduced' },
             ]}
             onChange={(motion) => updatePreferences({ motion })}
           />
-        </section>
+        </AppearanceSection>
 
-        <section className="m3-card m3-appearance-section" aria-labelledby="navigation-heading">
-          <h2 id="navigation-heading" className="m3-section-title">Navigation on larger screens</h2>
-          <p className="m3-section-supporting">Below 600 px, navigation uses the bottom bar. From 600 px up, it uses a navigation rail. Adaptive expands the rail at 1600 px; choose Expanded rail to keep labels visible on smaller screens. Navigation rail keeps icons compact at every width.</p>
-          <ChoiceGroup<NavigationMode>
+        <AppearanceSection title="Navigation on larger screens">
+          <p className="m3-type-body-small text-on-surface-variant">
+            Navigation uses the bottom bar below 600 px. Adaptive expands the rail from 1600 px.
+          </p>
+          <RadioOptions
             label="Navigation layout"
             value={preferences.navigation}
             options={[
-              { value: 'system', label: 'Adaptive', description: 'Bottom bar below 600 px, compact rail from 600 px, expanded rail from 1600 px' },
-              { value: 'rail', label: 'Navigation rail', description: 'Keep the compact icon rail from 600 px up' },
-              { value: 'expanded', label: 'Expanded rail', description: 'Show the rail labels from 600 px up' },
+              { value: 'system', label: 'Adaptive' },
+              { value: 'rail', label: 'Navigation rail' },
+              { value: 'expanded', label: 'Expanded rail' },
             ]}
             onChange={(navigation) => updatePreferences({ navigation })}
           />
-        </section>
+        </AppearanceSection>
 
-        <div className="m3-appearance-actions">
-          <M3Button variant="outlined" type="button" onClick={resetPreferences}>Reset appearance</M3Button>
-        </div>
+        <Button className={styles.reset} variant="tonal" label="Reset appearance" onClick={resetPreferences} />
       </div>
     </AppShell>
   )

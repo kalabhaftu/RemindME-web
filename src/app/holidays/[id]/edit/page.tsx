@@ -1,14 +1,13 @@
 'use client'
 
+import Link from 'next/link'
+import { Button, Card, Datepicker, LoadingIndicator, TextField } from 'material/react'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getReminder, ReminderItemWithDetails, updateReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { NotificationPrefsForm, prefsMatrixToPayload, PrefsMatrix } from '@/components/forms/NotificationPrefs'
-import { M3DateField } from '@/components/ui/M3DateField'
-import { M3TextField } from '@/components/ui/M3TextField'
-import { M3BackLink } from '@/components/ui/M3BackLink'
-import { M3Button } from '@/components/ui/Button'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 import { prefsFromItem } from '@/lib/prefs-utils'
 
 export default function EditCustomHolidayPage({ params }: { params: Promise<{ id: string }> }) {
@@ -87,14 +86,19 @@ export default function EditCustomHolidayPage({ params }: { params: Promise<{ id
     return (
       <AppShell title="Edit Custom Event">
         <div className="mx-auto w-full max-w-3xl">
-          <M3BackLink href="/holidays" className="mb-8">Back to Holidays</M3BackLink>
+          <Link href="/holidays" className="mb-8 inline-flex min-h-12 items-center gap-2 text-primary hover:underline">
+            <MaterialSymbol name="arrow_back" size={20} ariaHidden />
+            Back to Holidays
+          </Link>
           {pageError ? (
-            <section className="m3-card grid gap-4 p-5" role="alert">
-              <p className="text-on-error-container">{pageError}</p>
-              <M3Button variant="outlined" onClick={() => router.push('/holidays')}>Return to Holidays</M3Button>
-            </section>
+            <Card variant="outlined" fullWidth>
+              <section className="grid gap-4" role="alert">
+                <p className="text-on-error-container">{pageError}</p>
+                <Button variant="outlined" onClick={() => router.push('/holidays')}>Return to Holidays</Button>
+              </section>
+            </Card>
           ) : (
-            <div className="m3-loading-state" role="status">Loading custom event…</div>
+            <div className="m3-loading-state" role="status"><LoadingIndicator ariaLabel="Loading custom event" /><span>Loading custom event…</span></div>
           )}
         </div>
       </AppShell>
@@ -104,18 +108,20 @@ export default function EditCustomHolidayPage({ params }: { params: Promise<{ id
   return (
     <AppShell title="Edit Custom Event">
       <div className="mx-auto w-full max-w-3xl">
-        <M3BackLink href="/holidays" className="mb-8">Back to Holidays</M3BackLink>
+        <Link href="/holidays" className="mb-8 inline-flex min-h-12 items-center gap-2 text-primary hover:underline">
+          <MaterialSymbol name="arrow_back" size={20} ariaHidden />
+          Back to Holidays
+        </Link>
 
-        <h1 className="m3-page-title mb-1">Edit custom event</h1>
-        <p className="m3-page-description">Update the event details and its reminder preferences.</p>
+        <h1 className="m3-page-title mb-6">Edit custom event</h1>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {submitError && <div role="alert" className="rounded-lg border border-error bg-error-container p-3 text-sm text-on-error-container">{submitError}</div>}
 
           <section className="grid gap-4">
-            <M3TextField id="holiday-name" label="Event name" required value={name} onChange={event => setName(event.target.value)} placeholder="Event name" />
-            <M3DateField id="holiday-date" label="Date" required value={date} onChange={setDate} />
-            <M3TextField as="textarea" id="holiday-notes" label="Notes" value={notes} onChange={event => setNotes(event.target.value)} rows={3} placeholder="Gift ideas, plans..." />
+            <TextField className="w-full" variant="outlined" id="holiday-name" label="Event name" required value={name} onInput={event => setName(event.detail.value)} placeholder="Event name" />
+            <Datepicker className="w-full" variant="docked" id="holiday-date" label="Date" required value={date} onChange={event => setDate(event.detail.value)} />
+            <TextField className="w-full" variant="outlined" type="multiline" id="holiday-notes" label="Notes" value={notes} onInput={event => setNotes(event.detail.value)} placeholder="Gift ideas, plans..." />
           </section>
 
           <section className="grid gap-4">
@@ -123,9 +129,9 @@ export default function EditCustomHolidayPage({ params }: { params: Promise<{ id
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <M3Button type="submit" disabled={loading} className="w-full">
+          <Button type="submit" variant="filled" loading={loading} disabled={loading}>
             {loading ? 'Saving…' : 'Save Changes'}
-          </M3Button>
+          </Button>
         </form>
       </div>
     </AppShell>

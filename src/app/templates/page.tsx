@@ -1,19 +1,14 @@
 'use client'
 
-import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
-
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { AppShell } from '@/components/AppShell'
-import { M3Button, M3IconButton } from '@/components/ui/Button'
 import { EmptyState } from '@/components/EmptyState'
-import { Plus, Trash2, CheckSquare, User, RefreshCw, Gift, Copy, FileQuestion } from '@/components/ui/MaterialIcons'
 import { useRouter } from 'next/navigation'
-import { Modal } from '@/components/ui/Modal'
-import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
-import { M3TextField } from '@/components/ui/M3TextField'
+import { Button, Card, Checkbox, Dialog, IconButton, LoadingIndicator, Select, SelectOption, TextField } from 'material/react'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { symbolMarkup } from '@/components/dashboard-icons'
 import { CHANNELS, LEAD_TIME_OPTIONS } from '@/lib/constants'
-import { CustomCheckbox } from '@/components/forms/CustomCheckbox'
 
 type Template = {
   id: string
@@ -155,10 +150,10 @@ export default function TemplatesPage() {
 
   const categoryIcon = (cat: string) => {
     switch (cat) {
-      case 'person': return <User size={16} />
-      case 'subscription': return <RefreshCw size={16} />
-      case 'task': return <CheckSquare size={16} />
-      case 'custom_holiday': return <Gift size={16} />
+      case 'person': return <MaterialSymbol name="person" size={16} ariaHidden />
+      case 'subscription': return <MaterialSymbol name="autorenew" size={16} ariaHidden />
+      case 'task': return <MaterialSymbol name="check_box" size={16} ariaHidden />
+      case 'custom_holiday': return <MaterialSymbol name="featured_seasonal_and_gifts" size={16} ariaHidden />
       default: return null
     }
   }
@@ -173,40 +168,44 @@ export default function TemplatesPage() {
     <AppShell
       title="Templates"
       action={
-        <M3Button
+        <Button
           onClick={() => setShowCreate(true)}
           type="button"
-          className="m3-button m3-add-button m3-template-add"
-          aria-label="New template"
+          variant="filled"
+          icon={symbolMarkup('add', 18)}
+          ariaLabel="New template"
         >
-          <Plus size={18} aria-hidden="true" /> <span>New</span>
-        </M3Button>
+          New
+        </Button>
       }
     >
       <div className="m3-page-stack m3-template-page">
         <div>
           <p className="m3-eyebrow m3-type-label-large-emphasized">Reuse your setup</p>
-          <h1 className="m3-page-title">Templates</h1>
+          <h1 className="sr-only">Templates</h1>
         </div>
         {feedback && <p className="m3-inline-feedback" role="status" aria-live="polite">{feedback}</p>}
         {loading ? (
           <div className="m3-loading-state" role="status" aria-live="polite">
-            <M3WavyProgressIndicator label="Loading templates" />
+            <LoadingIndicator ariaLabel="Loading templates" />
             <span>Loading templates…</span>
           </div>
         ) : loadError ? (
           <div className="m3-state-panel" role="alert">
-            <FileQuestion size={24} aria-hidden="true" />
+            <MaterialSymbol name="description" size={24} ariaHidden />
             <p>{loadError}</p>
-            <M3Button type="button" variant="outlined" onClick={loadTemplates}>Try again</M3Button>
+            <Button type="button" variant="outlined" onClick={loadTemplates}>Try again</Button>
           </div>
         ) : templates.length === 0 ? (
-          <div className="m3-card">
-            <EmptyState kind="templates" message="No templates yet. Create one to quickly add reminders." />
-          </div>
+          <Card variant="filled" fullWidth>
+            <div className="-m-4">
+              <EmptyState kind="templates" message="No templates yet. Create one to quickly add reminders." />
+            </div>
+          </Card>
         ) : (
           templates.map(t => (
-            <article key={t.id} className="m3-card m3-template-row">
+            <Card key={t.id} variant="filled" fullWidth>
+              <article className="m3-template-row -m-4">
               <span className="m3-template-icon" aria-hidden="true">{categoryIcon(t.category)}</span>
               <div className="m3-template-copy">
                 <h2 className="m3-type-title-medium-emphasized">{t.name}</h2>
@@ -221,45 +220,64 @@ export default function TemplatesPage() {
                 {t.notes_template && <p className="m3-template-notes">{t.notes_template}</p>}
               </div>
               <div className="m3-template-actions">
-                <M3Button
+                <Button
                   type="button"
                   onClick={() => applyTemplate(t)}
                   variant="tonal"
-                  aria-label={`Use ${t.name} template`}
+                  icon={symbolMarkup('content_copy', 17)}
+                  ariaLabel={`Use ${t.name} template`}
                 >
-                  <Copy size={17} aria-hidden="true" /> Use
-                </M3Button>
-                <M3IconButton
+                  Use
+                </Button>
+                <IconButton
                   type="button"
                   onClick={() => setDeleteTarget(t)}
                   className="m3-template-delete"
-                  aria-label={`Delete ${t.name} template`}
-                >
-                  <Trash2 size={18} aria-hidden="true" />
-                </M3IconButton>
+                  ariaLabel={`Delete ${t.name} template`}
+                  icon={symbolMarkup('delete', 18)}
+                />
               </div>
-            </article>
+              </article>
+            </Card>
           ))
         )}
       </div>
 
       {showCreate && (
-        <Modal isOpen={showCreate} onClose={() => { setShowCreate(false); setCreateError('') }} title="New template" variant="responsive">
-            <form onSubmit={createTemplate} className="space-y-4">
-              <M3TextField
+        <Dialog
+          open={showCreate}
+          onClose={() => { setShowCreate(false); setCreateError('') }}
+          headline="New template"
+          size="medium"
+          closeButton
+          actions={(
+            <>
+              <Button type="button" variant="text" onClick={() => setShowCreate(false)}>Cancel</Button>
+              <Button type="button" loading={busy} disabled={busy} onClick={() => (document.getElementById('new-template-form') as HTMLFormElement | null)?.requestSubmit()}>{busy ? 'Creating…' : 'Create template'}</Button>
+            </>
+          )}
+        >
+            <form id="new-template-form" onSubmit={createTemplate} className="space-y-4">
+              <TextField
+                className="w-full"
+                variant="outlined"
                 id="template-name"
                 label="Name"
                 type="text"
                 required
                 value={newName}
-                onChange={(e) => setNewName(e.target.value)}
+                onInput={(e) => setNewName(e.detail.value)}
                 placeholder="e.g., Monthly Bills"
               />
-              <M3MenuSelectField
+              <Select
                 id="template-category"
+                className="w-full"
+                variant="outlined"
+                popupSurface="expressive"
                 label="Category"
                 value={newCategory}
-                onValueChange={(category) => {
+                onChange={(event) => {
+                  const category = event.detail.value ?? 'task'
                   setNewCategory(category)
                   if (category === 'person' || category === 'custom_holiday') {
                     setNewFrequency('yearly')
@@ -269,83 +287,104 @@ export default function TemplatesPage() {
                     setNewFrequency('none')
                   }
                 }}
-                options={[
-                  { value: 'task', label: 'Task' },
-                  { value: 'person', label: 'Person' },
-                  { value: 'subscription', label: 'Subscription' },
-                  { value: 'custom_holiday', label: 'Event' },
-                ]}
-              />
+              >
+                <SelectOption value="task">Task</SelectOption>
+                <SelectOption value="person">Person</SelectOption>
+                <SelectOption value="subscription">Subscription</SelectOption>
+                <SelectOption value="custom_holiday">Event</SelectOption>
+              </Select>
               {(newCategory === 'task' || newCategory === 'subscription') && <div className="grid gap-4 sm:grid-cols-2">
-                <M3MenuSelectField
+                <Select
                   id="template-frequency"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
                   label="Repeat"
                   value={newFrequency}
-                  onValueChange={setNewFrequency}
-                  options={newCategory === 'task'
-                    ? [
-                        { value: 'none', label: 'Once' },
-                        { value: 'daily', label: 'Daily' },
-                        { value: 'weekly', label: 'Weekly' },
-                        { value: 'monthly', label: 'Monthly' },
-                        { value: 'yearly', label: 'Yearly' },
-                      ]
-                    : [
-                        { value: 'weekly', label: 'Weekly' },
-                        { value: 'monthly', label: 'Monthly' },
-                        { value: 'yearly', label: 'Yearly' },
-                      ]}
-                />
+                  onChange={(event) => setNewFrequency(event.detail.value ?? 'none')}
+                >
+                  {newCategory === 'task' ? (
+                    <>
+                      <SelectOption value="none">Once</SelectOption>
+                      <SelectOption value="daily">Daily</SelectOption>
+                      <SelectOption value="weekly">Weekly</SelectOption>
+                      <SelectOption value="monthly">Monthly</SelectOption>
+                      <SelectOption value="yearly">Yearly</SelectOption>
+                    </>
+                  ) : (
+                    <>
+                      <SelectOption value="weekly">Weekly</SelectOption>
+                      <SelectOption value="monthly">Monthly</SelectOption>
+                      <SelectOption value="yearly">Yearly</SelectOption>
+                    </>
+                  )}
+                </Select>
                 {newFrequency !== 'none' && <p className="m3-dialog-description sm:col-span-2">
                   This template saves the repeat schedule. Choose a stop date or number of repeats after you use it.
                 </p>}
               </div>}
-              <M3MenuSelectField
+              <Select
                 id="template-lead-time"
+                className="w-full"
+                variant="outlined"
+                popupSurface="expressive"
                 label="Default reminder timing"
                 value={newLeadTime}
-                onValueChange={setNewLeadTime}
-                options={LEAD_TIME_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
-              />
+                onChange={(event) => setNewLeadTime(event.detail.value ?? 'at_time')}
+              >
+                {LEAD_TIME_OPTIONS.map((option) => (
+                  <SelectOption key={option.value} value={option.value}>{option.label}</SelectOption>
+                ))}
+              </Select>
               <fieldset className="grid gap-2 border-0 p-0">
                 <legend className="m3-type-label-large text-on-surface">Default notification channels</legend>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1">
                   {CHANNELS.map((channel) => (
-                    <CustomCheckbox
+                    <Checkbox
                       key={channel}
                       checked={newChannels.includes(channel)}
-                      label={channel.replace('_', ' ').replace(/^./, (letter) => letter.toUpperCase())}
-                      onChange={(checked) => setNewChannels((current) => checked
-                        ? [...current, channel]
-                        : current.filter((value) => value !== channel))}
-                    />
+                      ariaLabel={channel.replace('_', ' ').replace(/^./, (letter) => letter.toUpperCase())}
+                      onChange={(event) => {
+                        const checked = event.detail.checked
+                        setNewChannels((current) => checked
+                          ? [...current, channel]
+                          : current.filter((value) => value !== channel))
+                      }}
+                    >
+                      {channel.replace('_', ' ').replace(/^./, (letter) => letter.toUpperCase())}
+                    </Checkbox>
                   ))}
                 </div>
               </fieldset>
-              <M3TextField
-                as="textarea"
+              <TextField
+                className="w-full"
+                variant="outlined"
+                type="multiline"
                 id="template-notes"
                 label="Default notes"
                 value={newNotes}
-                onChange={(e) => setNewNotes(e.target.value)}
-                rows={2}
+                onInput={(e) => setNewNotes(e.detail.value)}
               />
               {createError && <p className="m3-form-error" role="alert">{createError}</p>}
-              <div className="m3-dialog-actions">
-                <M3Button type="button" variant="text" onClick={() => setShowCreate(false)}>Cancel</M3Button>
-                <M3Button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create template'}</M3Button>
-              </div>
             </form>
-        </Modal>
+        </Dialog>
       )}
 
-      <Modal isOpen={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} title="Delete template?" descriptionId="template-delete-description">
-        <p id="template-delete-description" className="m3-dialog-description">Delete “{deleteTarget?.name}”? This only removes the template; reminders already created from it stay in your account.</p>
-        <div className="m3-dialog-actions">
-          <M3Button type="button" variant="text" onClick={() => setDeleteTarget(null)}>Cancel</M3Button>
-          <M3Button type="button" variant="danger" disabled={busy || !deleteTarget} onClick={() => deleteTarget && deleteTemplate(deleteTarget.id)}>{busy ? 'Deleting…' : 'Delete template'}</M3Button>
-        </div>
-      </Modal>
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        headline="Delete template?"
+        size="medium"
+        closeButton
+        actions={(
+          <>
+          <Button type="button" variant="text" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+          <Button type="button" variant="filled" className="bg-error text-on-error" disabled={busy || !deleteTarget} onClick={() => deleteTarget && deleteTemplate(deleteTarget.id)}>{busy ? 'Deleting…' : 'Delete template'}</Button>
+          </>
+        )}
+      >
+        <p>Delete “{deleteTarget?.name}”? This only removes the template; reminders already created from it stay in your account.</p>
+      </Dialog>
     </AppShell>
   )
 }

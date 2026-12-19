@@ -2,6 +2,8 @@
 
 Baseline: 2026-12-04, branch `preview`, commit `d3530cc`. Active implementation is on `feat/web-material3-expressive-rewrite`; this is a source review, not a completion claim.
 
+> **Current direction (2026-12-18):** the user's decision is to use md3.io `material/react` for every component it provides. The custom-foundation decision and selective-adoption wording in the historical review below are superseded. Current source of truth: `DESIGN_SYSTEM.md` and `MD3-GOAL.local.md`.
+
 ## State
 Preview restyles 23 App Router pages and adds local Appearance controls. This continuation adds centralized tokens, expressive theme generation, symbol/shape utilities, state layers, adaptive container queries, and fixes several interaction semantics. Most auth/reminder paths remain untested. The app is **not verified as full Material 3 Expressive**; source and build checks do not prove route behavior, color contrast, full component coverage, gesture spring physics or WCAG conformance.
 
@@ -22,7 +24,7 @@ Google's specification is authoritative. M3E covers component patterns, emphasiz
 
 Sources: [M3E](https://m3.material.io/get-started), [Lists](https://m3.material.io/components/lists/overview), [Typography](https://m3.material.io/styles/typography/overview), [Color](https://m3.material.io/styles/color/the-color-system), [Motion](https://m3.material.io/styles/motion/overview/how-it-works), [Canonical layouts](https://m3.material.io/foundations/layout/canonical-examples/overview).
 
-## Component foundation review and decision
+## Historical component foundation review (superseded 2026-12-18)
 `material` from md3.io was first evaluated at 3.16.19 and had reached stable 3.17.1 at the 2026-12-05 review; the current worktree was rechecked at 3.17.4 on 2026-12-11. It was the strongest maintained React/Next candidate reviewed (React 18/19, SSR, 37 components per its current catalog, MIT), but not every guideline option is covered. Its official SSR documentation records that pre-upgrade interactions can lose focus and clear passwords under declarative shadow DOM, and pre-script form submission can omit values. A temporary Next 16/React 19 POC built and posted a dummy form after hydration; no real auth/no-JS/pre-hydration flow was proven. Those caveats affect this app's auth/data entry, so native semantic controls and custom shared React/CSS patterns were selected. The pure shape geometry module is used without the component adapters.
 
 ### Foundation decision refresh (2026-12-11)

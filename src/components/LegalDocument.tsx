@@ -1,5 +1,6 @@
-import { ArrowLeft } from '@/components/ui/MaterialIcons'
-import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
+import Link from 'next/link'
+import { Card } from 'material/react'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 
 type Section = { title: string; body: string[] }
 
@@ -7,8 +8,9 @@ export function LegalDocument({ title, updated, sections }: { title: string; upd
   return (
     <main className="m3-legal-page">
       <div className="m3-legal-content">
-        <M3ButtonLink href="/login" variant="text" leadingIcon={<ArrowLeft size={18} />}>RemindME</M3ButtonLink>
-        <article className="rm-surface-elevated m3-legal-document">
+        <Link href="/login" className="inline-flex items-center gap-2 text-primary hover:underline"><MaterialSymbol name="arrow_back" size={18} ariaHidden />RemindME</Link>
+        <Card variant="elevated" fullWidth className="m3-legal-document">
+          <article className="m3-legal-document-content -m-4 p-[clamp(1.25rem,5vw,2.5rem)]">
           <p className="m3-eyebrow m3-type-label-large-emphasized">RemindME · draft for review</p>
           <h1 className="m3-page-title">{title}</h1>
           <p className="m3-legal-updated">Last updated {updated}</p>
@@ -22,7 +24,8 @@ export function LegalDocument({ title, updated, sections }: { title: string; upd
               </section>
             ))}
           </div>
-        </article>
+          </article>
+        </Card>
       </div>
     </main>
   )

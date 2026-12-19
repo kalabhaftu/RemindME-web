@@ -74,3 +74,8 @@ Current automated results and served-build identity are recorded in `docs/web-ui
 ### Local authenticated compact layout audit — 2026-12-11
 
 At 320px, people/task/subscription/custom-holiday create routes, Settings, Appearance, and existing person/subscription/task edit routes rendered without horizontal overflow or browser console warnings/errors. Appearance Theme Mode labels were centered in four equally sized choices. Forms were not submitted and preferences were not changed. This establishes layout only; persistence, route-specific keyboard/date-picker behavior, screen-reader output, and additional widths remain unverified.
+# Route Interaction and Evidence Matrix
+
+## Current migration status — 2026-12-18
+
+The source component foundation is now md3.io `material/react` 3.19.0. Historical check results below are tied to the package/source revision noted there and do not verify this latest route-wide component migration. In particular, current authenticated CRUD, picker/menu interactions, accessibility tree, and cross-browser behavior still require scoped runtime review. The user will perform the visual review in the existing `localhost:3020` preview. No new test server or production-data mutation is part of that review.

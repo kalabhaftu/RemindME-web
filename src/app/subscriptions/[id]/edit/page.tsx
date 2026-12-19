@@ -1,14 +1,10 @@
 'use client'
 
-import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
-
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { M3BackLink } from '@/components/ui/M3BackLink'
-import { M3DateField } from '@/components/ui/M3DateField'
-import { M3TextField } from '@/components/ui/M3TextField'
-import { M3Button } from '@/components/ui/Button'
-import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
+import { Button, Datepicker, LoadingIndicator, Select, SelectOption, TextField } from 'material/react'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 import { getReminder, updateReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { BrandPicker } from '@/components/subscriptions/BrandPicker'
@@ -110,7 +106,7 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
       <AppShell title="Edit Subscription">
         <div className="flex justify-center py-20" role="status" aria-live="polite">
           <span className="sr-only">Loading subscription details</span>
-          <M3WavyProgressIndicator label="Loading subscription details" />
+          <LoadingIndicator size={32} ariaLabel="Loading subscription details" />
         </div>
       </AppShell>
     )
@@ -119,7 +115,10 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
   return (
     <AppShell title="Edit Subscription">
       <div className="mx-auto w-full max-w-3xl">
-        <M3BackLink href="/subscriptions" className="mb-8">Back</M3BackLink>
+        <Link href="/subscriptions" className="mb-8 inline-flex min-h-12 items-center gap-2 text-primary hover:underline">
+          <MaterialSymbol name="arrow_back" size={20} ariaHidden />
+          Back
+        </Link>
 
         <h1 className="m3-page-title mb-8">Edit {item.name}</h1>
 
@@ -128,7 +127,7 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
 
           <section className="grid gap-4">
             <div>
-              <M3TextField id="subscription-name" label="Name" required value={name} onChange={e => { setName(e.target.value); setLogoUrl(''); setLogoDomain(''); setLogoPreviewUrl('') }} />
+              <TextField className="w-full" variant="outlined" id="subscription-name" label="Name" required value={name} onInput={e => { setName(e.detail.value); setLogoUrl(''); setLogoDomain(''); setLogoPreviewUrl('') }} />
               <BrandPicker
                 name={name}
                 logoUrl={logoUrl}
@@ -142,74 +141,84 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
               />
             </div>
             <div>
-              <M3DateField
+              <Datepicker
+                className="w-full"
+                variant="docked"
                 id="subscription-renewal"
                 label="Renewal date"
                 required
                 value={renewalDate}
-                onChange={setRenewalDate}
+                onChange={event => setRenewalDate(event.detail.value)}
               />
             </div>
             <div className="m3-subscription-billing-grid">
               <div>
-                <M3TextField id="subscription-amount" label="Amount" type="number" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)} />
+                <TextField className="w-full" variant="outlined" id="subscription-amount" label="Amount" type="number" value={billingAmount} onInput={e => setBillingAmount(e.detail.value)} />
               </div>
               <div>
-                <M3MenuSelectField
+                <Select
                   id="subscription-currency"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
                   label="Currency"
                   value={billingCurrency}
-                  onValueChange={setBillingCurrency}
-                  options={[
-                    { value: 'USD', label: 'USD' },
-                    { value: 'EUR', label: 'EUR' },
-                    { value: 'GBP', label: 'GBP' },
-                  ]}
-                />
+                  onChange={e => setBillingCurrency(e.detail.value ?? 'USD')}
+                >
+                  <SelectOption value="USD">USD</SelectOption>
+                  <SelectOption value="EUR">EUR</SelectOption>
+                  <SelectOption value="GBP">GBP</SelectOption>
+                </Select>
               </div>
               <div className="m3-subscription-cycle">
-                <M3MenuSelectField
+                <Select
                   id="subscription-cycle"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
                   label="Cycle"
                   value={cycle}
-                  onValueChange={value => setCycle(value as typeof cycle)}
-                  options={[
-                    { value: 'weekly', label: 'Weekly' },
-                    { value: 'monthly', label: 'Monthly' },
-                    { value: 'yearly', label: 'Yearly' },
-                  ]}
-                />
+                  onChange={e => setCycle((e.detail.value ?? 'monthly') as typeof cycle)}
+                >
+                  <SelectOption value="weekly">Weekly</SelectOption>
+                  <SelectOption value="monthly">Monthly</SelectOption>
+                  <SelectOption value="yearly">Yearly</SelectOption>
+                </Select>
               </div>
             </div>
             <div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <M3MenuSelectField
+                <Select
                   id="subscription-ends"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
                   label="Repeat for"
                   value={ends}
-                  onValueChange={value => setEnds(value as typeof ends)}
-                  options={[
-                    { value: 'never', label: 'Forever' },
-                    { value: 'after_occurrences', label: 'Number of renewals' },
-                    { value: 'on_date', label: 'Until date' },
-                  ]}
-                />
+                  onChange={e => setEnds((e.detail.value ?? 'never') as typeof ends)}
+                >
+                  <SelectOption value="never">Forever</SelectOption>
+                  <SelectOption value="after_occurrences">Number of renewals</SelectOption>
+                  <SelectOption value="on_date">Until date</SelectOption>
+                </Select>
                 {ends === 'after_occurrences' && (
-                  <M3TextField id="subscription-repeat-count" label="Number of renewals" type="number" min="1" required value={endsValue} onChange={e => setEndsValue(e.target.value)} placeholder="Number of renewals" />
+                  <TextField className="w-full" variant="outlined" id="subscription-repeat-count" label="Number of renewals" type="number" required value={endsValue} onInput={e => setEndsValue(e.detail.value)} placeholder="Number of renewals" />
                 )}
                 {ends === 'on_date' && (
-                  <M3DateField
+                  <Datepicker
+                    className="w-full"
+                    variant="docked"
                     id="subscription-ends-date"
                     label="Subscription end date"
                     required
                     value={endsValue}
-                    onChange={setEndsValue}
+                    onChange={event => setEndsValue(event.detail.value)}
                   />
                 )}
               </div>
             </div>
             <div>
-              <M3TextField as="textarea" id="subscription-notes" label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={2} />
+              <TextField className="w-full" variant="outlined" type="multiline" id="subscription-notes" label="Notes" value={notes} onInput={e => setNotes(e.detail.value)} />
             </div>
           </section>
 
@@ -218,10 +227,9 @@ export default function EditSubscriptionPage({ params }: { params: Promise<{ id:
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <M3Button type="submit" disabled={loading}
-            className="m3-button w-full">
+          <Button type="submit" loading={loading} disabled={loading} variant="filled">
             {loading ? 'Saving...' : 'Save Changes'}
-          </M3Button>
+          </Button>
         </form>
       </div>
     </AppShell>

@@ -1,18 +1,16 @@
 'use client'
 
-import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
 
 import { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { M3BackLink } from '@/components/ui/M3BackLink'
+import { Button, Card, LoadingIndicator, Select, SelectOption, Snackbar, TextField } from 'material/react'
+import type { TextFieldElement } from 'material/elements'
+import styles from './page.module.css'
 import { getReminder, updateReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { M3DateTimeField } from '@/components/ui/M3DateTimeField'
-import { M3TextField } from '@/components/ui/M3TextField'
-import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
-import { M3Button } from '@/components/ui/Button'
 import { M3AvatarPicker } from '@/components/ui/M3AvatarPicker'
-import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
 import { NotificationPrefsForm, prefsMatrixToPayload, PrefsMatrix } from '@/components/forms/NotificationPrefs'
 import { prefsFromItem } from '@/lib/prefs-utils'
 import { RELATIONSHIP_LABELS, GENDER_OPTIONS } from '@/lib/constants'
@@ -27,9 +25,9 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
   const [prefsMatrix, setPrefsMatrix] = useState<PrefsMatrix | null>(null)
   const [name, setName] = useState('')
   const [birthdate, setBirthdate] = useState('')
-  const nameInputRef = useRef<HTMLInputElement>(null)
+  const nameInputRef = useRef<TextFieldElement>(null)
   const birthdateFieldRef = useRef<HTMLFieldSetElement>(null)
-  const customRelationshipInputRef = useRef<HTMLInputElement>(null)
+  const customRelationshipInputRef = useRef<TextFieldElement>(null)
   const [gender, setGender] = useState('male')
   const [relationship, setRelationship] = useState('friend')
   const [customRelationship, setCustomRelationship] = useState('')
@@ -95,7 +93,8 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
       : pendingFocus.field === 'birthdate'
         ? birthdateFieldRef.current
         : customRelationshipInputRef.current
-    target?.focus()
+    if (target instanceof HTMLFieldSetElement) target.focus()
+    else target?.shadowRoot?.querySelector('input')?.focus()
   }, [pendingFocus])
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -139,18 +138,20 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
   if (loadError) {
     return (
       <AppShell title="Edit Person">
-        <section className="m3-card mx-auto grid w-full max-w-3xl justify-items-start gap-4 p-5" aria-labelledby="person-load-error-title">
-          <h1 id="person-load-error-title" className="m3-section-heading">Couldn&apos;t load this person</h1>
-          <p className="m3-system-state-description" role="alert">{loadError}</p>
-          <div className="flex flex-wrap gap-3">
-            {loadRequiresSignIn ? (
-              <M3ButtonLink href={`/login?next=${encodeURIComponent(personEditPath)}`} variant="tonal">Sign in</M3ButtonLink>
-            ) : (
-              <M3Button variant="tonal" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Try again</M3Button>
-            )}
-            <M3BackLink href="/people">Back to People</M3BackLink>
-          </div>
-        </section>
+        <Card variant="outlined" className="mx-auto w-full max-w-[600px]">
+          <section className="grid justify-items-start gap-4 p-5" aria-labelledby="person-load-error-title">
+            <h1 id="person-load-error-title" className="m3-section-heading">Couldn&apos;t load this person</h1>
+            <p className="m3-system-state-description" role="alert">{loadError}</p>
+            <div className="flex flex-wrap gap-3">
+              {loadRequiresSignIn ? (
+                <Link href={`/login?next=${encodeURIComponent(personEditPath)}`}>Sign in</Link>
+              ) : (
+                <Button variant="tonal" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Try again</Button>
+              )}
+              <Link href="/people">Back to People</Link>
+            </div>
+          </section>
+        </Card>
       </AppShell>
     )
   }
@@ -159,8 +160,7 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
     return (
       <AppShell title="Edit Person">
         <div className="flex justify-center py-20" role="status" aria-live="polite">
-          <span className="sr-only">Loading person details</span>
-          <M3WavyProgressIndicator label="Loading person details" />
+          <LoadingIndicator ariaLabel="Loading person details" />
         </div>
       </AppShell>
     )
@@ -168,79 +168,78 @@ export default function EditPersonPage({ params }: { params: Promise<{ id: strin
 
   return (
     <AppShell title="Edit Person">
-      <div className="mx-auto w-full max-w-3xl">
-        <M3BackLink href={`/people/${item.id}`} className="mb-8">Back</M3BackLink>
+      <div className="mx-auto w-full max-w-[600px]">
+        <Link href={`/people/${item.id}`} className="mb-4">Back</Link>
 
-        <h1 className="m3-page-title mb-8">Edit {item.name}</h1>
+        <h1 className="sr-only">Edit Person</h1>
+        <Snackbar message={error} dismissible open={Boolean(error)} onClose={() => setError('')} />
 
         <form noValidate onSubmit={handleSubmit} className="space-y-6">
-          {error && <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>}
 
           <section className="grid gap-4">
             <M3AvatarPicker value={avatarUrl} onChange={setAvatarUrl} onError={setError} />
 
             <div>
-              <M3TextField id="person-name" label="Full name" inputRef={nameInputRef} required value={name} error={nameFieldError || undefined}
-                onChange={e => { setName(e.target.value); if (e.target.value.trim()) setNameFieldError('') }} />
+              <TextField variant="outlined" className="block w-full" id="person-name" label="Full name" ref={nameInputRef} required value={name} error={Boolean(nameFieldError)} supportingText={nameFieldError || undefined}
+                onInput={({ detail: { value } }) => { setName(value); if (value.trim()) setNameFieldError('') }} />
             </div>
             <M3DateTimeField id="person-birthdate" label="Birthdate and time" focusRef={birthdateFieldRef} dateVariant="modal" required value={birthdate} error={birthdateFieldError || undefined}
               onChange={value => { setBirthdate(value); if (isCompleteLocalDateTime(value)) setBirthdateFieldError('') }} />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid gap-4">
               <div>
-                <M3MenuSelectField
+                <Select variant="outlined"
                   id="person-gender"
                   label="Gender"
                   value={gender}
-                  onValueChange={setGender}
-                  options={GENDER_OPTIONS.map(({ value, label }) => ({ value, label }))}
-                />
+                  onChange={event => setGender(event.detail.value ?? '')}
+                  > {GENDER_OPTIONS.map(({ value, label }) => <SelectOption key={value} value={value}>{label}</SelectOption>)} </Select>
               </div>
               <div>
-                <M3MenuSelectField
+                <Select variant="outlined"
                   id="person-relationship"
                   label="Relationship"
                   value={relationship}
-                  onValueChange={value => {
+                  onChange={event => {
+                    const value = event.detail.value ?? ''
                     setRelationship(value)
                     if (value !== 'other') setCustomRelationshipFieldError('')
                   }}
-                  options={Object.entries(RELATIONSHIP_LABELS).map(([value, { label }]) => ({ value, label }))}
-                />
+                  > {Object.entries(RELATIONSHIP_LABELS).map(([value, { label }]) => <SelectOption key={value} value={value}>{label}</SelectOption>)} </Select>
               </div>
             </div>
 
             {relationship === 'other' && (
               <div>
-                <M3TextField
+                <TextField variant="outlined" className="block w-full"
                   id="person-custom-relationship"
                   label="Custom relationship"
                   type="text"
-                  inputRef={customRelationshipInputRef}
+                  ref={customRelationshipInputRef}
                   required
                   value={customRelationship}
-                  error={customRelationshipFieldError || undefined}
-                  onChange={e => {
-                    setCustomRelationship(e.target.value)
-                    if (e.target.value.trim()) setCustomRelationshipFieldError('')
+                  error={Boolean(customRelationshipFieldError)}
+                  supportingText={customRelationshipFieldError || undefined}
+                  onInput={({ detail: { value } }) => {
+                    setCustomRelationship(value)
+                    if (value.trim()) setCustomRelationshipFieldError('')
                   }}
                   placeholder="Relationship"
                 />
               </div>
             )}
             <div>
-              <M3TextField as="textarea" id="person-notes" label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={3} />
+              <TextField variant="outlined" className="block w-full" type="multiline" id="person-notes" label="Notes" value={notes} onInput={(event) => setNotes(event.detail.value)} />
             </div>
           </section>
 
           <section className="grid gap-4">
-            <h3 className="m3-type-title-medium-emphasized text-on-surface">Notification preferences</h3>
+            <h2 className="m3-type-title-medium-emphasized text-on-surface">Notification preferences</h2>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <M3Button type="submit" disabled={loading}
-            className="m3-button w-full">
-            {loading ? 'Saving...' : 'Save Changes'}
-          </M3Button>
+          <Button type="submit" size="m" disabled={loading} className={styles.save}>
+            {loading ? <><LoadingIndicator size={20} /> Saving...</> : 'Save Changes'}
+          </Button>
         </form>
       </div>
     </AppShell>

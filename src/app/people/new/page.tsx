@@ -2,15 +2,15 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { M3BackLink } from '@/components/ui/M3BackLink'
+import Link from 'next/link'
 import { createReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { M3DateTimeField } from '@/components/ui/M3DateTimeField'
-import { M3TextField } from '@/components/ui/M3TextField'
-import { M3Button } from '@/components/ui/Button'
 import { M3AvatarPicker } from '@/components/ui/M3AvatarPicker'
 import { NotificationPrefsForm, useDefaultPrefs, useEditableDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
-import { CustomSelect } from '@/components/forms/CustomSelect'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { Button, Card, LoadingIndicator, Select, SelectOption, TextField } from 'material/react'
+import type { TextFieldElement } from 'material/elements'
 import { RELATIONSHIP_LABELS, GENDER_OPTIONS } from '@/lib/constants'
 import { isCompleteLocalDateTime } from '@/lib/date-time-local'
 import { validatePersonForm } from '@/lib/people-form-validation'
@@ -31,9 +31,9 @@ function NewPersonForm() {
 
   const [name, setName] = useState(() => searchParams.get('name') ?? '')
   const [birthdate, setBirthdate] = useState('')
-  const nameInputRef = useRef<HTMLInputElement>(null)
+  const nameInputRef = useRef<TextFieldElement>(null)
   const birthdateFieldRef = useRef<HTMLFieldSetElement>(null)
-  const customRelationshipInputRef = useRef<HTMLInputElement>(null)
+  const customRelationshipInputRef = useRef<TextFieldElement>(null)
   const [gender, setGender] = useState('male')
   const [relationship, setRelationship] = useState('friend')
   const [customRelationship, setCustomRelationship] = useState('')
@@ -103,25 +103,27 @@ function NewPersonForm() {
   return (
     <AppShell title="Add Person">
       <div className="mx-auto w-full max-w-3xl">
-        <M3BackLink href="/people" className="mb-8">Back to People</M3BackLink>
+        <Link href="/people" className="mb-8 inline-flex min-h-12 items-center gap-2 text-primary hover:underline">
+          <MaterialSymbol name="arrow_back" size={20} ariaHidden />
+          Back to People
+        </Link>
 
-        <h1 className="m3-page-title mb-1">Add a person</h1>
-        <p className="m3-page-description">We&apos;ll track their age, zodiac sign, and days until their next birthday automatically.</p>
+        <h1 className="m3-page-title mb-6">Add a person</h1>
 
         <form noValidate onSubmit={handleSubmit} className="space-y-6">
           {error && (
             <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>
           )}
 
-          <section className="m3-card grid gap-5 p-5">
+          <Card variant="filled" className="grid gap-5 p-5">
             <h3 className="m3-type-title-medium text-on-surface">Basic info</h3>
 
             <M3AvatarPicker value={avatarUrl} onChange={setAvatarUrl} onError={setError} />
 
             <div>
-              <M3TextField id="person-name" label="Full name" inputRef={nameInputRef} required value={name} error={nameFieldError || undefined}
+              <TextField className="w-full" variant="outlined" id="person-name" label="Full name" ref={nameInputRef} required value={name} error={Boolean(nameFieldError)} supportingText={nameFieldError || undefined}
                 onInvalid={() => setNameFieldError('Enter a name.')}
-                onChange={e => { setName(e.target.value); if (e.target.value.trim()) setNameFieldError('') }} placeholder="Full name" />
+                onInput={e => { setName(e.detail.value); if (e.detail.value.trim()) setNameFieldError('') }} placeholder="Full name" />
             </div>
 
             <M3DateTimeField id="person-birthdate" label="Birthdate and time" focusRef={birthdateFieldRef} dateVariant="modal" required value={birthdate} error={birthdateFieldError || undefined}
@@ -129,41 +131,55 @@ function NewPersonForm() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <CustomSelect
+                <Select
                   id="person-gender"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
                   label="Gender"
                   value={gender}
-                  onChange={setGender}
-                  options={GENDER_OPTIONS.map(({ value, label }) => ({ value, label }))}
-                />
+                  onChange={event => setGender(event.detail.value ?? 'male')}
+                >
+                  {GENDER_OPTIONS.map(({ value, label }) => (
+                    <SelectOption key={value} value={value}>{label}</SelectOption>
+                  ))}
+                </Select>
               </div>
               <div>
-                <CustomSelect
+                <Select
                   id="person-relationship"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
                   label="Relationship"
                   value={relationship}
-                  onChange={value => {
+                  onChange={event => {
+                    const value = event.detail.value ?? 'friend'
                     setRelationship(value)
                     if (value !== 'other') setCustomRelationshipFieldError('')
                   }}
-                  options={Object.entries(RELATIONSHIP_LABELS).map(([value, { label }]) => ({ value, label }))}
-                />
+                >
+                  {Object.entries(RELATIONSHIP_LABELS).map(([value, { label }]) => (
+                    <SelectOption key={value} value={value}>{label}</SelectOption>
+                  ))}
+                </Select>
               </div>
             </div>
 
             {relationship === 'other' && (
               <div>
-                <M3TextField
+                <TextField className="w-full" variant="outlined"
                   id="person-custom-relationship"
                   label="Custom relationship"
                   type="text"
-                  inputRef={customRelationshipInputRef}
+                  ref={customRelationshipInputRef}
                   required
                   value={customRelationship}
-                  error={customRelationshipFieldError || undefined}
-                  onChange={e => {
-                    setCustomRelationship(e.target.value)
-                    if (e.target.value.trim()) setCustomRelationshipFieldError('')
+                  error={Boolean(customRelationshipFieldError)}
+                  supportingText={customRelationshipFieldError || undefined}
+                  onInput={e => {
+                    setCustomRelationship(e.detail.value)
+                    if (e.detail.value.trim()) setCustomRelationshipFieldError('')
                   }}
                   placeholder="Relationship"
                 />
@@ -171,9 +187,9 @@ function NewPersonForm() {
             )}
 
             <div>
-                <M3TextField as="textarea" id="person-notes" label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={3} placeholder="Gift ideas, preferences..." />
+                <TextField className="w-full" variant="outlined" type="multiline" id="person-notes" label="Notes" value={notes} onInput={e => setNotes(e.detail.value)} placeholder="Gift ideas, preferences..." />
             </div>
-          </section>
+          </Card>
 
           <section className="grid gap-4">
             <h3 className="m3-type-title-medium text-on-surface">Notification preferences</h3>
@@ -181,13 +197,14 @@ function NewPersonForm() {
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <M3Button
+          <Button
+            variant="filled"
             type="submit"
+            loading={loading}
             disabled={loading}
-            className="w-full"
           >
-            {loading ? 'Saving...' : 'Add Person'}
-          </M3Button>
+            {loading ? 'Saving…' : 'Add Person'}
+          </Button>
         </form>
       </div>
     </AppShell>
@@ -196,7 +213,7 @@ function NewPersonForm() {
 
 export default function NewPersonPage() {
   return (
-    <Suspense fallback={<AppShell title="Add Person"><div className="m3-loading-state" role="status">Loading form…</div></AppShell>}>
+    <Suspense fallback={<AppShell title="Add Person"><div className="m3-loading-state" role="status"><LoadingIndicator ariaLabel="Loading person form" /><span>Loading form…</span></div></AppShell>}>
       <NewPersonForm />
     </Suspense>
   )

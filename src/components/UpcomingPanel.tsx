@@ -1,15 +1,15 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
+import { Card, Chip, Chips, IconButton, Tooltip } from 'material/react'
+import { symbolMarkup } from './dashboard-icons'
 import { useState } from 'react'
 import { ReminderOccurrence } from '@/utils/computed-fields'
 import { getEditHref } from '@/lib/edit-links'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
 import { snoozeReminder } from '@/app/actions/reminders'
-import { M3ButtonGroup, M3IconButton } from '@/components/ui/Button'
-import { M3IconButtonLink } from '@/components/ui/M3ButtonLink'
-import { M3List } from '@/components/ui/List'
 import { format, isToday, isTomorrow, differenceInDays } from 'date-fns'
-import { Circle, Edit2, CheckCircle2, BellRing } from '@/components/ui/MaterialIcons'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 
 interface UpcomingPanelProps {
   filter: '3d' | '7d' | 'month' | 'all'
@@ -69,6 +69,7 @@ function ItemDetails({ occurrence }: { occurrence: ReminderOccurrence }) {
 }
 
 export function UpcomingPanel({ filter, setFilter, now, occurrences, onMarkDone, onSnoozed }: UpcomingPanelProps) {
+  const router = useRouter()
   const [snoozing, setSnoozing] = useState<string | null>(null)
   const [snoozeError, setSnoozeError] = useState('')
 
@@ -88,29 +89,29 @@ export function UpcomingPanel({ filter, setFilter, now, occurrences, onMarkDone,
 
   return (
     <section className="grid gap-5" aria-label="Upcoming reminders">
-      <M3ButtonGroup
-        className="m3-upcoming-filter-group"
-        aria-label="Filter upcoming reminders"
-        value={filter}
-        options={FILTERS.map((option) => ({ value: option.key, label: option.label }))}
-        onChange={setFilter}
-      />
+      <Chips selection="single" selection-required label="Filter upcoming reminders" value={filter} onChange={(event) => {
+        const value = FILTERS.find(({ key }) => key === event.detail.value)
+        if (value) setFilter(value.key)
+      }}>
+        {FILTERS.map(({ key, label }) => <Chip key={key} value={key} label={label} variant="filter" />)}
+      </Chips>
 
       {snoozeError && <p role="alert" className="m3-form-error">{snoozeError}</p>}
 
       {occurrences.length === 0 ? (
-        <div className="m3-card m3-empty-state">
-          <Circle size={30} strokeWidth={1.7} aria-hidden="true" />
+        <Card variant="filled"><div className="m3-empty-state p-6">
+          <MaterialSymbol name="radio_button_unchecked" size={30} aria-hidden="true" />
           <h3 className="m3-type-title-large-emphasized">All caught up</h3>
           <p>No upcoming reminders for this period.</p>
-        </div>
+        </div></Card>
       ) : (
-        <M3List className="grid gap-3">
+        <ul className="grid gap-3">
           {occurrences.map((occurrence, index) => {
             const date = format(occurrence.date, 'yyyy-MM-dd')
             const snoozeKey = `${occurrence.item.id}-${date}`
             return (
-              <li key={`${occurrence.item.id}-${index}`} className="m3-card flex min-w-0 flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
+              <li key={`${occurrence.item.id}-${index}`}>
+              <Card variant="filled"><div className="flex min-w-0 flex-wrap items-center justify-between gap-4 p-4">
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex items-center gap-2">
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: occurrence.item.color_accent || 'var(--m3-primary)' }} aria-hidden="true" />
@@ -122,40 +123,42 @@ export function UpcomingPanel({ filter, setFilter, now, occurrences, onMarkDone,
 
                 <div className="flex shrink-0 items-center gap-1">
                   {occurrence.item.category === 'task' && occurrence.status !== 'completed-past' && (
-                    <M3IconButton
-                      onClick={() => onMarkDone(occurrence.item.id, date)}
-                      aria-label={`Mark ${occurrence.item.name} done`}
-                      title="Mark done"
-                    >
-                      <CheckCircle2 size={20} aria-hidden="true" />
-                    </M3IconButton>
+                    <>
+                      <IconButton
+                        id={`mark-done-${occurrence.item.id}-${index}`}
+                        onClick={() => onMarkDone(occurrence.item.id, date)}
+                        aria-label={`Mark ${occurrence.item.name} done`}
+                        icon={symbolMarkup("check_circle")} />
+                      <Tooltip for={`mark-done-${occurrence.item.id}-${index}`} text="Mark done" />
+                    </>
                   )}
                   {occurrence.status === 'completed-past' ? (
                     <span className="grid h-11 w-11 place-items-center text-primary" role="img" aria-label="Completed">
-                      <CheckCircle2 size={20} aria-hidden="true" />
+                      <MaterialSymbol name="check_circle" size={20} aria-hidden="true" />
                     </span>
                   ) : (
-                    <M3IconButton
-                      onClick={() => handleSnooze(occurrence.item.id, date)}
-                      disabled={snoozing === snoozeKey}
-                      aria-label={`Snooze ${occurrence.item.name} for one hour`}
-                      title="Snooze one hour"
-                    >
-                      <BellRing size={19} aria-hidden="true" />
-                    </M3IconButton>
+                    <>
+                      <IconButton
+                        id={`snooze-${occurrence.item.id}-${index}`}
+                        onClick={() => handleSnooze(occurrence.item.id, date)}
+                        disabled={snoozing === snoozeKey}
+                        aria-label={`Snooze ${occurrence.item.name} for one hour`}
+                        icon={symbolMarkup("snooze")} />
+                      <Tooltip for={`snooze-${occurrence.item.id}-${index}`} text="Snooze one hour" />
+                    </>
                   )}
-                  <M3IconButtonLink
-                    href={getEditHref(occurrence.item)}
+                  <IconButton
+                    id={`edit-reminder-${occurrence.item.id}-${index}`}
+                    onClick={() => router.push(getEditHref(occurrence.item))}
                     aria-label={`Edit ${occurrence.item.name}`}
-                    title="Edit reminder"
-                  >
-                    <Edit2 size={18} aria-hidden="true" />
-                  </M3IconButtonLink>
+                  icon={symbolMarkup("edit")} />
+                  <Tooltip for={`edit-reminder-${occurrence.item.id}-${index}`} text="Edit reminder" />
                 </div>
+              </div></Card>
               </li>
             )
           })}
-        </M3List>
+        </ul>
       )}
     </section>
   )

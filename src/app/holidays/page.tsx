@@ -1,18 +1,15 @@
 'use client'
 
-import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
-
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import { format, parseISO } from 'date-fns'
-import { Gift, Check, XCircle } from '@/components/ui/MaterialIcons'
 import { AppShell, AddButton } from '@/components/AppShell'
 import { createReminder, deleteReminder } from '@/app/actions/reminders'
 import { useRouter } from 'next/navigation'
-import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
-import { M3Button, M3IconButton } from '@/components/ui/Button'
-import { M3SelectableCardButton } from '@/components/ui/List'
-import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
+import { Button, Card, IconButton, LoadingIndicator, Select, SelectOption } from 'material/react'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { symbolMarkup } from '@/components/dashboard-icons'
+import Link from 'next/link'
 
 type NagerHoliday = {
   date: string
@@ -52,7 +49,7 @@ function holidayKey(h: NagerHoliday) {
 export default function HolidaysPage() {
   const router = useRouter()
   const [countries, setCountries] = useState<Country[]>([])
-  const [country, setCountry] = useState('US')
+  const [country, setCountry] = useState('ET')
   const [holidays, setHolidays] = useState<NagerHoliday[]>([])
   const [subscribed, setSubscribed] = useState<SubscribedHoliday[]>([])
   const [loadingSubscribed, setLoadingSubscribed] = useState(true)
@@ -184,17 +181,18 @@ export default function HolidaysPage() {
     <AppShell title="Holidays" action={<AddButton href="/holidays/new" label="Custom" />}>
       <div className="m3-page-stack">
         <header>
-          <h1 className="m3-page-title">Holidays</h1>
-          <p className="m3-page-description">Choose public holidays to add them to your reminders, or create a custom event.</p>
+          <h1 className="sr-only">Holidays</h1>
         </header>
 
       {loadingSubscribed ? (
-        <div className="m3-loading-state" role="status">Loading saved holiday reminders…</div>
+        <div className="m3-loading-state" role="status"><LoadingIndicator ariaLabel="Loading saved holiday reminders" /><span>Loading saved holiday reminders…</span></div>
       ) : subscribedError ? (
-        <section className="m3-card m3-empty-state" role="alert">
-          <p>{subscribedError}</p>
-          <M3Button type="button" variant="outlined" onClick={() => void loadSubscribed()}>Try again</M3Button>
-        </section>
+        <Card variant="filled" fullWidth>
+          <section className="m3-empty-state -m-4" role="alert">
+            <p>{subscribedError}</p>
+            <Button type="button" variant="outlined" onClick={() => void loadSubscribed()}>Try again</Button>
+          </section>
+        </Card>
       ) : subscribed.length > 0 && (
         <section className="grid gap-3" aria-labelledby="active-holidays-heading">
           <h2 id="active-holidays-heading" className="m3-section-title">
@@ -203,25 +201,24 @@ export default function HolidaysPage() {
           <div className="flex flex-wrap gap-2">
             {subscribed.map(s => (
               <div key={s.id} className="inline-flex max-w-full flex-wrap items-center gap-1">
-                <span className="m3-type-label-large m3-chip inline-flex max-w-full items-center gap-2 rounded-full bg-primary-container px-3 py-2 text-on-primary-container">
-                  <Gift size={15} aria-hidden="true" />
+                <span className="m3-type-body-medium-emphasized inline-flex max-w-full items-center gap-2 text-primary">
+                  <MaterialSymbol name="featured_seasonal_and_gifts" size={15} ariaHidden />
                   <span className="truncate">{s.name}</span>
-                  <span className="m3-type-label-medium shrink-0 opacity-80">
+                  <span className="m3-type-body-small shrink-0 text-on-surface-variant">
                     {format(parseISO(s.holiday_date), 'MMM d')}
                   </span>
                 </span>
-                <M3ButtonLink
+                <Link
                   href={`/holidays/${s.id}/edit`}
                   aria-label={`Edit ${s.name} holiday reminder`}
-                  variant="text"
-                  size="xs"
-                  className="shrink-0"
+                  className="shrink-0 underline"
                 >
                   Edit
-                </M3ButtonLink>
-                <M3IconButton
-                  aria-label={`Remove ${s.name} holiday reminder`}
+                </Link>
+                <IconButton
+                  ariaLabel={`Remove ${s.name} holiday reminder`}
                   size="xs"
+                  icon={symbolMarkup('cancel', 17)}
                   onClick={async () => {
                     setToggling(s.holiday_key)
                     setActionError('')
@@ -235,63 +232,80 @@ export default function HolidaysPage() {
                   }}
                   disabled={toggling === s.holiday_key}
                   className="shrink-0"
-                >
-                  <XCircle size={17} aria-hidden="true" />
-                </M3IconButton>
+                />
               </div>
             ))}
           </div>
         </section>
       )}
 
-      <M3MenuSelectField
+      <Select
         id="holiday-country"
         label="Country"
         className="w-full max-w-sm"
+        variant="outlined"
+        popupSurface="expressive"
         value={country}
-        onValueChange={setCountry}
-        options={countries.map(country => ({ value: country.countryCode, label: country.name }))}
-      />
+        onChange={event => setCountry(event.detail.value ?? 'ET')}
+      >
+        {countries.map(c => (
+          <SelectOption key={c.countryCode} value={c.countryCode}>{c.name}</SelectOption>
+        ))}
+      </Select>
 
       {actionError && <p className="m3-form-error" role="alert">{actionError}</p>}
 
       {loadingHolidays ? (
         <div className="m3-loading-state" role="status" aria-live="polite">
-          <M3WavyProgressIndicator label="Loading holidays" />
+          <LoadingIndicator ariaLabel="Loading holidays" />
           <span>Loading holidays…</span>
         </div>
       ) : holidayError ? (
-        <section className="m3-card m3-empty-state" role="alert">
-          <p>{holidayError}</p>
-          <M3Button type="button" variant="outlined" onClick={() => country && loadHolidays(country)}>Try again</M3Button>
-        </section>
+        <Card variant="filled" fullWidth>
+          <section className="m3-empty-state -m-4" role="alert">
+            <p>{holidayError}</p>
+            <Button type="button" variant="outlined" onClick={() => country && loadHolidays(country)}>Try again</Button>
+          </section>
+        </Card>
       ) : (
         <div className="grid gap-2">
           {Array.from(new Map(holidays.map(h => [holidayKey(h), h])).values()).map(h => {
             const key = holidayKey(h)
             const active = subscribedKeys.has(key)
             return (
-              <M3SelectableCardButton
-                key={key}
+              <Button
+                type="button"
+                size="m"
+                shape="square"
+                toggle
                 selected={active}
+                key={key}
+                variant={active ? 'tonal' : 'outlined'}
+                ariaLabel={`${h.localName || h.name} reminder`}
+                data-selected={active ? 'true' : 'false'}
                 onClick={() => toggleHoliday(h)}
                 disabled={toggling === key}
-                aria-label={`${h.localName || h.name} reminder`}
-                className="flex w-full items-center justify-between gap-4 p-4 transition-colors"
+                className="m3-holiday-card"
               >
-                <span className="min-w-0">
-                  <span className="m3-selectable-card-title m3-type-title-medium-emphasized block truncate">{h.localName || h.name}</span>
-                  <span className="m3-selectable-card-supporting m3-type-body-medium mt-1 block">
-                    {format(parseISO(h.date), 'EEEE, MMMM d, yyyy')}
+                <div className="m3-holiday-card-content">
+                  <span className="min-w-0">
+                    <span className="m3-type-title-medium-emphasized block truncate">{h.localName || h.name}</span>
+                    <span className="m3-type-body-medium mt-1 block text-on-surface-variant">
+                      {format(parseISO(h.date), 'EEEE, MMMM d, yyyy')}
+                    </span>
                   </span>
-                </span>
-                <span className="m3-selectable-card-check grid h-8 w-8 shrink-0 place-items-center rounded-full" aria-hidden="true">
-                  <Check size={17} />
-                </span>
-              </M3SelectableCardButton>
+                  <span className="m3-selectable-card-check grid h-8 w-8 shrink-0 place-items-center rounded-full" aria-hidden="true">
+                    {active && <MaterialSymbol name="check" size={17} ariaHidden />}
+                  </span>
+                </div>
+              </Button>
             )
           })}
-          {holidays.length === 0 && <div className="m3-card"><p className="p-5 text-on-surface-variant">No public holidays found for this country and year.</p></div>}
+          {holidays.length === 0 && (
+            <Card variant="filled" fullWidth>
+              <p className="-m-4 p-5 text-on-surface-variant">No public holidays found for this country and year.</p>
+            </Card>
+          )}
         </div>
       )}
       </div>

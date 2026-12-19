@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import Script from "next/script";
 import "@fontsource-variable/material-symbols-rounded";
+import "material/styles";
 import "./globals.css";
 import { AppearanceProvider } from "@/components/theme/AppearanceProvider";
 import { RouteFocusManager } from "@/components/RouteFocusManager";

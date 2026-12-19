@@ -98,7 +98,7 @@ function applyAppearance(preferences: AppearancePreferences, systemDark: boolean
   root.dataset.motion = preferences.motion
   root.dataset.navigation = preferences.navigation
 
-  const themeTokens = createMaterialTheme(preferences.seed, isDark, preferences.contrast, isAmoled)
+  const themeTokens = createMaterialTheme(preferences.seed, isDark, preferences.contrast, isAmoled, preferences.variant)
   Object.entries(themeTokens).forEach(([name, value]) => root.style.setProperty(name, value))
   return themeTokens
 }

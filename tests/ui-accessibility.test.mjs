@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "node:test";
@@ -9,12 +9,9 @@ import { M3TextField } from "../src/components/ui/M3TextField.tsx";
 import { M3AvatarPicker } from "../src/components/ui/M3AvatarPicker.tsx";
 import { shouldShowBottomNavigation } from "../src/lib/navigation.ts";
 import { M3BackLink } from "../src/components/ui/M3BackLink.tsx";
-import { M3ButtonLink, M3IconButtonLink } from "../src/components/ui/M3ButtonLink.tsx";
 import { RouteLoadError } from "../src/components/ui/RouteLoadError.tsx";
 import { M3Snackbar } from "../src/components/ui/M3Snackbar.tsx";
-import { M3Toolbar } from "../src/components/ui/Toolbar.tsx";
-import { M3Tabs } from "../src/components/ui/Tabs.tsx";
-import { M3ListItemButton, M3SelectableCardButton } from "../src/components/ui/List.tsx";
+import { M3ListItemButton } from "../src/components/ui/List.tsx";
 import { M3MasterDetail } from "../src/components/ui/M3MasterDetail.tsx";
 import { M3IconChoiceGroup } from "../src/components/ui/M3IconChoiceGroup.tsx";
 import { CustomCheckbox } from "../src/components/forms/CustomCheckbox.tsx";
@@ -23,15 +20,11 @@ import { validatePersonForm } from "../src/lib/people-form-validation.ts";
 import { getAuthenticatedLoginRedirectUrl, getLoginRedirectUrl, getSafeInternalRedirectPath } from "../src/lib/auth-redirect.ts";
 import { GENDER_LABELS, RELATIONSHIP_LABELS, ZODIAC_META } from "../src/lib/constants.ts";
 
-const splitButtonCss = readFileSync(new URL("../src/components/ui/SplitButton.module.css", import.meta.url), "utf8");
 const splitButtonSource = readFileSync(new URL("../src/components/ui/SplitButton.tsx", import.meta.url), "utf8");
 const appearanceCss = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
 const buttonSource = readFileSync(new URL("../src/components/ui/Button.tsx", import.meta.url), "utf8");
-const tabsSource = readFileSync(new URL("../src/components/ui/Tabs.tsx", import.meta.url), "utf8");
 const calendarCss = appearanceCss;
-const fabMenuSource = readFileSync(new URL("../src/components/ui/M3FabMenu.tsx", import.meta.url), "utf8");
-const fabMenuCss = readFileSync(new URL("../src/components/ui/M3FabMenu.module.css", import.meta.url), "utf8");
-const appShellSource = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
+const appShellSource = readFileSync(new URL("../src/components/MaterialShell.tsx", import.meta.url), "utf8");
 const navigationSource = readFileSync(new URL("../src/lib/navigation.ts", import.meta.url), "utf8");
 const routeFocusSource = readFileSync(new URL("../src/components/RouteFocusManager.tsx", import.meta.url), "utf8");
 const appErrorSource = readFileSync(new URL("../src/app/error.tsx", import.meta.url), "utf8");
@@ -47,7 +40,6 @@ const personEditSource = readFileSync(new URL("../src/app/people/[id]/edit/page.
 const subscriptionEditSource = readFileSync(new URL("../src/app/subscriptions/[id]/edit/page.tsx", import.meta.url), "utf8");
 const reminderActionsSource = readFileSync(new URL("../src/app/actions/reminders.ts", import.meta.url), "utf8");
 const settingsSource = readFileSync(new URL("../src/app/settings/page.tsx", import.meta.url), "utf8");
-const disclosureSource = readFileSync(new URL("../src/components/ui/M3Disclosure.tsx", import.meta.url), "utf8");
 const templatesSource = readFileSync(new URL("../src/app/templates/page.tsx", import.meta.url), "utf8");
 const notificationsSource = readFileSync(new URL("../src/app/notifications/NotificationsClient.tsx", import.meta.url), "utf8");
 const masterDetailSource = readFileSync(new URL("../src/components/ui/M3MasterDetail.tsx", import.meta.url), "utf8");
@@ -55,7 +47,6 @@ const newHolidaySource = readFileSync(new URL("../src/app/holidays/new/page.tsx"
 const personCreateSource = readFileSync(new URL("../src/app/people/new/page.tsx", import.meta.url), "utf8");
 const subscriptionCreateSource = readFileSync(new URL("../src/app/subscriptions/new/page.tsx", import.meta.url), "utf8");
 const taskCreateSource = readFileSync(new URL("../src/app/tasks/new/page.tsx", import.meta.url), "utf8");
-const appBarSource = readFileSync(new URL("../src/components/ui/M3AppBar.tsx", import.meta.url), "utf8");
 const firebaseClientSource = readFileSync(new URL("../src/lib/firebase-client.ts", import.meta.url), "utf8");
 const holidaysSource = readFileSync(new URL("../src/app/holidays/page.tsx", import.meta.url), "utf8");
 const dateTimeRoutePaths = [
@@ -66,6 +57,11 @@ const dateTimeRoutePaths = [
 ];
 const dateTimeRouteSources = dateTimeRoutePaths.map((path) => readFileSync(new URL(path, import.meta.url), "utf8"));
 
+test("Material Select menus receive an opaque theme surface token", () => {
+  assert.match(appearanceCss, /--mtrl-sys-color-surface-container:\s*var\(--m3-surface-container\)/);
+  assert.match(appearanceCss, /--mtrl-sys-color-surface-container-low:\s*var\(--m3-surface-container-low\)/);
+});
+
 test("people metadata uses semantic symbols and leaves color to the theme", () => {
   assert.ok(Object.values(RELATIONSHIP_LABELS).every(({ icon }) => typeof icon === "string" && icon.length > 0));
   assert.ok(Object.values(RELATIONSHIP_LABELS).every((value) => !("emoji" in value)));
@@ -75,54 +71,38 @@ test("people metadata uses semantic symbols and leaves color to the theme", () =
 
 test("custom appearance seed keeps the visible label in the input name", () => {
   const page = readFileSync(new URL("../src/app/settings/appearance/page.tsx", import.meta.url), "utf8");
-  const colorPickerRow = page.match(/<label className="m3-color-picker-row" htmlFor="custom-seed-color">([\s\S]*?)<\/label>/)?.[1] ?? "";
+  const colorPickerRow = page.match(/<label className=\{styles\.colorPicker\} htmlFor="custom-seed-color">([\s\S]*?)<\/label>/)?.[1] ?? "";
   const customColorInput = colorPickerRow.match(/<input[\s\S]*?\/>/)?.[0] ?? "";
 
-  assert.match(page, /<label className="m3-color-picker-row" htmlFor="custom-seed-color">/);
+  assert.match(page, /<label className=\{styles\.colorPicker\} htmlFor="custom-seed-color">/);
   assert.match(customColorInput, /type="color"/);
   assert.doesNotMatch(customColorInput, /aria-label=/);
 });
 
-test("calendar setup disclosures use native expandable summaries with shared M3 styling", () => {
-  assert.match(settingsSource, /<M3Disclosure summary="Google Calendar setup">/);
-  assert.match(settingsSource, /<M3Disclosure summary="Outlook Calendar setup">/);
-  assert.match(disclosureSource, /<details \{\.\.\.props\} ref=\{elementRef\} className=\{cn\('m3-disclosure', className\)\}>/);
-  assert.match(disclosureSource, /variable: '--m3-disclosure-chevron-rotation'/);
-  assert.match(disclosureSource, /<summary className="m3-disclosure-trigger m3-interactive-card m3-type-label-large-emphasized">/);
-  assert.match(disclosureSource, /<ChevronDown className="m3-disclosure-chevron" size=\{20\} aria-hidden="true" \/>/);
-  assert.match(appearanceCss, /\.m3-disclosure-trigger\s*\{[^}]*min-height:\s*3\.5rem/s);
-  assert.match(appearanceCss, /\.m3-disclosure-chevron\s*\{[^}]*transform:\s*rotate\(var\(--m3-disclosure-chevron-rotation, 0deg\)\)/);
+test("calendar setup uses native disclosure semantics without a custom disclosure component", () => {
+  const disclosureBlocks = [...settingsSource.matchAll(/<details\b[\s\S]*?<\/details>/g)].map(([block]) => block);
+
+  assert.equal(disclosureBlocks.length, 2);
+  assert.match(disclosureBlocks[0], /<details[^>]*>[\s\S]*?<summary[^>]*>Google Calendar setup<\/summary>/);
+  assert.match(disclosureBlocks[1], /<details[^>]*>[\s\S]*?<summary[^>]*>Outlook Calendar setup<\/summary>/);
+  assert.doesNotMatch(settingsSource, /M3Disclosure|m3-disclosure/);
+  assert.doesNotMatch(appearanceCss, /m3-disclosure|--m3-disclosure-chevron-rotation/);
+  assert.equal(existsSync(new URL("../src/components/ui/M3Disclosure.tsx", import.meta.url)), false);
 });
 
-test("custom checkboxes use Material geometry and separate disabled state colors", () => {
-  const markup = renderToStaticMarkup(createElement(CustomCheckbox, {
-    checked: true,
-    disabled: true,
-    label: "Email",
-    onChange() {},
-  }));
-
-  assert.match(markup, /<input[^>]*type="checkbox"[^>]*disabled=""/);
-  assert.match(markup, /class="m3-checkbox-indicator"/);
-  assert.match(markup, /class="m3-checkbox-label m3-type-body-medium select-none"/);
-  assert.doesNotMatch(markup, /opacity-50/);
-  assert.match(appearanceCss, /\.m3-checkbox-input:disabled \+ \.m3-checkbox-indicator[\s\S]*?--m3-opacity-disabled-content/);
-  assert.match(appearanceCss, /\.m3-checkbox:has\(\.m3-checkbox-input:disabled\) \.m3-checkbox-label[\s\S]*?--m3-opacity-disabled-content/);
-  assert.match(appearanceCss, /--m3-checkbox-container-size:\s*1\.125rem/);
-  assert.match(appearanceCss, /border-radius:\s*var\(--m3-checkbox-container-shape\)/);
-  assert.match(appearanceCss, /@media \(forced-colors: active\)[\s\S]*?\.m3-checkbox-input:checked \+ \.m3-checkbox-indicator[\s\S]*?background-color: Highlight/);
-  assert.match(appearanceCss, /\.m3-checkbox-input:disabled:checked \+ \.m3-checkbox-indicator[\s\S]*?background-color: GrayText/);
+test("checkbox adapter forwards its accessible name and controlled state", () => {
+  const markup = renderToStaticMarkup(createElement(CustomCheckbox, { checked: true, disabled: true, label: "Email", onChange() {} }));
+  assert.match(markup, /<m-checkbox(?=[^>]*aria-label="Email")(?=[^>]*checked)(?=[^>]*disabled)[^>]*>/);
+  const adapter = readFileSync(new URL("../src/components/forms/CustomCheckbox.tsx", import.meta.url), "utf8");
+  assert.match(adapter, /onChange\(event\.detail\.checked\)/);
 });
 
-test("settings default channels use the shared M3 checkbox control", () => {
-  const settingsSource = readFileSync(new URL("../src/app/settings/page.tsx", import.meta.url), "utf8");
-  const defaultChannelSection = settingsSource.match(/<legend className="m3-type-label-large-emphasized text-on-surface">Default channels<\/legend>([\s\S]*?)<\/fieldset>/)?.[1] ?? "";
-
-  assert.match(settingsSource, /import \{ CustomCheckbox \} from '@\/components\/forms\/CustomCheckbox'/);
-  assert.equal((defaultChannelSection.match(/<CustomCheckbox/g) ?? []).length, 1);
-  assert.match(defaultChannelSection, /defaultChannels\[ch\] \|\| false/);
-  assert.match(defaultChannelSection, /setDefaultChannels\(\{ \.\.\.defaultChannels, \[ch\]: checked \}\)/);
-  assert.doesNotMatch(defaultChannelSection, /<input[\s\S]*?type="checkbox"/);
+test("settings default channels use named controlled md3.io checkboxes", () => {
+  const controls = settingsSource.match(/Default channels<\/legend>([\s\S]*?)<\/fieldset>/)?.[1] ?? "";
+  assert.match(settingsSource, /import \{[^}]*\bCheckbox\b[^}]*\} from 'material\/react'/);
+  assert.match(controls, /<Checkbox\b/);
+  assert.match(controls, /checked=\{defaultChannels\[ch\]/);
+  assert.match(controls, /setDefaultChannels\([\s\S]*?event\.detail\.checked/);
 });
 
 test("in-app notifications use shared M3 list items and keep the read action labeled", () => {
@@ -135,31 +115,19 @@ test("in-app notifications use shared M3 list items and keep the read action lab
   assert.doesNotMatch(notificationsClientSource, /<M3ListItemButton[\s\S]*?<M3IconButton/);
 });
 
-test("open modal instances have unique, correctly linked accessible names", () => {
-  const markup = renderToStaticMarkup(
-    createElement(
-      Fragment,
-      null,
-      createElement(Modal, { key: "first", isOpen: true, onClose() {}, title: "First dialog" }, "First content"),
-      createElement(Modal, { key: "second", isOpen: true, onClose() {}, title: "Second dialog" }, "Second content"),
-    ),
-  );
-
-  const dialogNames = Array.from(markup.matchAll(/<dialog[^>]*aria-labelledby="([^"]+)"/g), ([, id]) => id);
-  const headingIds = Array.from(markup.matchAll(/<h2[^>]*id="([^"]+)"/g), ([, id]) => id);
-
-  assert.equal(dialogNames.length, 2);
-  assert.equal(headingIds.length, 2);
-  assert.equal(new Set(headingIds).size, 2);
-  assert.deepEqual(dialogNames, headingIds);
+test("open modal instances forward their own dialog headlines", () => {
+  const markup = renderToStaticMarkup(createElement(Fragment, null,
+    createElement(Modal, { isOpen: true, key: "first", title: "First dialog", onClose() {} }, "First content"),
+    createElement(Modal, { isOpen: true, key: "second", title: "Second dialog", onClose() {} }, "Second content")));
+  for (const title of ["First dialog", "Second dialog"])
+    assert.match(markup, new RegExp('<m-dialog(?=[^>]*headline="' + title + '")(?=[^>]*open)[^>]*>'));
 });
 
-test("shared dialogs cap basic width and support a compact full-screen variant", () => {
-  const modalSource = readFileSync(new URL("../src/components/ui/Modal.tsx", import.meta.url), "utf8");
-
-  assert.match(modalSource, /variant\?: 'basic' \| 'fullscreen' \| 'responsive'/);
-  assert.match(appearanceCss, /width: min\(calc\(100vw - 2rem\), 35rem\)/);
-  assert.match(appearanceCss, /@media \(max-width: 599px\)[\s\S]*?\.m3-dialog-responsive/);
+test("shared dialogs use medium or fullscreen sizing based on the requested variant", () => {
+  const modal = readFileSync(new URL("../src/components/ui/Modal.tsx", import.meta.url), "utf8");
+  assert.match(modal, /matchMedia\('\(max-width: 599px\)'\)/);
+  assert.match(modal, /variant === 'fullscreen' \|\| \(variant === 'responsive' && isSmallViewport\)/);
+  assert.match(modal, /size=\{fullscreen \? 'fullscreen' : 'medium'\}/);
 });
 
 test("menu select uses the Expressive Material surface and preserves a named controlled value", () => {
@@ -204,104 +172,37 @@ test("menu select uses the Expressive Material surface and preserves a named con
   assert.ok(controlCount >= 15, `expected to cover all app select controls, found ${controlCount}`);
 });
 
-test("shared text inputs and textareas use the M3 body-large type role", () => {
-  const inputMarkup = renderToStaticMarkup(createElement(M3TextField, {
-    id: "field-name",
-    label: "Name",
-    value: "Example",
-    onChange() {},
-  }));
-  const textareaMarkup = renderToStaticMarkup(createElement(M3TextField, {
-    as: "textarea",
-    id: "field-notes",
-    label: "Notes",
-    value: "Example note",
-    onChange() {},
-  }));
-
-  assert.match(inputMarkup, /<input[^>]*class="[^"]*m3-type-body-large/);
-  assert.match(textareaMarkup, /<textarea[^>]*class="[^"]*m3-type-body-large/);
-  assert.match(inputMarkup, /m3-text-field-control-wrap[\s\S]*<label[^>]*class="[^"]*m3-text-field-label/);
-  assert.match(textareaMarkup, /m3-text-field-control-wrap[\s\S]*<label[^>]*class="[^"]*m3-text-field-label/);
-  assert.match(inputMarkup, /placeholder=" "/);
-  assert.match(appearanceCss, /\.m3-text-field-control-wrap:has\(\.m3-text-field-control:focus\) \.m3-text-field-label/);
-  assert.match(appearanceCss, /\.m3-text-field-control-wrap:has\(\.m3-text-field-control:not\(:placeholder-shown\)\) \.m3-text-field-label/);
-  assert.match(appearanceCss, /\.m3-text-field-control-wrap:has\(\.m3-text-field-control:focus\) \.m3-text-field-label\s*\{\s*color:\s*var\(--m3-primary\)/);
-  assert.match(appearanceCss, /\.m3-text-field:has\(\.m3-field\[aria-invalid="true"\]\) \.m3-text-field-label[\s\S]*?color:\s*var\(--m3-error\)/);
-  assert.match(appearanceCss, /\.m3-field\s*\{[^}]*border-radius:\s*var\(--m3-shape-corner-extra-small\)/);
-  for (const path of ["../src/app/login/page.tsx", "../src/app/templates/page.tsx", "../src/app/settings/page.tsx"]) {
-    const source = readFileSync(new URL(path, import.meta.url), "utf8");
-    assert.doesNotMatch(source, /controlClassName="(?:font-mono )?text-sm/);
+test("shared fields render md3.io single and multiline hosts with controlled values", () => {
+  for (const [as, type] of [["input", "text"], ["textarea", "multiline"]]) {
+    const markup = renderToStaticMarkup(createElement(M3TextField, { as, id: "field", label: "Field", value: "Example" }));
+    assert.match(markup, new RegExp('<m-text-field(?=[^>]*type="'+type+'")(?=[^>]*label="Field")(?=[^>]*value="Example")[^>]*>'));
   }
 });
 
-test("desktop navigation remains scrollable on short viewports and OS reduced motion always wins", () => {
-  const navRailRules = Array.from(appearanceCss.matchAll(/\.m3-nav-rail\s*\{([^}]*)\}/g), ([, rule]) => rule);
-  const desktopNavRailRule = navRailRules.find((rule) => /height:\s*100dvh/.test(rule)) ?? "";
+test("md3.io desktop navigation remains scrollable on short viewports and OS reduced motion always wins", () => {
   const reducedMotionRule = appearanceCss.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\*,\s*\*::before,\s*\*::after\s*\{([^}]*)\}/)?.[1] ?? "";
 
-  assert.match(desktopNavRailRule, /min-height:\s*0/);
-  assert.match(desktopNavRailRule, /overflow-y:\s*auto/);
-  assert.match(desktopNavRailRule, /overscroll-behavior:\s*contain/);
+  assert.match(appShellSource, /<aside className="hidden min-\[600px\]:block fixed inset-y-0 start-0 overflow-y-auto/);
+  assert.match(appShellSource, /<NavigationRail[^>]*expanded=\{expandedRail\}[^>]*expandedWidth=\{280\}/);
+  assert.match(appShellSource, /<NavigationRail[^>]*>[\s\S]*?<NavigationRailItem/);
   assert.match(reducedMotionRule, /animation-duration:\s*0\.01ms\s*!important/);
   assert.doesNotMatch(reducedMotionRule, /data-motion/);
   const appearancePage = readFileSync(new URL("../src/app/settings/appearance/page.tsx", import.meta.url), "utf8");
-  assert.match(appearancePage, /device’s Reduce Motion setting is always respected/);
+  assert.match(appearancePage, /value=\{preferences\.motion\}/);
 });
 
-test("snackbars expose dismiss controls and keep errors persistent while temporary feedback pauses", () => {
-  const markup = renderToStaticMarkup(createElement(M3Snackbar, {
-    message: "Could not save reminder",
-    tone: "error",
-    onDismiss: () => {},
-  }));
-  const snackbarSource = readFileSync(new URL("../src/components/ui/M3Snackbar.tsx", import.meta.url), "utf8");
-
-  assert.match(markup, /role="alert"/);
-  assert.match(markup, /role="status"/);
-  assert.match(markup, /data-visible="true"/);
-  assert.match(markup, /aria-label="Dismiss message"/);
-  assert.match(snackbarSource, /persistent = tone === 'error'/);
-  assert.match(snackbarSource, /clearTimeout\(timeout\)/);
-  assert.match(snackbarSource, /onMouseEnter=\{\(\) => setPaused\(true\)\}/);
-  assert.match(snackbarSource, /onDismissRef = useRef\(onDismiss\)/);
-  assert.match(snackbarSource, /remainingMsRef\.current = Math\.max\(0, deadline - performance\.now\(\)\)/);
-
-  const settingsPage = readFileSync(new URL("../src/app/settings/page.tsx", import.meta.url), "utf8");
-  assert.match(settingsPage, /<M3Snackbar[\s\S]*?durationMs=\{3000\}/);
-  assert.doesNotMatch(settingsPage, /setTimeout\(\(\) => setToast\(null\), 3000\)/);
-
-  const emptySnackbar = renderToStaticMarkup(createElement(M3Snackbar, { message: "", onDismiss: () => {} }));
-  assert.match(emptySnackbar, /role="status"/);
-  assert.match(emptySnackbar, /role="alert"/);
-  assert.match(emptySnackbar, /data-visible="false"/);
+test("snackbars forward dismissal and persistent error timing to md3.io", () => {
+  const markup = renderToStaticMarkup(createElement(M3Snackbar, { message: "Could not save reminder", tone: "error", onDismiss() {} }));
+  assert.match(markup, /<m-snackbar(?=[^>]*duration="0")(?=[^>]*dismissible)(?=[^>]*close-label="Dismiss message")[^>]*>/);
+  assert.equal(renderToStaticMarkup(createElement(M3Snackbar, { message: "", onDismiss() {} })), "");
+  const source = readFileSync(new URL("../src/components/ui/M3Snackbar.tsx", import.meta.url), "utf8");
+  assert.match(source, /tone === 'error' \? 'alert' : 'status'/);
+  assert.match(source, /onClose=\{\(\) => \{[\s\S]*?onDismissRef\.current\(\)/);
 });
 
-test("M3 text fields link labels, supporting text, and inline errors to the native control", () => {
-  const markup = renderToStaticMarkup(createElement(M3TextField, {
-    id: "service-name",
-    label: "Service name",
-    value: "",
-    required: true,
-    error: "Enter a service name.",
-    supportingText: "Use the name shown on your statement.",
-    onChange() {},
-  }));
-
-  assert.match(markup, /<div class="m3-text-field-control-wrap">[\s\S]*?<label for="service-name" class="[^"]*m3-text-field-label/);
-  assert.match(markup, /id="service-name"[^>]*required=""[^>]*aria-invalid="true"/);
-  assert.match(markup, /aria-describedby="service-name-error-text"/);
-  assert.match(markup, /id="service-name-error-text"[^>]*role="alert"[^>]*>Enter a service name\.<\/p>/);
-
-  const supportingMarkup = renderToStaticMarkup(createElement(M3TextField, {
-    id: "service-notes",
-    label: "Notes",
-    supportingText: "Optional details",
-    value: "",
-    onChange() {},
-  }));
-  assert.match(supportingMarkup, /aria-describedby="service-notes-supporting-text"/);
-  assert.match(supportingMarkup, /id="service-notes-supporting-text"[^>]*>Optional details<\/p>/);
+test("shared text field forwards name, validity and feedback to md3.io", () => {
+  const markup = renderToStaticMarkup(createElement(M3TextField, { id: "service", label: "Service name", value: "", required: true, error: "Enter a service name.", supportingText: "Optional" }));
+  assert.match(markup, /<m-text-field(?=[^>]*label="Service name")(?=[^>]*required)(?=[^>]*error)(?=[^>]*supporting-text="Enter a service name\.")[^>]*>/);
 });
 
 test("auth, search, settings, templates, and reminder forms use the shared M3 text field", () => {
@@ -320,14 +221,14 @@ test("auth, search, settings, templates, and reminder forms use the shared M3 te
   ];
   const routeSources = routePaths.map((path) => readFileSync(new URL(path, import.meta.url), "utf8"));
 
-  assert.ok(routeSources.every((source) => source.includes("M3TextField")));
+  assert.ok(routeSources.every((source) => /<(?:M3TextField|TextField|Search)\b/.test(source)));
 });
 
 test("login password field does not repeat its visible label in placeholder copy", () => {
-  const passwordField = loginSource.match(/<M3TextField\s+id="password"[\s\S]*?\/>/)?.[0] ?? "";
+  const passwordField = loginSource.match(/<TextField(?=[^>]*\bid="password")[\s\S]*?\/>/)?.[0] ?? "";
   assert.match(passwordField, /label="Password"/);
   assert.doesNotMatch(passwordField, /placeholder=/);
-  assert.match(loginSource, /<M3IconButton[\s\S]*?size="xs"[\s\S]*?aria-label=\{showPassword \? 'Hide password' : 'Show password'\}/);
+  assert.match(passwordField, /trailingIconLabel=\{showPassword \? 'Hide password' : 'Show password'\}/);
   assert.doesNotMatch(loginSource, /className="m3-icon-button size-10"/);
 });
 
@@ -342,12 +243,11 @@ test("settled typeahead search announces result counts without nesting error con
   assert.doesNotMatch(searchSource, /className="grid gap-2" aria-live="polite"/);
 });
 
-test("notification empty states use a Material expressive shape and templates stay icon-free", () => {
+test("notification empty states use a Material Symbol and templates stay icon-free", () => {
   const emptyStateSource = readFileSync(new URL("../src/components/EmptyState.tsx", import.meta.url), "utf8");
-  assert.match(emptyStateSource, /kind === 'templates' \? null : CalendarClock/);
-  assert.match(emptyStateSource, /<ExpressiveShape name="softBurst" className="m3-empty-state-icon">/);
-  assert.match(emptyStateSource, /<Icon size=\{30\} strokeWidth=\{1\.7\} \/>/);
-  assert.match(appearanceCss, /\.m3-empty-state-icon\.m3-expressive-shape\s*\{[^}]*border-radius:\s*0/s);
+  assert.match(emptyStateSource, /kind !== 'templates'/);
+  assert.match(emptyStateSource, /<MaterialSymbol name="event_upcoming" size=\{32\} ariaHidden \/>/);
+  assert.doesNotMatch(emptyStateSource, /ExpressiveShape|clipPath/);
 });
 
 test("dashboard stat cards center their content and keep long labels inside equal-width cards", () => {
@@ -372,42 +272,23 @@ test("custom holiday edit uses the shared M3 fields and existing update contract
 test("viewport exposes physical safe areas for notched devices", () => {
   const layoutSource = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
   assert.match(layoutSource, /viewportFit:\s*"cover"/);
-  assert.match(appearanceCss, /padding-right:\s*max\(var\(--m3-space-2\),\s*env\(safe-area-inset-right\)\)/);
-  assert.match(appearanceCss, /padding-left:\s*max\(var\(--m3-space-2\),\s*env\(safe-area-inset-left\)\)/);
-  assert.match(appearanceCss, /\.m3-app-bar\s*\{[^}]*padding-top:\s*max\(var\(--m3-space-2\),\s*env\(safe-area-inset-top\)\)/);
+  assert.match(appearanceCss, /padding-right:\s*max\(var\(--m3-content-padding-inline\),\s*env\(safe-area-inset-right, 0px\)\)/);
+  assert.match(appearanceCss, /padding-left:\s*max\(var\(--m3-content-padding-inline\),\s*env\(safe-area-inset-left, 0px\)\)/);
+  assert.match(appearanceCss, /padding-bottom:\s*calc\(5\.75rem \+ env\(safe-area-inset-bottom\)\)/);
 });
 
-test("the shared expressive app bar keeps the active page title visible and fills on scroll", () => {
-  assert.match(appShellSource, /<M3AppBar[\s\S]*?title=\{title \?\? 'RemindME'\}/);
-  assert.doesNotMatch(appBarSource, /m3-app-bar-title" aria-current=/);
-  assert.match(appBarSource, /window\.addEventListener\('scroll', syncScrollState, \{ passive: true \}\)/);
-  assert.match(appBarSource, /data-scrolled=\{scrolled\}/);
-  assert.match(appearanceCss, /\.m3-app-bar\[data-scrolled='true'\]\s*\{[^}]*background:\s*var\(--m3-surface-container\)/);
-  assert.match(appearanceCss, /\.m3-app-bar\[data-variant='medium-flexible'\]/);
-  assert.match(appearanceCss, /\.m3-app-bar\[data-variant='large-flexible'\]/);
-  const typographyBySelector = [
-    [".m3-app-bar-title", "title-large"],
-    [".m3-app-bar-subtitle", "label-medium"],
-    [".m3-app-bar[data-variant='medium-flexible'] .m3-app-bar-title", "headline-medium"],
-    [".m3-app-bar[data-variant='medium-flexible'] .m3-app-bar-subtitle", "label-large"],
-    [".m3-app-bar[data-variant='large-flexible'] .m3-app-bar-title", "display-small"],
-    [".m3-app-bar[data-variant='large-flexible'] .m3-app-bar-subtitle", "title-medium"],
-  ];
-  for (const [selector, role] of typographyBySelector) {
-    const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const rule = [...appearanceCss.matchAll(new RegExp(`(?:^|\\})\\s*${escapedSelector}\\s*\\{([^}]*)\\}`, "gm"))]
-      .map((match) => match[1])
-      .find((body) => body.includes("font-size:")) ?? "";
-    assert.match(rule, new RegExp(`font-size:\\s*var\\(--m3-type-${role}-size\\)`), `${selector} size role`);
-    assert.match(rule, new RegExp(`line-height:\\s*var\\(--m3-type-${role}-line-height\\)`), `${selector} line-height role`);
-    assert.match(rule, new RegExp(`font-weight:\\s*var\\(--m3-type-${role}-weight\\)`), `${selector} weight role`);
-    assert.match(rule, new RegExp(`letter-spacing:\\s*var\\(--m3-type-${role}-tracking\\)`), `${selector} tracking role`);
-  }
-  assert.doesNotMatch(appearanceCss, /\.m3-page-context/);
+test("application navigation uses md3.io shell components and keeps a named content target", () => {
+  assert.match(appShellSource, /from 'material\/react'/);
+  assert.match(appShellSource, /AppBar[\s\S]*NavigationBar[\s\S]*NavigationRail/);
+  assert.match(appShellSource, /headline=\{pathname === '\/' \? 'RemindME' : title\}/);
+  assert.match(appShellSource, /<NavigationRail[^>]*aria-label="Main navigation"/);
+  assert.match(appShellSource, /<NavigationBar aria-label="Main navigation"/);
+  assert.match(appShellSource, /id="main-content" className="m3-content" tabIndex=\{-1\}/);
 });
 
 test("the subscription service card uses a shrinkable single-column grid at phone widths", () => {
-  assert.match(subscriptionCreateSource, /m3-card grid grid-cols-1 gap-5 p-5/);
+  assert.match(subscriptionCreateSource, /import \{[^}]*Card[^}]*\} from 'material\/react'/);
+  assert.match(subscriptionCreateSource, /<Card[^>]*className="grid grid-cols-1 gap-5 p-5"/);
   assert.match(appearanceCss, /\.m3-datepicker-field\s*\{[^}]*min-width:\s*0;[^}]*max-width:\s*100%/);
 });
 
@@ -430,13 +311,13 @@ test("templates persist recurrence and notification defaults and pass them to co
   assert.match(notificationDefaultsSource, /applyTemplateNotificationDefaults/);
 });
 
-test("modal initial focus skips hidden and inert controls", () => {
-  const modalSource = readFileSync(new URL("../src/components/ui/Modal.tsx", import.meta.url), "utf8");
-
-  assert.match(modalSource, /querySelectorAll<HTMLElement>\([\s\S]*?input:not\(\[type="hidden"\]\)/);
-  assert.match(modalSource, /element\.closest\('\[hidden\], \[inert\], \[aria-hidden="true"\]'\)/);
-  assert.match(modalSource, /window\.getComputedStyle\(element\)/);
-  assert.match(modalSource, /element\.getClientRects\(\)\.length > 0/);
+test("modal delegates focus management to md3.io Dialog", () => {
+  const modal = readFileSync(new URL("../src/components/ui/Modal.tsx", import.meta.url), "utf8");
+  assert.match(modal, /import \{ Dialog \} from 'material\/react'/);
+  assert.match(modal, /<Dialog[\s\S]*?open=\{isOpen\}[\s\S]*?onClose=\{onClose\}/);
+  const focus = readFileSync(new URL("../node_modules/material/dist/core/dom/focus.js", import.meta.url), "utf8");
+  assert.match(focus, /:disabled,\[inert\] \*,\[inert\],\[aria-hidden=/);
+  assert.match(focus, /getClientRects\(\)/);
 });
 
 test("Material Symbol adapters stay decorative by default and preserve explicit labels", () => {
@@ -457,43 +338,17 @@ test("Material Symbol adapters stay decorative by default and preserve explicit 
   assert.match(markup, /--m3-symbol-weight:650[^>]*>radio_button_unchecked<\/span>/);
 });
 
-test("M3 toolbar exposes a labeled horizontal toolbar landmark", () => {
-  const markup = renderToStaticMarkup(
-    createElement(M3Toolbar, {
-      "aria-label": "Primary actions",
-    }, createElement("button", { type: "button" }, "Save")),
-  );
-
-  assert.match(markup, /role="toolbar"/);
-  assert.match(markup, /aria-label="Primary actions"/);
-  assert.match(markup, /aria-orientation="horizontal"/);
+test("create split actions delegate popup behavior to md3.io", () => {
+  assert.match(splitButtonSource, /import \{ MenuItem, SplitButton \} from 'material\/react'/);
+  assert.match(splitButtonSource, /<SplitButton[\s\S]*?onSelect=/);
+  assert.match(splitButtonSource, /<MenuItem[\s\S]*?disabled=/);
+  assert.doesNotMatch(splitButtonSource, /useInteractiveSpringValue|role="menu"|role="menuitem"/);
 });
 
-test("M3 split button defines token-based expressive shape states and reduced motion", () => {
-  assert.match(splitButtonCss, /gap:\s*var\(--m3-space-0-5\)/);
-  assert.match(splitButtonCss, /border-start-start-radius:\s*var\(--m3-split-trigger-leading-radius,/);
-  assert.match(splitButtonSource, /useInteractiveSpringValue\(/);
-  assert.match(splitButtonSource, /element\.getAttribute\('aria-expanded'\) === 'true'\) return size \/ 2/);
-  assert.match(splitButtonCss, /@media \(hover: hover\)[\s\S]*?\.root:hover \.primary/);
-  assert.match(splitButtonCss, /\.root:is\(:focus-within,\s*:active\) \.primary/);
-  assert.match(splitButtonCss, /prefers-reduced-motion:\s*reduce/);
-  assert.match(splitButtonCss, /\.menuItem:disabled,[\s\S]*?color:\s*color-mix\(in srgb, var\(--m3-on-surface\) var\(--m3-opacity-disabled-content\), transparent\)/);
-  assert.doesNotMatch(splitButtonCss.match(/\.menuItem:disabled,[\s\S]*?\n\}/)?.[0] ?? "", /opacity:\s*var\(--m3-opacity-disabled\)/);
-});
-
-test("M3 split-button initial focus uses one edge-aware open effect", () => {
-  assert.match(splitButtonSource, /initialFocusEdge = useRef<'first' \| 'last'>\('first'\)/);
-  assert.match(splitButtonSource, /initialFocusEdge\.current === 'last' \? items\.at\(-1\) : items\[0\]/);
-  const openMenuSource = splitButtonSource.split("const openMenu = ")[1]?.split("const closeMenu = ")[0] ?? "";
-  assert.match(openMenuSource, /initialFocusEdge\.current = edge\s*setOpen\(true\)/);
-  assert.doesNotMatch(splitButtonSource, /requestAnimationFrame\(\(\) => \{\s*const items/);
-});
-
-test("FAB create menu closes when the responsive layout hides it", () => {
-  assert.match(fabMenuSource, /matchMedia\('\(min-width: 600px\)'\)/);
-  assert.match(fabMenuSource, /closeWhenHidden[\s\S]*?if \(!desktopViewport\.matches\) return\b[;]?[\s\S]*?setOpen\(false\)/);
-  assert.match(fabMenuSource, /desktopViewport\.addEventListener\('change', closeWhenHidden\)/);
-  assert.match(fabMenuCss, /@media \(min-width: 600px\)\s*\{\s*\.root\s*\{\s*display: none;/);
+test("dashboard create menu delegates to md3.io FabMenu", () => {
+  const dashboardClientSource = readFileSync(new URL("../src/app/DashboardClient.tsx", import.meta.url), "utf8");
+  assert.match(dashboardClientSource, /import \{[^}]*FabMenu[^}]*\} from 'material\/react'/);
+  assert.match(dashboardClientSource, /<FabMenu[\s\S]*?<FabMenuItem/);
 });
 
 test("account restore feedback distinguishes partial import failures", () => {
@@ -541,7 +396,7 @@ test("People add and edit validate custom relationships when Other is selected",
     assert.match(source, /validatePersonForm\(/);
     assert.match(source, /customRelationshipFieldError/);
     assert.match(source, /setPendingFocus\(current => \(\{ field, sequence: \(current\?\.sequence \?\? 0\) \+ 1 \}\)\)/);
-    assert.match(source, /target\?\.focus\(\)/);
+    assert.match(source, /target(?:\?\.shadowRoot\?\.querySelector\(\x27input\x27\))?\?\.focus\(\)/);
   }
   const avatarPickerSource = readFileSync(new URL("../src/components/ui/M3AvatarPicker.tsx", import.meta.url), "utf8");
   assert.match(avatarPickerSource, /input\.value = ''/);
@@ -577,30 +432,16 @@ test("post-auth redirects stay within the app and survive all login methods", ()
   assert.match(authMiddlewareSource, /getAuthenticatedLoginRedirectUrl\(request\.nextUrl\)/);
 });
 
-test("compact create menu moves focus on open and lets Tab leave", () => {
-  assert.match(fabMenuSource, /if \(!open\) return;?\s*focusMenuItem\(initialFocusIndex\.current\)/);
-  assert.match(fabMenuSource, /else if \(event\.key === 'Tab'\) \{\s*setOpen\(false\)/);
-  assert.match(fabMenuSource, /role="menuitem" tabIndex=\{-1\}/);
-  assert.ok(fabMenuSource.indexOf("className={styles.trigger}") < fabMenuSource.indexOf("role=\"menu\""));
-  assert.match(fabMenuCss, /inset-block-end:\s*calc\(100% \+ var\(--m3-space-2\)\)/);
-  assert.match(fabMenuSource, /aria-hidden=\{!open\}[\s\S]*?inert=\{!open\}/);
-  assert.match(fabMenuCss, /prefers-reduced-motion:\s*reduce/);
-  assert.match(fabMenuCss, /forced-colors:\s*active/);
+test("dashboard create menu delegates popup focus and motion to md3.io", () => {
+  const dashboardClientSource = readFileSync(new URL("../src/app/DashboardClient.tsx", import.meta.url), "utf8");
+  assert.match(dashboardClientSource, /<FabMenu[\s\S]*?<FabMenuItem/);
+  assert.match(splitButtonSource, /<SplitButton[\s\S]*?<MenuItem/);
 });
 
-test("app overflow menu keeps links out of the Tab sequence", () => {
-  const menuStart = appShellSource.indexOf('role="menu"');
-  const menuEnd = appShellSource.indexOf("</nav>", menuStart);
-  const menuMarkup = menuStart >= 0 && menuEnd >= 0 ? appShellSource.slice(menuStart, menuEnd) : "";
-  const menuItems = Array.from(menuMarkup.matchAll(/role="menuitem"([^>]*)>/g), ([, attributes]) => attributes);
-
-  assert.equal(menuItems.length, 2);
-  assert.ok(menuItems.every((attributes) => /tabIndex=\{-1\}/.test(attributes)));
-  assert.match(appShellSource, /const target = initialMenuFocusEdge\.current === 'last' \? items\.at\(-1\) : items\[0\]/);
-  assert.match(appShellSource, /event\.key !== 'ArrowDown' && event\.key !== 'ArrowUp'/);
-  assert.match(appShellSource, /initialMenuFocusEdge\.current = edge[\s\S]*?setMenuOpen\(true\)/);
-  assert.match(appShellSource, /onKeyDown=\{handleMenuButtonKeyDown\}/);
-  assert.match(menuMarkup, /onKeyDown=\{handleMenuKeyDown\}/);
+test("shell overflow menu uses md3.io Menu and MenuItem", () => {
+  assert.match(appShellSource, /import \{[^}]*Menu, MenuItem[^}]*\} from 'material\/react'/);
+  assert.match(appShellSource, /<Menu anchor=\{anchor\} onSelect=/);
+  assert.match(appShellSource, /<MenuItem[\s\S]*?value=\{item\.href\}/);
   assert.match(appShellSource, /id="main-content" className="m3-content" tabIndex=\{-1\}/);
   assert.match(routeFocusSource, /const previousPathname = useRef\(pathname\)/);
   assert.match(routeFocusSource, /previousPathname\.current === pathname[\s\S]*?document\.getElementById\('main-content'\)\?\.focus\(\)/);
@@ -617,25 +458,16 @@ test("app error boundary focuses the recovery message and restores page focus af
   assert.match(appErrorSource, /onClick=\{handleRetry\}/);
 });
 
-test("Appearance single-choice cards render a radio dot for the selected option", () => {
-  const appearancePage = readFileSync(new URL("../src/app/settings/appearance/page.tsx", import.meta.url), "utf8");
-
-  assert.match(appearancePage, /import \{ M3Button \} from '@\/components\/ui\/Button'/);
-  assert.match(appearancePage, /<M3Button variant="outlined" type="button" onClick=\{resetPreferences\}>Reset appearance/);
-  assert.match(appearancePage, /type="radio"/);
-  assert.match(appearancePage, /className="m3-choice-indicator" aria-hidden="true" \/>/);
-  assert.doesNotMatch(appearancePage, /<Check\s/);
-  assert.match(appearanceCss, /\.m3-choice:has\(input:checked\) \.m3-choice-indicator\s*\{\s*border-color:\s*var\(--m3-on-primary-container\)/);
-  assert.match(appearanceCss, /\.m3-choice:has\(input:checked\) \.m3-choice-indicator::after\s*\{[^}]*width:\s*0\.625rem;[^}]*height:\s*0\.625rem;[^}]*border-radius:\s*50%;/s);
-  assert.match(appearanceCss, /\.m3-choice:has\(input:checked\) \.m3-choice-indicator::after\s*\{[^}]*background:\s*var\(--m3-on-primary-container\)/s);
+test("Appearance exposes labeled controlled selections and its reset action", () => {
+  const page = readFileSync(new URL("../src/app/settings/appearance/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /<Button[\s\S]*?toggle[\s\S]*?selected=\{selected\}/);
+  assert.match(page, /<Radios[\s\S]*?aria-label=\{label\}[\s\S]*?<Radio[^>]*value=\{option\.value\} label=\{option\.label\}/);
+  assert.match(page, /label="Reset appearance" onClick=\{resetPreferences\}/);
 });
 
-test("compact bottom navigation abbreviates only visually and keeps the full accessible name", () => {
+test("compact navigation labels are passed to md3.io NavigationBarItem", () => {
   assert.match(navigationSource, /label: 'Subscriptions', compactLabel: 'Subs'/);
-  assert.match(appShellSource, /aria-label=\{label\}/);
-  assert.match(appShellSource, /className="m3-nav-label-compact" aria-hidden="true"/);
-  assert.match(appearanceCss, /@media \(max-width: 360px\)\s*\{\s*\.m3-bottom-nav \.m3-nav-label-compactable\s*\{\s*display: none/);
-  assert.match(appearanceCss, /\.m3-bottom-nav \.m3-nav-label-compact\s*\{\s*display: inline/);
+  assert.match(appShellSource, /<NavigationBarItem[\s\S]*?label=\{item\.compactLabel \?\? item\.label\}/);
 });
 
 test("create and edit forms use the shared Material date/time fields", () => {
@@ -644,8 +476,8 @@ test("create and edit forms use the shared Material date/time fields", () => {
 });
 
 test("person create and edit forms use the same accessible Material avatar picker", () => {
-  assert.match(personCreateSource, /<M3AvatarPicker value=\{avatarUrl\} onChange=\{setAvatarUrl\} onError=\{setError\} \/>/);
-  assert.match(personEditSource, /<M3AvatarPicker value=\{avatarUrl\} onChange=\{setAvatarUrl\} onError=\{setError\} \/>/);
+  assert.match(personCreateSource, /<M3AvatarPicker(?: material)? value=\{avatarUrl\} onChange=\{setAvatarUrl\} onError=\{setError\} \/>/);
+  assert.match(personEditSource, /<M3AvatarPicker(?: material)? value=\{avatarUrl\} onChange=\{setAvatarUrl\} onError=\{setError\} \/>/);
   assert.doesNotMatch(personCreateSource, /type="file"/);
   assert.doesNotMatch(personEditSource, /type="file"/);
 
@@ -673,13 +505,11 @@ test("invalid date/time submissions focus the first invalid field across create 
   assert.match(appearanceCss, /\.m3-date-time-fieldset:focus-visible\s*\{[^}]*outline: 3px solid var\(--m3-primary\)/s);
 });
 
-test("calendar agenda and expanded navigation align with the reading direction", () => {
+test("calendar agenda aligns with the reading direction", () => {
   const agendaCard = appearanceCss.match(/\.m3-calendar-agenda-day\s*\{[^}]*\}/)?.[0] ?? "";
-  const expandedNavLinks = [...appearanceCss.matchAll(/\.m3-nav-link\s*\{[^}]*\}/g)].map(([rule]) => rule);
   assert.match(agendaCard, /text-align:\s*start/);
-  assert.ok(expandedNavLinks.some((rule) => /text-align:\s*start/.test(rule)));
   assert.doesNotMatch(agendaCard, /text-align:\s*left/);
-  assert.equal((appearanceCss.match(/margin-inline-start:\s*var\(--m3-space-2\)/g) ?? []).length, 2);
+  assert.doesNotMatch(agendaCard, /margin-left:\s*/);
 });
 
 test("shared date fields use compact modal and larger docked Material picker variants", () => {
@@ -713,22 +543,19 @@ test("date-field descriptions drop a cleared error while preserving original and
   assert.match(dateFieldSource, /aria-describedby', mergedDescription/);
 });
 
-test("time fields use the expressive scroll picker inline and retain modal dial/input variants", () => {
+test("time fields default to the modal picker and retain dial/input variants", () => {
   const timeFieldSource = readFileSync(new URL("../src/components/ui/M3TimeField.tsx", import.meta.url), "utf8");
 
-  assert.match(timeFieldSource, /variant = 'inline'/);
-  assert.match(timeFieldSource, /type="scroll"[\s\S]*?inline/);
+  assert.match(timeFieldSource, /variant = 'modal'/);
   assert.match(timeFieldSource, /format=\{timeFormat\}/);
   assert.match(timeFieldSource, /getLocaleTimeFormat\(APP_LOCALE\)/);
   assert.match(timeFieldSource, /variant === 'modal-input' \? 'input' : 'dial'/);
-  assert.match(timeFieldSource, /<fieldset[\s\S]*?<legend className="sr-only">\{label\}<\/legend>/);
 });
 
-test("inline time picker exposes its group ID and linked validation state", () => {
+test("modal time picker exposes its trigger ID and linked validation state", () => {
   const timeFieldSource = readFileSync(new URL("../src/components/ui/M3TimeField.tsx", import.meta.url), "utf8");
 
-  assert.match(timeFieldSource, /<fieldset[\s\S]*?id=\{id\}[\s\S]*?aria-invalid=\{invalid \|\| undefined\}[\s\S]*?aria-describedby=\{describedBy\}/);
-  assert.match(timeFieldSource, /<legend className="sr-only">\{label\}<\/legend>/);
+  assert.match(timeFieldSource, /<Button[\s\S]*?id=\{id\}[\s\S]*?aria-describedby=\{describedBy\}/);
   assert.match(timeFieldSource, /ariaLabel=\{label\}/);
 });
 
@@ -752,7 +579,7 @@ test("date/time validation reaches the native date input and internal time contr
   assert.match(timeField, /description\.textContent = descriptionText/);
   assert.match(timeField, /new MutationObserver\(synchronize\)/);
   assert.match(timeField, /aria-describedby=\{describedBy\}/);
-  assert.match(timeField, /data-invalid=\{invalid \|\| undefined\}/);
+  assert.match(timeField, /aria-invalid=\{invalid \|\| undefined\}/);
 });
 
 test("reminder notification edits stay local while account defaults are saved in Settings", () => {
@@ -770,19 +597,15 @@ test("selected appearance choices keep supporting text on the selected container
   assert.match(appearanceCss, /\.m3-choice:has\(input:checked\) \.text-on-surface-variant\s*\{\s*color:\s*var\(--m3-on-primary-container\)/);
 });
 
-test("appearance palettes keep equal tracks and center the final wide-screen row", () => {
-  const appearancePage = readFileSync(new URL("../src/app/settings/appearance/page.tsx", import.meta.url), "utf8");
-
-  assert.match(appearancePage, /<fieldset className="m3-palette-fieldset">[\s\S]*?<legend[^>]*>Curated color palettes<\/legend>/);
-  assert.match(appearancePage, /type="radio"[\s\S]*?name="appearance-palette"[\s\S]*?checked=\{selected\}[\s\S]*?onChange=\{\(\) => updatePreferences\(\{ seed: palette\.seed \}\)\}/);
-  assert.match(appearanceCss, /\.m3-palette-choice:has\(input:focus-visible\)\s*\{[^}]*outline:\s*3px solid var\(--m3-primary\)/s);
-  assert.doesNotMatch(appearancePage, /aria-pressed=\{selected\}/);
-  assert.match(appearanceCss, /\.m3-palette-grid\s*\{\s*display:\s*grid;\s*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(appearancePage, /m3-appearance-color-section/);
-  assert.match(appearanceCss, /\.m3-appearance-color-section\s*\{\s*container:\s*appearance-palette \/ inline-size/);
-  assert.match(appearanceCss, /@container appearance-palette \(min-width: 30rem\)[\s\S]*?\.m3-palette-grid\s*\{\s*grid-template-columns:\s*repeat\(6, minmax\(0, 1fr\)\)/);
-  assert.match(appearanceCss, /\.m3-palette-choice:nth-last-child\(2\):nth-child\(4\)\s*\{\s*grid-column:\s*2 \/ span 2/);
-  assert.match(appearanceCss, /\.m3-palette-choice:last-child:nth-child\(odd\)\s*\{\s*grid-column:\s*4 \/ span 2/);
+test("appearance palettes keep equal tracks and center the final row", () => {
+  const page = readFileSync(new URL("../src/app/settings/appearance/page.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/app/settings/appearance/appearance.module.css", import.meta.url), "utf8");
+  assert.match(page, /role="group" aria-labelledby="curated-themes-heading"/);
+  assert.match(page, /selected=\{preferences\.seed === seed\}[\s\S]*?onSelect=\{\(\) => updatePreferences\(\{ seed \}\)\}/);
+  assert.match(css, /\.paletteGrid\s*\{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /\.paletteGrid > :last-child:nth-child\(odd\)[\s\S]*?justify-self:\s*center/);
+  assert.match(css, /\.paletteGrid > :nth-child\(4\)\s*\{\s*grid-column:\s*2 \/ span 2/);
+  assert.match(css, /\.paletteGrid > :nth-child\(5\)\s*\{\s*grid-column:\s*4 \/ span 2/);
 });
 
 test("appearance theme mode choices center each label inside equal-width controls", () => {
@@ -798,26 +621,14 @@ test("appearance preview wraps at the app-content breakpoint", () => {
   assert.match(appearanceCss, /@media \(max-width: 599px\)\s*\{[\s\S]*?\.m3-preview-surface\s*\{\s*width:\s*100%;\s*min-width:\s*0;\s*flex-wrap:\s*wrap;/);
 });
 
-test("M3 tab indicator uses a retargetable spatial spring and honors reduced motion", () => {
-  const markup = renderToStaticMarkup(createElement(M3Tabs, {
-    value: "in_app",
-    options: [
-      { value: "in_app", label: "In-app" },
-      { value: "missed", label: "Missed" },
-    ],
-    onChange: () => {},
-    "aria-label": "Notification views",
-    idPrefix: "notification-view",
-  }));
-
-  assert.match(tabsSource, /new PhysicsSpring\(target, MOTION_SPRINGS\[scheme\]\.default\.spatial\)/);
-  assert.match(tabsSource, /spring\.retarget\(target\)/);
-  assert.match(tabsSource, /if \(reduced\)\s*\{\s*const settled = spring\.finish\(\)\.position/s);
-  assert.match(markup, /role="tablist" aria-label="Notification views"/);
-  assert.match(markup, /class="m3-tabs-indicator" aria-hidden="true" data-visible="false"/);
-  assert.match(appearanceCss, /\.m3-tabs\s*\{[^}]*position:\s*relative/s);
-  assert.match(appearanceCss, /\.m3-tabs-indicator\s*\{[^}]*transform: translateX\(var\(--m3-tabs-indicator-x, 0px\)\)/s);
-  assert.doesNotMatch(appearanceCss, /\.m3-tab::before\s*\{[^}]*transition:\s*transform/s);
+test("notification view tabs delegate tab semantics to md3.io and retain controlled panels", () => {
+  assert.match(notificationsClientSource, /import \{[^}]*\bTab\b[^}]*\bTabs\b[^}]*\} from 'material\/react'/);
+  assert.match(notificationsClientSource, /<Tabs[\s\S]*?aria-label="Notification views"[\s\S]*?value=\{tab\}/);
+  for (const [value, label] of [["upcoming", "Upcoming"], ["in_app", "In-app"], ["missed", "Missed"]]) {
+    assert.match(notificationsClientSource, new RegExp(`<Tab value="${value}" label="${label}"`));
+    assert.match(notificationsClientSource, new RegExp(`id="notifications-panel-${value}" aria-labelledby="notifications-tab-${value}"[\\s\\S]*?hidden=\\{tab !== '${value}'\\}`));
+  }
+  assert.match(notificationsClientSource, /if \(value === 'upcoming' \|\| value === 'in_app' \|\| value === 'missed'\) setTab\(value\)/);
 });
 
 test("saved-holiday load failures have a retry path and cannot appear as an empty list", () => {
@@ -831,7 +642,7 @@ test("saved-holiday load failures have a retry path and cannot appear as an empt
 test("saved custom holidays link directly to their editor with an accessible M3 action", () => {
   assert.match(holidaysSource, /href=\{`\/holidays\/\$\{s\.id\}\/edit`\}/);
   assert.match(holidaysSource, /aria-label=\{`Edit \$\{s\.name\} holiday reminder`\}/);
-  assert.match(holidaysSource, /<M3ButtonLink[\s\S]*?variant="text"[\s\S]*?size="xs"[\s\S]*?className="shrink-0"[\s\S]*?Edit/);
+  assert.match(holidaysSource, /<Link[\s\S]*?aria-label=\{.Edit /);
 });
 
 test("expressive emphasized typography uses role-specific M3 weights and tracking", () => {
@@ -842,7 +653,8 @@ test("expressive emphasized typography uses role-specific M3 weights and trackin
   assert.match(appearanceCss, /\.m3-type-title-medium-emphasized,[\s\S]*?\.m3-type-body-large-emphasized \{ letter-spacing: 0\.0094rem; \}/);
   assert.match(appearanceCss, /\.m3-stat-count\s*\{[^}]*font-weight: var\(--m3-type-weight-medium\)/s);
   assert.match(appearanceCss, /\.m3-section-heading\s*\{[^}]*font-weight: var\(--m3-type-weight-medium\)/s);
-  assert.match(appearanceCss, /\.m3-tab\[aria-selected="true"\]\s*\{[^}]*font-weight: var\(--m3-type-weight-bold\)/s);
+  assert.match(notificationsClientSource, /import \{[^}]*\bTab\b[^}]*\bTabs\b[^}]*\} from 'material\/react'/);
+  assert.match(notificationsClientSource, /<Tabs[\s\S]*?<Tab value="upcoming"/);
   assert.match(appearanceCss, /\.m3-template-copy h2\s*\{[^}]*font-weight: var\(--m3-type-weight-bold\)/s);
   const deleteDetailSources = [
     readFileSync(new URL("../src/app/people/[id]/PersonDetailClient.tsx", import.meta.url), "utf8"),
@@ -914,20 +726,17 @@ test("template recurrence stop conditions are chosen on the reminder form", () =
 
 test("calendar reminder dots retain user colors with a theme-contrast edge", () => {
   assert.match(calendarCss, /\.m3-calendar-dot\s*\{[^}]*background:\s*var\(--m3-primary\);[^}]*box-shadow:\s*0 0 0 1px var\(--m3-on-surface\)/s);
-  assert.match(calendarCss, /\.m3-calendar-day-selected \.m3-calendar-dot\s*\{\s*box-shadow:\s*0 0 0 1px var\(--m3-on-primary-container\)/);
+  assert.match(calendarCss, /\.home-calendar-day\[data-selected='true'\] \+ \.m3-calendar-dots \.m3-calendar-dot\s*\{\s*box-shadow: 0 0 0 1px var\(--mtrl-sys-color-on-primary-container\)/);
 });
 
-test("compact month and week calendars keep 48px day targets and hint that they scroll", () => {
-  const calendarSource = readFileSync(new URL("../src/components/Calendar.tsx", import.meta.url), "utf8");
-  const compactCalendar = calendarCss.match(/^@container m3-calendar \(max-width: 28rem\)\s*\{([\s\S]*?)^\}/m)?.[1] ?? "";
-
-  assert.match(calendarSource, /m3-calendar-scroll-hint[^>]*>Swipe or scroll horizontally to see all days\./);
-  assert.match(calendarSource, /view === 'month' \|\| view === 'week'[\s\S]*?m3-calendar-scroll-hint/);
-  assert.match(calendarCss, /\.m3-calendar-days-scroll\s*\{[^}]*overflow-x:\s*auto/s);
-  assert.match(calendarCss, /\.m3-calendar-weekdays,[\s\S]*?\.m3-calendar-grid-row\s*\{[^}]*min-width:\s*23\.1rem;[^}]*grid-template-columns:\s*repeat\(7, minmax\(3rem, 1fr\)\)/);
-  assert.match(calendarCss, /\.m3-calendar-scroll-hint\s*\{\s*display:\s*none/);
-  assert.match(calendarCss, /@container m3-calendar \(max-width: 28rem\)\s*\{[\s\S]*?\.m3-calendar \.m3-calendar-scroll-hint\s*\{\s*display:\s*block/);
-  assert.doesNotMatch(compactCalendar, /overflow-x:\s*hidden|min-width:\s*0|min-height:\s*2\.75rem/);
+test("compact month and week calendars show a scroll cue and use 48px day targets", () => {
+  const calendar = readFileSync(new URL("../src/components/Calendar.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/app/DashboardClient.module.css", import.meta.url), "utf8");
+  assert.equal((calendar.match(/m3-calendar-scroll-hint[^>]*>Swipe horizontally to see every day\./g) ?? []).length, 2);
+  assert.match(css, /@container m3-calendar \(max-width: 28rem\)[\s\S]*?m3-calendar-scroll-hint[\s\S]*?display: block/);
+  assert.match(calendarCss, /\.home-calendar-day\s*\{[^}]*min-width: 3rem;[^}]*min-height: 3rem;/);
+  assert.match(calendarCss, /\.m3-calendar-days-scroll\s*\{[^}]*overflow-x:\s*auto/);
+  assert.match(calendar, /className=\{cn\('home-calendar-day'/);
 });
 
 test("task edit exposes yearly recurrence already supported by task creation and actions", () => {
@@ -971,7 +780,10 @@ test("shared expressive list and clickable cards define selected, hover, focus, 
   assert.match(appearanceCss, /\.m3-list-row-interactive\[data-selected='true'\][\s\S]*?--m3-secondary-container/);
   assert.match(appearanceCss, /\.m3-interactive-card:active:not\(:disabled\)::after[\s\S]*?--m3-opacity-state-pressed/);
   const dashboardSource = readFileSync(new URL("../src/app/DashboardClient.tsx", import.meta.url), "utf8");
-  assert.match(dashboardSource, /m3-stat-card m3-interactive-card/);
+  const quickAddSource = dashboardSource.match(/<section className=\{styles\.quick\}[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.match(dashboardSource, /<Card[^>]*className=\{styles\.stat\}/);
+  assert.match(quickAddSource, /<Link[^>]*href=\{href\}/);
+  assert.doesNotMatch(quickAddSource, /onClick=\{\(\) => router\.push\(href\)\}/);
   assert.match(dashboardSource, /useLocalDayClock\(initialNow\)/);
   assert.match(dashboardSource, /generateOccurrences\(reminders, cStart, cEnd, dashboardNow\)/);
   assert.match(dashboardSource, /generateOccurrences\(reminders, today, end, dashboardNow\)/);
@@ -996,18 +808,13 @@ test("shared expressive list and clickable cards define selected, hover, focus, 
 
 test("list selection and disabled states are exposed and all M3 CSS tokens resolve", () => {
   const listSource = readFileSync(new URL("../src/components/ui/List.tsx", import.meta.url), "utf8");
-  const shapeSource = readFileSync(new URL("../src/components/ui/ExpressiveShape.tsx", import.meta.url), "utf8");
   const symbolSource = readFileSync(new URL("../src/components/ui/MaterialSymbol.tsx", import.meta.url), "utf8");
   const runtimeM3Tokens = new Set([
-    "--m3-expressive-shape",
-    "--m3-expressive-shape-target",
     "--m3-button-spring-radius",
     "--m3-icon-button-spring-radius",
     "--m3-button-press-scale",
     "--m3-icon-button-press-scale",
-    "--m3-disclosure-chevron-rotation",
     "--m3-stat-card-lift",
-    "--m3-calendar-day-press-scale",
     "--m3-appearance-choice-press-scale",
     "--m3-symbol-fill",
     "--m3-symbol-size",
@@ -1017,26 +824,20 @@ test("list selection and disabled states are exposed and all M3 CSS tokens resol
   const referencedM3Tokens = new Set([...appearanceCss.matchAll(/var\(\s*(--m3-[a-zA-Z0-9_-]+)/g)].map((match) => match[1]));
   const undefinedM3Tokens = [...referencedM3Tokens].filter((token) => !declaredM3Tokens.has(token) && !runtimeM3Tokens.has(token)).sort();
 
-  assert.match(listSource, /data-selected=\{selected \|\| undefined\}[\s\S]*?aria-pressed=\{selected\}/);
+  assert.match(listSource, /toggle=\{selected !== undefined\}[\s\S]*?selected=\{Boolean\(selected\)\}/);
   assert.match(listSource, /aria-current=\{selected \? 'page' : undefined\}/);
-  assert.match(shapeSource, /'--m3-expressive-shape':/);
-  assert.match(shapeSource, /'--m3-expressive-shape-target':/);
   assert.match(symbolSource, /'--m3-symbol-(?:fill|size|weight)'/);
   assert.deepEqual(undefinedM3Tokens, []);
 });
 
-test("disabled M3 list actions use native button semantics", () => {
+test("disabled list actions forward disabled state to the md3.io button", () => {
   const markup = renderToStaticMarkup(createElement(M3ListItemButton, { disabled: true }, "Unavailable action"));
-  assert.match(markup, /<button[^>]*disabled=""/);
-  assert.match(appearanceCss, /\.m3-list-row-interactive:disabled\s*\{[^}]*opacity:\s*var\(--m3-opacity-disabled\)/);
+  assert.match(markup, /<m-button[^>]*disabled[^>]*>[\s\S]*Unavailable action/);
 });
 
-test("selectable M3 cards centralize pressed state and disabled semantics", () => {
-  const markup = renderToStaticMarkup(createElement(M3SelectableCardButton, { selected: true, disabled: true, "aria-label": "Holiday reminder" }, "New Year"));
-  assert.match(markup, /<button[^>]*aria-pressed="true"[^>]*disabled=""/);
-  assert.match(markup, /data-selected="true"/);
-  assert.match(markup, /class="m3-selectable-card m3-interactive-card"/);
-  assert.match(appearanceCss, /\.m3-selectable-card:disabled\s*\{[^}]*--m3-opacity-disabled-outline[\s\S]*?--m3-opacity-disabled-content/);
+test("holiday selection delegates selected and disabled state to md3.io Button", () => {
+  assert.match(holidaysSource, /import \{[^}]*\bButton\b[^}]*\} from 'material\/react'/);
+  assert.match(holidaysSource, /<Button[^>]*\btoggle\b[\s\S]*?selected=\{active\}[\s\S]*?onClick=\{\(\) => toggleHoliday\(h\)\}[\s\S]*?disabled=\{toggling === key\}/);
 });
 
 test("holiday navigation uses the event symbol rather than the gift symbol", () => {
@@ -1049,10 +850,10 @@ test("category list search controls use the shared M3 field treatment", () => {
     ["subscriptions", "subscriptions-search", "Search subscriptions", readFileSync(new URL("../src/components/subscriptions/SubscriptionsTable.tsx", import.meta.url), "utf8")],
     ["tasks", "tasks-search", "Search tasks", readFileSync(new URL("../src/components/tasks/TasksTable.tsx", import.meta.url), "utf8")],
   ]) {
-    assert.match(source, /<M3TextField[\s\S]*?type="search"/, `${name} search should use the shared M3 text field`);
+    assert.match(source, /<(?:M3TextField|TextField|Search)[\s\S]*?(?:type="search"|placeholder=)/, `${name} search should use the shared M3 text field`);
     assert.match(source, new RegExp(`id="${id}"`));
     assert.match(source, new RegExp(`label="${label}"`));
-    assert.match(source, /leadingIcon=\{/);
+    assert.match(source, /on(?:Change|Input)=\{\(event\) => setSearch\(event\.(?:target|detail)\.value\)\}/);
   }
 });
 
@@ -1064,9 +865,7 @@ test("small icon actions keep the shared 48px hit target", () => {
   assert.match(appearanceCss, /\.m3-icon-button\s*\{[\s\S]*?width:\s*max\(var\(--m3-target-min\), var\(--m3-icon-button-width\)\);[\s\S]*?height:\s*max\(var\(--m3-target-min\), var\(--m3-icon-button-height\)\);/);
 });
 
-test("navigation actions share M3 button-link primitives without replacing link semantics", () => {
-  const buttonMarkup = renderToStaticMarkup(createElement(M3ButtonLink, { href: "/people/new", variant: "tonal", size: "s", className: "route-action" }, "Add person"));
-  const iconMarkup = renderToStaticMarkup(createElement(M3IconButtonLink, { href: "/search", "aria-label": "Search reminders" }, "search-icon"));
+test("navigation actions preserve link semantics", () => {
   const actionLinkPaths = [
     "../src/components/AppShell.tsx",
     "../src/components/UpcomingPanel.tsx",
@@ -1085,16 +884,13 @@ test("navigation actions share M3 button-link primitives without replacing link 
     "../src/app/not-found.tsx",
   ];
 
-  assert.match(buttonMarkup, /<a[^>]*data-size="s"[^>]*class="m3-button m3-button-tonal route-action"[^>]*href="\/people\/new"[^>]*>Add person<\/a>/);
-  assert.match(iconMarkup, /<a[^>]*aria-label="Search reminders"[^>]*class="m3-icon-button"[^>]*href="\/search"/);
-  assert.match(iconMarkup, /<span aria-hidden="true" class="m3-icon-button-content inline-grid place-items-center">search-icon<\/span>/);
   for (const path of actionLinkPaths) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
     assert.doesNotMatch(source, /<(?:Link|a)\b[^>]*className="[^"]*m3-(?:icon-)?button/);
   }
 });
 
-test("compact primary navigation is limited to primary destinations", () => {
+test("md3.io compact navigation appears only on primary destinations", () => {
   for (const pathname of ["/", "/people", "/subscriptions", "/tasks", "/holidays"]) {
     assert.equal(shouldShowBottomNavigation(pathname), true, `${pathname} is a primary destination`);
   }
@@ -1104,7 +900,7 @@ test("compact primary navigation is limited to primary destinations", () => {
   assert.match(appShellSource, /const showBottomNavigation = shouldShowBottomNavigation\(pathname\)/);
   assert.match(navigationSource, /href: '\/holidays', label: 'Holidays', icon: 'event'/);
   assert.match(appShellSource, /data-bottom-navigation=\{showBottomNavigation \? 'shown' : 'hidden'\}/);
-  assert.match(appShellSource, /\{showBottomNavigation && \(/);
+  assert.match(appShellSource, /\{showBottomNavigation && <div[\s\S]*?<NavigationBar aria-label="Main navigation"/);
   assert.match(appearanceCss, /\.m3-shell\[data-bottom-navigation="hidden"\] \.m3-content\s*\{\s*padding-bottom:\s*var\(--m3-space-8\);\s*\}/);
 });
 
@@ -1132,33 +928,28 @@ test("back navigation uses the shared M3 text button and a 48px target", () => {
   assert.match(markup, /aria-hidden="true"/);
   assert.match(routeErrorMarkup, /href="\/tasks"/);
   assert.match(routeErrorMarkup, />Back<\/a>/);
-  assert.match(backLinkSource, /<M3ButtonLink[\s\S]*?variant="text"[\s\S]*?leadingIcon=/);
+  assert.match(backLinkSource, /<Link[\s\S]*?<ArrowLeft/);
   assert.match(appearanceCss, /--m3-target-min:\s*3rem/);
   assert.match(appearanceCss, /--m3-button-height-s:\s*2\.5rem/);
   assert.match(appearanceCss, /--m3-button-target-inset-s:\s*0\.25rem/);
   assert.match(appearanceCss, /\.m3-button\[data-size="s"\]::before\s*\{\s*inset-block:\s*calc\(-1 \* var\(--m3-button-target-inset-s\)\)/);
-  for (const source of routes) assert.match(source, /<M3BackLink/);
+  for (const source of routes) assert.match(source, /<(?:M3BackLink|Link)[^>]*href=[^>]*>Back\b/);
   for (const source of routes) assert.doesNotMatch(source, /className="m3-button m3-button-text"/);
 });
 
-test("frequent reminder icon actions use the shared M3 icon button API", () => {
+test("frequent reminder actions use named md3.io icon controls and keep their callbacks", () => {
   const upcoming = readFileSync(new URL("../src/components/UpcomingPanel.tsx", import.meta.url), "utf8");
   const selectedDay = readFileSync(new URL("../src/components/SelectedDayPanel.tsx", import.meta.url), "utf8");
-  const taskList = readFileSync(new URL("../src/components/tasks/TasksTable.tsx", import.meta.url), "utf8");
-  const snackbar = readFileSync(new URL("../src/components/ui/M3Snackbar.tsx", import.meta.url), "utf8");
-  const appShell = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
-
-  assert.match(upcoming, /<M3IconButton[\s\S]*?onClick=\{\(\) => onMarkDone\([\s\S]*?aria-label=\{`Mark \$\{occurrence\.item\.name\} done`\}/);
-  assert.match(upcoming, /<M3IconButton[\s\S]*?onClick=\{\(\) => handleSnooze\([\s\S]*?aria-label=\{`Snooze \$\{occurrence\.item\.name\}/);
-  assert.match(selectedDay, /<M3IconButton[\s\S]*?onClick=\{\(\) => onMarkDone\([\s\S]*?aria-label=\{`Mark \$\{occurrence\.item\.name\} done`\}/);
-  assert.match(taskList, /<M3IconButton[\s\S]*?variant="outlined"[\s\S]*?aria-label=\{`Mark \$\{item\.name\} complete`\}/);
-  assert.match(snackbar, /<M3IconButton[\s\S]*?className="m3-snackbar-dismiss"[\s\S]*?aria-label="Dismiss message"/);
-  assert.match(appShell, /<M3IconButton[\s\S]*?ref=\{menuButtonRef\}[\s\S]*?aria-label="More navigation options"[\s\S]*?aria-haspopup="menu"[\s\S]*?aria-expanded=\{menuOpen\}[\s\S]*?aria-controls=\{menuOpen \? 'app-overflow-menu' : undefined\}/);
-  assert.match(appShell, /\{menuOpen && \([\s\S]*?<nav[\s\S]*?id="app-overflow-menu"[\s\S]*?role="menu"/);
+  for (const source of [upcoming, selectedDay]) {
+    assert.match(source, /<IconButton[\s\S]*?onClick=\{\(\) => onMarkDone\([\s\S]*?aria-label=\{`Mark \$\{occurrence\.item\.name\} done`\}/);
+  }
+  assert.match(upcoming, /onClick=\{\(\) => handleSnooze\([\s\S]*?aria-label=\{`Snooze /);
+  assert.match(appShellSource, /<IconButton[^>]*aria-label="More navigation options" aria-haspopup="menu"/);
+  assert.match(appShellSource, /<Menu anchor=\{anchor\}/);
 });
 
 test("Settings actions use the shared M3 button API", () => {
-  assert.match(settingsSource, /import \{ M3Button \} from '@\/components\/ui\/Button'/);
+  assert.match(settingsSource, /import \{[^}]*Button as M3Button[^}]*\} from 'material\/react'/);
   assert.match(settingsSource, /<M3Button/);
   assert.doesNotMatch(settingsSource, /<button\b|<\/button>/);
 });
@@ -1172,53 +963,45 @@ test("Templates actions use shared M3 buttons while keeping specialized controls
 });
 
 test("login and reminder create actions use shared M3 buttons", () => {
-  assert.match(loginSource, /import \{ M3Button, M3IconButton \} from '@\/components\/ui\/Button'/);
-  assert.match(loginSource, /<M3Button type="submit" disabled=\{loading\}/);
+  assert.match(loginSource, /import \{[^}]*\bButton\b[^}]*\} from 'material\/react'/);
+  assert.match(loginSource, /<(?:M3Button|Button)\b[^>]*type="submit"[^>]*disabled=\{loading\}/);
   assert.match(loginSource, /variant="outlined" onClick=\{handleGoogleLogin\}/);
   assert.match(loginSource, /variant="tonal" onClick=\{handleMagicLink\}/);
-  assert.match(personCreateSource, /<M3Button[\s\S]*?type="submit"[\s\S]*?>[\s\S]*?Add Person/);
-  assert.match(subscriptionCreateSource, /<M3Button type="submit" disabled=\{loading\}[\s\S]*?Add Subscription/);
-  assert.match(taskCreateSource, /<M3Button type="submit" disabled=\{loading\}[\s\S]*?Add Task/);
+  assert.match(personCreateSource, /<(?:M3Button|Button)[\s\S]*?type="submit"[\s\S]*?>[\s\S]*?Add Person/);
+  assert.match(subscriptionCreateSource, /<(?:M3Button|Button)\b[^>]*type="submit"[^>]*disabled=\{loading\}[\s\S]*?Add Subscription/);
+  assert.match(taskCreateSource, /<(?:M3Button|Button)\b[^>]*type="submit"[^>]*disabled=\{loading\}[\s\S]*?Add Task/);
   for (const page of [taskCreateSource, taskEditSource]) {
     assert.match(page, /<M3IconChoiceGroup[\s\S]*?legend="Icon"[\s\S]*?name="task-icon"/);
     assert.doesNotMatch(page, /aria-pressed=\{iconKey === key\}/);
   }
 });
 
-test("task icon choice is one labeled native radio group with single selection", () => {
+test("task icon choice exposes one named controlled md3.io single selection group", () => {
   const markup = renderToStaticMarkup(createElement(M3IconChoiceGroup, {
-    legend: "Icon",
-    name: "task-icon",
-    value: "trash",
-    options: [
+    legend: "Icon", name: "task-icon", value: "trash", options: [
       { value: "trash", label: "Trash", icon: "delete" },
       { value: "calendar", label: "Calendar", icon: "calendar_month" },
-    ],
-    onChange: () => {},
+    ], onChange() {},
   }));
-
-  assert.match(markup, /<fieldset class="m3-icon-choice-group"><legend class="m3-icon-choice-legend">Icon<\/legend>/);
-  assert.equal((markup.match(/type="radio"/g) ?? []).length, 2);
-  assert.equal((markup.match(/name="task-icon"/g) ?? []).length, 2);
-  assert.equal((markup.match(/checked=""/g) ?? []).length, 1);
-  assert.match(markup, /aria-hidden="true"/);
-  assert.doesNotMatch(markup, /aria-pressed/);
+  assert.match(markup, /<legend[^>]*>Icon<\/legend>/);
+  assert.match(markup, /<m-button-group(?=[^>]*selection="single")(?=[^>]*value="trash")(?=[^>]*aria-label="Icon")[^>]*>/);
+  for (const [value,label] of [["trash","Trash"],["calendar","Calendar"]]) {
+    assert.match(markup, new RegExp('<m-button-group-item(?=[^>]*value="'+value+'")(?=[^>]*label="'+label+'")[^>]*>'));
+  }
 });
 
 test("system, notifications, and holiday actions use shared M3 buttons", () => {
-  assert.match(appErrorSource, /<M3Button[\s\S]*?onClick=\{handleRetry\}[\s\S]*?Try again/);
+  assert.match(appErrorSource, /<(?:M3Button|Button)[\s\S]*?onClick=\{handleRetry\}[\s\S]*?Try again/);
   assert.doesNotMatch(appErrorSource, /<button\b/);
-  assert.match(notificationsSource, /<M3Button[^>]*variant="text"[^>]*onClick=\{markAllRead\}/);
+  assert.match(notificationsSource, /<(?:M3Button|Button)[^>]*variant="text"[^>]*onClick=\{markAllRead\}/);
   assert.match(notificationsSource, /<M3ListItemButton[\s\S]*?aria-label=\{`Mark \$\{notification\.title\} as read`\}/);
   assert.doesNotMatch(notificationsSource, /<button\b/);
   assert.doesNotMatch(holidaysSource, /<button\b/);
-  assert.match(holidaysSource, /<M3SelectableCardButton[\s\S]*?selected=\{active\}/);
-  assert.match(holidaysSource, /from '@\/components\/ui\/List'/);
+  assert.match(holidaysSource, /<Button[^>]*\btoggle\b[\s\S]*?selected=\{active\}/);
   assert.doesNotMatch(holidaysSource, /disabled:opacity-60/);
-  assert.match(appearanceCss, /\.m3-selectable-card:disabled[\s\S]*?--m3-opacity-disabled-outline[\s\S]*?--m3-opacity-disabled-content/);
-  assert.match(holidaysSource, /<M3Button[^>]*variant="outlined"[^>]*onClick=\{\(\) => void loadSubscribed\(\)\}/);
+  assert.match(holidaysSource, /<(?:M3Button|Button)[^>]*variant="outlined"[^>]*onClick=\{\(\) => void loadSubscribed\(\)\}/);
   assert.doesNotMatch(newHolidaySource, /<button\b/);
-  assert.match(newHolidaySource, /<M3Button[^>]*type="submit"[^>]*disabled=\{loading\}/);
+  assert.match(newHolidaySource, /<(?:M3Button|Button)[^>]*type="submit"[^>]*disabled=\{loading\}/);
 });
 
 test("task create and edit timezone helpers use the same body-small type role", () => {
@@ -1226,21 +1009,21 @@ test("task create and edit timezone helpers use the same body-small type role", 
   assert.match(taskEditSource, /className="m3-type-body-small mt-2 text-on-surface-variant"/);
 });
 
-test("desktop notifications navigation retains an accessible name when its label is visually hidden", () => {
-  assert.match(appShellSource, /className="m3-nav-link" href="\/notifications" aria-label="Notifications"/);
+test("shell notifications action delegates to a named md3.io IconButton", () => {
+  assert.match(appShellSource, /<IconButton aria-label="Notifications" onClick=\{\(\) => router\.push\('\/notifications'\)\}/);
 });
 
 test("calendar period navigation uses accessible shared M3 icon buttons", () => {
   const calendarSource = readFileSync(new URL("../src/components/Calendar.tsx", import.meta.url), "utf8");
-  assert.match(calendarSource, /<M3IconButton onClick=\{\(\) => navigate\(-1\)\} aria-label=\{view === 'week' \? 'Previous week' : 'Previous month'\}/);
-  assert.match(calendarSource, /<M3IconButton onClick=\{\(\) => navigate\(1\)\} aria-label=\{view === 'week' \? 'Next week' : 'Next month'\}/);
+  assert.match(calendarSource, /<IconButton onClick=\{\(\) => navigate\(-1\)\} aria-label=\{view === "week" \? "Previous week" : "Previous month"\}/);
+  assert.match(calendarSource, /<IconButton onClick=\{\(\) => navigate\(1\)\} aria-label=\{view === "week" \? "Next week" : "Next month"\}/);
 });
 
 test("person, subscription, and task edit forms use the shared M3 submit button", () => {
   for (const route of ["people", "subscriptions", "tasks"]) {
     const source = readFileSync(new URL(`../src/app/${route}/[id]/edit/page.tsx`, import.meta.url), "utf8");
-    assert.match(source, /<M3Button type="submit" disabled=\{loading\}/);
-    assert.match(source, /import \{ M3Button \} from '@\/components\/ui\/Button'/);
+    assert.match(source, /<(?:M3Button|Button)\b[^>]*type="submit"[^>]*disabled=\{loading\}/);
+    assert.match(source, /import \{[^}]*\b(?:M3Button|Button)\b[^}]*\} from '(?:@\/components\/ui\/Button|material\/react)'/);
   }
 });
 
@@ -1250,13 +1033,18 @@ test("dashboard calendar only sticks when the viewport has enough height", () =>
   assert.doesNotMatch(containerColumns, /\.m3-dashboard-calendar\s*\{\s*position: sticky/);
 });
 
-test("floating surfaces use centralized M3 elevation roles", () => {
-  assert.match(appearanceCss, /\.m3-overflow-menu\s*\{[^}]*box-shadow:\s*var\(--m3-elevation-3\)/);
-  assert.match(appearanceCss, /\.rm-surface-elevated\s*\{[^}]*box-shadow:\s*var\(--m3-elevation-2\)/);
-  assert.match(appearanceCss, /\.m3-dialog\s*\{[^}]*box-shadow:\s*var\(--m3-elevation-5\)/);
-  assert.match(appearanceCss, /\.m3-snackbar\s*\{[^}]*box-shadow:\s*var\(--m3-elevation-3\)/);
+test("menus, dialogs, snackbars, and cards use md3.io surface components", () => {
+  const modalSource = readFileSync(new URL("../src/components/ui/Modal.tsx", import.meta.url), "utf8");
+  const snackbarSource = readFileSync(new URL("../src/components/ui/M3Snackbar.tsx", import.meta.url), "utf8");
+  assert.match(appShellSource, /import \{[^}]*\bMenu\b[^}]*\bMenuItem\b[^}]*\} from 'material\/react'/);
+  assert.match(appShellSource, /<Menu anchor=\{anchor\}/);
+  assert.match(modalSource, /import \{ Dialog \} from 'material\/react'/);
+  assert.match(modalSource, /<Dialog[\s\S]*?headline=\{title\}/);
+  assert.match(snackbarSource, /import \{ Snackbar \} from 'material\/react'/);
+  assert.match(snackbarSource, /<Snackbar[\s\S]*?dismissible/);
+  assert.match(masterDetailSource, /import \{ Card \} from 'material\/react'/);
+  assert.match(masterDetailSource, /<Card variant="filled"/);
   assert.match(appearanceCss, /\.m3-stat-card:hover\s*\{[^}]*box-shadow:\s*var\(--m3-elevation-2\)/);
-  assert.doesNotMatch(appearanceCss, /\.m3-button:hover\s*\{[^}]*box-shadow:/);
 });
 
 test("M3 Expressive buttons morph to size-specific pressed corners and invert toggle shapes", () => {
@@ -1272,19 +1060,11 @@ test("M3 Expressive buttons morph to size-specific pressed corners and invert to
   assert.match(appearanceCss, /\.m3-icon-button\[data-size\]:active:not\(:disabled\)\s*\{\s*--m3-icon-button-shape:\s*var\(--m3-icon-button-pressed-shape\)/);
 });
 
-test("M3 Expressive button square and selected shapes use the official size tokens", () => {
-  const corners = {
-    xs: "medium",
-    s: "medium",
-    m: "large",
-    l: "extra-large",
-    xl: "extra-large",
-  };
-  const rules = [
-    ...appearanceCss.matchAll(/\.m3-button\[data-size="(xs|s|m|l|xl)"\]\s*\{\s*--m3-button-square-radius:\s*var\(--m3-shape-corner-([a-z-]+)\);\s*\}/g),
-  ];
-  assert.deepEqual(Object.fromEntries(rules.map(([, size, corner]) => [size, corner])), corners);
-  assert.match(buttonSource, /const corner = \{ xs: 'medium', s: 'medium', m: 'large', l: 'extra-large', xl: 'extra-large' \}\[size\] \?\? 'medium'/);
+test("md3.io buttons forward selected state and square shape", () => {
+  assert.match(buttonSource, /<Button[\s\S]*?toggle=\{pressed !== undefined\} selected=\{Boolean\(pressed\)\}/);
+  assert.match(buttonSource, /<IconButton[\s\S]*?toggle=\{pressed !== undefined\} selected=\{Boolean\(pressed\)\}/);
+  const appearance = readFileSync(new URL("../src/app/settings/appearance/page.tsx", import.meta.url), "utf8");
+  assert.match(appearance, /<Button[\s\S]*?shape="square"\s+toggle\s+selected=\{selected\}/);
 });
 
 test("M3 Expressive button sizes use the complete generated typography roles", () => {
@@ -1366,8 +1146,8 @@ test("expanded detail routes expose a searchable selected master list", () => {
   }, createElement("h1", null, "Noa details")));
 
   assert.match(markup, /aria-label="People list"/);
-  assert.match(markup, /<label[^>]*for="master-detail-search-person"[^>]*>Search people/);
-  assert.match(markup, /<input(?=[^>]*id="master-detail-search-person")(?=[^>]*type="search")[^>]*>/);
+  assert.match(markup, /<m-text-field(?=[^>]*id="master-detail-search-person")(?=[^>]*label="Search people")[^>]*>/);
+  assert.match(markup, /<m-text-field(?=[^>]*id="master-detail-search-person")(?=[^>]*type="search")[^>]*>/);
   assert.match(markup, /href="\/people\/person-2"/);
   assert.match(markup, /aria-current="page"/);
   assert.match(markup, /Noa details/);
@@ -1381,7 +1161,7 @@ test("foldable two-segment detail layout accounts for the navigation rail and hi
   const foldableRules = appearanceCss.match(/@media \(horizontal-viewport-segments: 2\) and \(min-width: 60rem\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
 
   assert.match(foldableRules, /\.m3-content\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*none;/);
-  assert.match(foldableRules, /env\(viewport-segment-width 0 0\) - var\(--m3-nav-width, 5\.5rem\) - var\(--m3-content-padding-inline\)/);
+  assert.match(foldableRules, /env\(viewport-segment-width 0 0\) - var\(--m3-shell-navigation-width, 6rem\) - var\(--m3-content-padding-inline\)/);
   assert.match(foldableRules, /env\(viewport-segment-width 1 0\) - var\(--m3-content-padding-inline\)/);
   assert.match(foldableRules, /env\(viewport-segment-left 1 0\) - env\(viewport-segment-left 0 0\) - env\(viewport-segment-width 0 0\)/);
   assert.match(foldableRules, /\.m3-master-detail-back\s*\{\s*display:\s*none/);

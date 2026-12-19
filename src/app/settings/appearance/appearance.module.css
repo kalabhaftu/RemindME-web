@@ -1,0 +1,92 @@
+.page {
+  display: grid;
+  gap: 1rem;
+  width: min(100%, 52.5rem);
+  margin-inline: auto;
+}
+
+.section {
+  --mtrl-sys-color-surface-container-highest: var(--m3-surface-container-low);
+}
+
+.sectionContent {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.sectionContent h2,
+.sectionContent h3,
+.sectionContent p {
+  margin: 0;
+}
+
+.preview {
+  --mtrl-sys-color-surface: var(--m3-surface-container);
+  --mtrl-sys-color-outline-variant: var(--m3-outline-variant);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 50%;
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  font-weight: 600;
+}
+
+.previewDetails {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+
+.previewBadge {
+  --mtrl-sys-color-tertiary: var(--m3-tertiary-container);
+  --mtrl-sys-color-on-tertiary: var(--m3-on-tertiary-container);
+}
+
+.choiceGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.paletteGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.reset {
+  inline-size: fit-content;
+}
+
+.choiceLabel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  white-space: normal;
+}
+
+.swatch {
+  flex: 0 0 auto;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-radius: 50%;
+}
+
+.colorPicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.colorPicker input {
+  inline-size: 3rem;
+  block-size: 3rem;
+  cursor: pointer;
+}

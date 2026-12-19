@@ -36,8 +36,7 @@ export function TasksClient({ initialItems }: { initialItems: ReminderItemWithDe
 
   return (
     <AppShell title="Tasks" action={<AddButton href="/tasks/new" label="Add Task" />}>
-      <h1 className="m3-page-title">Tasks</h1>
-      <p className="m3-page-description">Keep chores, habits, and one-off to-dos with their due dates and repeat schedules.</p>
+      <h1 className="sr-only">Tasks</h1>
       <TasksTable items={initialItems} onMarkDone={markDone} />
     </AppShell>
   )

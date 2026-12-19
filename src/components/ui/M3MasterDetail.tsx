@@ -1,11 +1,12 @@
 'use client'
 
+import { Card, List, ListItem, TextField } from 'material/react'
 import { useMemo, useState, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
 import type { ReminderItemWithDetails } from '@/app/actions/reminders'
 import { MaterialSymbol } from './MaterialSymbol'
-import { M3List, M3ListItemLink } from './List'
-import { M3ButtonLink } from './M3ButtonLink'
-import { M3TextField } from './M3TextField'
+import { symbolMarkup } from '@/components/dashboard-icons'
+import Link from 'next/link'
 
 type M3MasterDetailProps = {
   category: 'person' | 'subscription' | 'task'
@@ -27,6 +28,7 @@ const CATEGORY_ICONS = {
 } as const
 
 export function M3MasterDetail({ category, items, selectedId, children }: M3MasterDetailProps) {
+  const router = useRouter()
   const label = CATEGORY_LABELS[category]
   const [query, setQuery] = useState('')
   const filteredItems = useMemo(() => {
@@ -42,44 +44,46 @@ export function M3MasterDetail({ category, items, selectedId, children }: M3Mast
 
   return (
     <div className="m3-master-detail">
-      <aside className="m3-card m3-master-detail-list" aria-label={`${label} list`}>
-        <header className="m3-master-detail-header">
-          <h2 className="m3-type-title-large-emphasized">{label}</h2>
-          <p className="m3-type-body-small text-on-surface-variant">{items.length} {items.length === 1 ? 'item' : 'items'}</p>
-        </header>
-        <M3TextField
-          id={`master-detail-search-${category}`}
-          label={`Search ${label.toLocaleLowerCase()}`}
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          leadingIcon={<MaterialSymbol name="search" size={20} />}
-          wrapperClassName="m3-master-detail-search"
-        />
-        <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{resultAnnouncement}</p>
-        {filteredItems.length ? (
-          <M3List className="m3-master-detail-items" aria-label={`${label} results`}>
-            {filteredItems.map((item) => (
-              <M3ListItemLink
-                key={item.id}
-                href={`/${category === 'person' ? 'people' : category === 'subscription' ? 'subscriptions' : 'tasks'}/${item.id}`}
-                selected={item.id === selectedId}
-                aria-label={item.name}
-                headline={item.name}
-                lines={1}
-              >
-                <span className="m3-master-detail-icon" aria-hidden="true"><MaterialSymbol name={CATEGORY_ICONS[category]} size={20} /></span>
-              </M3ListItemLink>
-            ))}
-          </M3List>
-        ) : (
-          <p className="m3-type-body-medium text-on-surface-variant">No matching {label.toLocaleLowerCase()}.</p>
-        )}
-        <M3ButtonLink className="m3-master-detail-add" variant="tonal" href={`/${category === 'person' ? 'people' : category === 'subscription' ? 'subscriptions' : 'tasks'}/new`}>
-          <MaterialSymbol name="add" size={20} ariaHidden="true" />
-          Add {category === 'person' ? 'person' : category}
-        </M3ButtonLink>
-      </aside>
+      <Card variant="filled" fullWidth className="m3-master-detail-list !p-0">
+        <aside className="grid max-h-[calc(100dvh_-_var(--m3-space-8)_-_var(--m3-space-8))] grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-3" aria-label={`${label} list`}>
+          <header className="m3-master-detail-header">
+            <h2 className="m3-type-title-large-emphasized">{label}</h2>
+            <p className="m3-type-body-small text-on-surface-variant">{items.length} {items.length === 1 ? 'item' : 'items'}</p>
+          </header>
+          <TextField
+            className="m3-master-detail-search w-full"
+            variant="outlined"
+            id={`master-detail-search-${category}`}
+            label={`Search ${label.toLocaleLowerCase()}`}
+            type="search"
+            value={query}
+            onInput={(event) => setQuery(event.detail.value)}
+            leadingIcon={symbolMarkup('search', 20)}
+          />
+          <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{resultAnnouncement}</p>
+          {filteredItems.length ? (
+            <List className="m3-master-detail-items" aria-label={`${label} results`}>
+              {filteredItems.map((item) => (
+                <ListItem
+                  key={item.id}
+                  kind="button"
+                  selected={item.id === selectedId}
+                  aria-label={item.name}
+                  headline={item.name}
+                  leadingIcon={symbolMarkup(CATEGORY_ICONS[category], 20)}
+                  onClick={() => router.push(`/${category === 'person' ? 'people' : category === 'subscription' ? 'subscriptions' : 'tasks'}/${item.id}`)}
+                />
+              ))}
+            </List>
+          ) : (
+            <p className="m3-type-body-medium text-on-surface-variant">No matching {label.toLocaleLowerCase()}.</p>
+          )}
+          <Link className="m3-master-detail-add underline" href={`/${category === 'person' ? 'people' : category === 'subscription' ? 'subscriptions' : 'tasks'}/new`}>
+            <MaterialSymbol name="add" size={20} ariaHidden="true" />
+            Add {category === 'person' ? 'person' : category}
+          </Link>
+        </aside>
+      </Card>
       <section className="m3-master-detail-content" aria-label={`${label} details`}>
         {children}
       </section>

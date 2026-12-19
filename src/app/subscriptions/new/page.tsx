@@ -1,17 +1,14 @@
 'use client'
 
-import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
-
 import { Suspense, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { M3BackLink } from '@/components/ui/M3BackLink'
-import { M3DateField } from '@/components/ui/M3DateField'
-import { M3TextField } from '@/components/ui/M3TextField'
-import { M3Button } from '@/components/ui/Button'
+import { Button, Card, Datepicker, LoadingIndicator, Select, SelectOption, TextField } from 'material/react'
 import { createReminder } from '@/app/actions/reminders'
 import { AppShell } from '@/components/AppShell'
 import { BrandPicker } from '@/components/subscriptions/BrandPicker'
 import { NotificationPrefsForm, useDefaultPrefs, useEditableDefaultPrefs, prefsMatrixToPayload } from '@/components/forms/NotificationPrefs'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 import { getBrandfetchLogoUrl } from '@/lib/brandfetch'
 import { applyTemplateNotificationDefaults } from '@/lib/notification-preferences'
 
@@ -95,21 +92,23 @@ function NewSubscriptionForm() {
   return (
     <AppShell title="Add Subscription">
       <div className="mx-auto w-full max-w-3xl">
-        <M3BackLink href="/subscriptions" className="mb-8">Back to Subscriptions</M3BackLink>
+        <Link href="/subscriptions" className="mb-8 inline-flex min-h-12 items-center gap-2 text-primary hover:underline">
+          <MaterialSymbol name="arrow_back" size={20} ariaHidden />
+          Back to Subscriptions
+        </Link>
 
-        <h1 className="m3-page-title mb-1">Add a subscription</h1>
-        <p className="m3-page-description">Search a service name or website, then choose the matching brand and domain.</p>
+        <h1 className="m3-page-title mb-6">Add a subscription</h1>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && <div role="alert" className="p-3 rounded-lg bg-error-container border border-error text-on-error-container text-sm">{error}</div>}
 
-          <section className="m3-card grid grid-cols-1 gap-5 p-5">
+          <Card variant="filled" className="grid grid-cols-1 gap-5 p-5">
             <h3 className="m3-type-title-medium text-on-surface">Service</h3>
 
             <div>
-              <M3TextField id="subscription-name" label="Name" required value={name} error={nameFieldError || undefined}
+              <TextField className="w-full" variant="outlined" id="subscription-name" label="Name" required value={name} error={Boolean(nameFieldError)} supportingText={nameFieldError || undefined}
                 onInvalid={() => setNameFieldError('Enter a service name.')}
-                onChange={e => { setName(e.target.value); setLogoUrl(''); setLogoDomain(''); setLogoPreviewUrl(''); if (e.target.value.trim()) setNameFieldError('') }}
+                onInput={e => { setName(e.detail.value); setLogoUrl(''); setLogoDomain(''); setLogoPreviewUrl(''); if (e.detail.value.trim()) setNameFieldError('') }}
                 placeholder="Service name" />
               <BrandPicker
                 name={name}
@@ -125,88 +124,102 @@ function NewSubscriptionForm() {
             </div>
 
             <div>
-              <M3DateField
+              <Datepicker
+                className="w-full"
+                variant="docked"
                 id="subscription-renewal"
                 label="Renewal date"
                 required
-                error={renewalDateFieldError || undefined}
+                supportingText={renewalDateFieldError || undefined}
                 value={renewalDate}
-                onChange={value => { setRenewalDate(value); if (value) setRenewalDateFieldError('') }}
+                onChange={event => {
+                  const value = event.detail.value
+                  setRenewalDate(value)
+                  if (value) setRenewalDateFieldError('')
+                }}
               />
             </div>
 
             <div className="m3-subscription-billing-grid">
               <div>
-                <M3TextField id="subscription-amount" label="Amount" type="number" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)} />
+                <TextField className="w-full" variant="outlined" id="subscription-amount" label="Amount" type="number" value={billingAmount} onInput={e => setBillingAmount(e.detail.value)} />
               </div>
               <div>
-                <M3MenuSelectField
+                <Select
                   id="subscription-currency"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
                   label="Currency"
                   value={billingCurrency}
-                  onValueChange={setBillingCurrency}
-                  options={[
-                    { value: 'USD', label: 'USD' },
-                    { value: 'EUR', label: 'EUR' },
-                    { value: 'GBP', label: 'GBP' },
-                  ]}
-                />
+                  onChange={e => setBillingCurrency(e.detail.value ?? 'USD')}
+                >
+                  <SelectOption value="USD">USD</SelectOption>
+                  <SelectOption value="EUR">EUR</SelectOption>
+                  <SelectOption value="GBP">GBP</SelectOption>
+                </Select>
               </div>
               <div className="m3-subscription-cycle">
-                <M3MenuSelectField
+                <Select
                   id="subscription-cycle"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
                   label="Cycle"
                   value={cycle}
-                  onValueChange={value => setCycle(value as 'weekly' | 'monthly' | 'yearly')}
-                  options={[
-                    { value: 'weekly', label: 'Weekly' },
-                    { value: 'monthly', label: 'Monthly' },
-                    { value: 'yearly', label: 'Yearly' },
-                  ]}
-                />
+                  onChange={e => setCycle((e.detail.value ?? 'monthly') as 'weekly' | 'monthly' | 'yearly')}
+                >
+                  <SelectOption value="weekly">Weekly</SelectOption>
+                  <SelectOption value="monthly">Monthly</SelectOption>
+                  <SelectOption value="yearly">Yearly</SelectOption>
+                </Select>
               </div>
             </div>
 
             <div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <M3MenuSelectField
+                <Select
                   id="subscription-ends"
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
                   label="Repeat for"
                   value={ends}
-                  onValueChange={value => setEnds(value as typeof ends)}
-                  options={[
-                    { value: 'never', label: 'Forever' },
-                    { value: 'after_occurrences', label: 'Number of renewals' },
-                    { value: 'on_date', label: 'Until date' },
-                  ]}
-                />
+                  onChange={e => setEnds((e.detail.value ?? 'never') as typeof ends)}
+                >
+                  <SelectOption value="never">Forever</SelectOption>
+                  <SelectOption value="after_occurrences">Number of renewals</SelectOption>
+                  <SelectOption value="on_date">Until date</SelectOption>
+                </Select>
                 {ends === 'after_occurrences' && (
-                  <M3TextField id="subscription-repeat-count" label="Number of renewals" type="number" min="1" value={endsValue} onChange={e => setEndsValue(e.target.value)} placeholder="Number of renewals" />
+                  <TextField className="w-full" variant="outlined" id="subscription-repeat-count" label="Number of renewals" type="number" value={endsValue} onInput={e => setEndsValue(e.detail.value)} placeholder="Number of renewals" />
                 )}
                 {ends === 'on_date' && (
-                  <M3DateField
+                  <Datepicker
+                    className="w-full"
+                    variant="docked"
                     id="subscription-ends-date"
                     label="Subscription end date"
                     value={endsValue}
-                    onChange={setEndsValue}
+                    onChange={event => setEndsValue(event.detail.value)}
                   />
                 )}
               </div>
             </div>
 
             <div>
-              <M3TextField as="textarea" id="subscription-notes" label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={2} />
+              <TextField className="w-full" variant="outlined" type="multiline" id="subscription-notes" label="Notes" value={notes} onInput={e => setNotes(e.detail.value)} />
             </div>
-          </section>
+          </Card>
 
           <section className="grid gap-4">
             <h3 className="m3-type-title-medium text-on-surface">Notification preferences</h3>
             <NotificationPrefsForm matrix={prefsMatrix} onChange={setPrefsMatrix} />
           </section>
 
-          <M3Button type="submit" disabled={loading} className="w-full">
-            {loading ? 'Saving...' : 'Add Subscription'}
-          </M3Button>
+          <Button variant="filled" type="submit" loading={loading} disabled={loading}>
+            {loading ? 'Saving…' : 'Add Subscription'}
+          </Button>
         </form>
       </div>
     </AppShell>
@@ -215,7 +228,7 @@ function NewSubscriptionForm() {
 
 export default function NewSubscriptionPage() {
   return (
-    <Suspense fallback={<AppShell title="Add Subscription"><div className="m3-loading-state" role="status">Loading form…</div></AppShell>}>
+    <Suspense fallback={<AppShell title="Add Subscription"><div className="m3-loading-state" role="status"><LoadingIndicator ariaLabel="Loading subscription form" /><span>Loading form…</span></div></AppShell>}>
       <NewSubscriptionForm />
     </Suspense>
   )

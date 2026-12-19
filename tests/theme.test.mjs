@@ -8,8 +8,6 @@ import {
   normalizeAppearance,
   normalizeSeed,
 } from '../src/lib/design/theme.ts'
-import { M3_EXPRESSIVE_SHAPE_NAMES } from '../src/components/ui/shape-catalog.ts'
-import { materialShapeClipPath } from '../src/lib/design/expressive-shapes.mjs'
 
 function contrastRatio(foreground, background) {
   const luminance = (hex) => {
@@ -39,10 +37,10 @@ describe('Material 3 Expressive appearance preferences', () => {
 
   it('keeps valid settings and replaces invalid values with defaults', () => {
     assert.deepEqual(normalizeAppearance({
-      mode: 'amoled', seed: '#123ABC', contrast: 'high', density: 'compact',
+      mode: 'amoled', variant: 'vibrant', seed: '#123ABC', contrast: 'high', density: 'compact',
       motion: 'reduced', navigation: 'rail',
     }), {
-      mode: 'amoled', seed: '#123abc', contrast: 'high', density: 'compact',
+      mode: 'amoled', variant: 'vibrant', seed: '#123abc', contrast: 'high', density: 'compact',
       motion: 'reduced', navigation: 'rail',
     })
     assert.deepEqual(normalizeAppearance({ mode: 'unknown', seed: '#123', density: 'large' }), DEFAULT_APPEARANCE)
@@ -225,25 +223,6 @@ describe('Material 3 Expressive appearance preferences', () => {
             }
           }
         }
-      }
-    }
-  })
-
-  it('exposes 35 distinct expressive shape names', () => {
-    assert.equal(M3_EXPRESSIVE_SHAPE_NAMES.length, 35)
-    assert.equal(new Set(M3_EXPRESSIVE_SHAPE_NAMES).size, 35)
-  })
-
-  it('generates a normalized clip path for every expressive shape', () => {
-    for (const shape of M3_EXPRESSIVE_SHAPE_NAMES) {
-      const clipPath = materialShapeClipPath(shape)
-      assert.match(clipPath, /^polygon\(/, shape)
-      const points = clipPath.slice('polygon('.length, -1).split(',')
-      assert.equal(points.length, 96, shape)
-      for (const point of points) {
-        const [x, y] = point.trim().replaceAll('%', '').split(/\s+/).map(Number)
-        assert.ok(Number.isFinite(x) && Number.isFinite(y), `${shape}: finite coordinates`)
-        assert.ok(x >= 0 && x <= 100 && y >= 0 && y <= 100, `${shape}: coordinates fit the mask`)
       }
     }
   })

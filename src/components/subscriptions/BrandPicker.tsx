@@ -2,9 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { getBrandfetchLogoUrl, isBrandfetchIconUrl } from '@/lib/brandfetch'
-import { M3Button } from '@/components/ui/Button'
-import { M3List, M3ListItemButton } from '@/components/ui/List'
-import { M3TextField } from '@/components/ui/M3TextField'
+import { Button, List, ListItem, Search } from 'material/react'
 import { ResilientBrandImage } from '@/components/ui/ResilientBrandImage'
 
 type BrandSearchMatch = { name: string; domain: string; icon: string }
@@ -34,10 +32,11 @@ export function BrandPicker({ name, logoUrl, logoDomain, previewUrl, onSelect }:
     setSearchTerm(current => current === previous ? name : current)
   }, [name])
 
-  const searchBrands = async () => {
-    if (!query) return
+  const searchBrands = async (term = query) => {
+    const submittedQuery = term.trim()
+    if (!submittedQuery || (searchState === 'loading' && resultsFor === submittedQuery)) return
     const currentRequest = ++requestId.current
-    setResultsFor(query)
+    setResultsFor(submittedQuery)
     setMatches([])
 
     if (!clientId) {
@@ -47,7 +46,7 @@ export function BrandPicker({ name, logoUrl, logoDomain, previewUrl, onSelect }:
 
     setSearchState('loading')
     try {
-      const response = await fetch(`https://api.brandfetch.io/v2/search/${encodeURIComponent(query)}?c=${encodeURIComponent(clientId)}`)
+      const response = await fetch(`https://api.brandfetch.io/v2/search/${encodeURIComponent(submittedQuery)}?c=${encodeURIComponent(clientId)}`)
       if (!response.ok) throw new Error(`Brand search failed (${response.status})`)
       const result = await response.json() as BrandSearchMatch[]
       if (currentRequest !== requestId.current) return
@@ -72,22 +71,29 @@ export function BrandPicker({ name, logoUrl, logoDomain, previewUrl, onSelect }:
 
   return (
     <div className="mt-3 grid gap-2">
-      <M3TextField
+      <Search
         id="subscription-logo-search"
-        label="Search logo by name or website"
-        supportingText="Search with a service name or its exact domain; the service name above stays unchanged. Confirm the domain before choosing."
+        ariaLabel="Search logo by name or website"
+        fullWidth
+        noExpandOnFocus
         value={searchTerm}
-        onChange={event => setSearchTerm(event.target.value)}
+        onInput={event => setSearchTerm(event.detail.value)}
+        onChange={event => void searchBrands(event.detail.value)}
         placeholder="Brand name or website domain"
       />
+      <p className="text-xs text-on-surface-variant">
+        Search by brand name or exact website domain. Confirm the domain before choosing. Your subscription name stays the same.
+      </p>
       <div className="flex flex-wrap items-center gap-3">
-        <M3Button
+        <Button
+          type="button"
           variant="tonal"
+          loading={searchState === 'loading' && resultsAreCurrent}
           disabled={!query || (searchState === 'loading' && resultsAreCurrent)}
           onClick={() => void searchBrands()}
         >
           {searchState === 'loading' && resultsAreCurrent ? 'Searching…' : 'Search brands'}
-        </M3Button>
+        </Button>
         <span className="text-xs text-on-surface-variant" role="status" aria-live="polite">
           {resultsAreCurrent && searchState === 'loading'
             ? 'Searching Brandfetch…'
@@ -100,24 +106,20 @@ export function BrandPicker({ name, logoUrl, logoDomain, previewUrl, onSelect }:
       </div>
 
       {resultsAreCurrent && matches.length > 0 && (
-        <M3List className="grid gap-2" aria-label="Matching brands">
+        <List className="grid gap-2" aria-label="Matching brands">
           {matches.map(brand => (
-            <M3ListItemButton
+            <ListItem
               key={brand.domain}
-              leading={(
-                // eslint-disable-next-line @next/next/no-img-element -- Brandfetch requires its returned icon URL to be embedded directly.
-                <img src={brand.icon} alt="" className="h-10 w-10 rounded-lg object-contain" />
-              )}
+              kind="button"
+              leadingImage={brand.icon}
               headline={brand.name}
               supportingText={brand.domain}
               selected={logoDomain === brand.domain}
               aria-label={`Choose ${brand.name}, ${brand.domain}`}
               onClick={() => selectBrand(brand)}
-            >
-              {null}
-            </M3ListItemButton>
+            />
           ))}
-        </M3List>
+        </List>
       )}
 
       {currentPreviewUrl && (

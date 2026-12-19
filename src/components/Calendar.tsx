@@ -1,6 +1,8 @@
 'use client'
 
-import { KeyboardEvent, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { Button, ButtonGroup, ButtonGroupItem, Card, IconButton } from 'material/react'
+import { symbolMarkup } from './dashboard-icons'
+import { KeyboardEvent, useEffect, useRef, useState } from 'react'
 import {
   format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
   eachDayOfInterval, isSameMonth, isSameDay, isToday, addDays,
@@ -8,23 +10,8 @@ import {
 import { ReminderOccurrence } from '@/utils/computed-fields'
 import { cn } from '@/lib/cn'
 import { getCalendarNavigationDate, getCalendarPeriodNavigationDate } from '@/lib/design/calendar-navigation'
-import { M3ButtonGroup, M3IconButton } from '@/components/ui/Button'
-import { ChevronLeft, ChevronRight } from '@/components/ui/MaterialIcons'
-import { useInteractiveSpringValue } from '@/components/ui/useInteractiveSpringValue'
 
 export type CalendarView = 'month' | 'week' | 'agenda'
-
-function CalendarDayButton({ children, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { children: ReactNode }) {
-  const elementRef = useRef<HTMLButtonElement>(null)
-  useInteractiveSpringValue({
-    elementRef,
-    variable: '--m3-calendar-day-press-scale',
-    initialValue: () => 1,
-    targetValue: (element) => element.matches(':active') ? 0.94 : 1,
-  })
-
-  return <button {...props} ref={elementRef} className={className}>{children}</button>
-}
 
 interface CalendarProps {
   currentDate: Date
@@ -80,14 +67,14 @@ function describeDayOccurrences(dayOccurrences: ReminderOccurrence[]): string {
 function ViewToggle({ view, onViewChange }: { view: CalendarView; onViewChange?: (v: CalendarView) => void }) {
   if (!onViewChange) return null
   return (
-    <M3ButtonGroup
-      aria-label="Calendar view"
-      className="m3-calendar-view-toggle"
-      value={view}
-      options={(['month', 'week', 'agenda'] as CalendarView[]).map((value) => ({ value, label: value }))}
-      onChange={onViewChange}
-      buttonClassName="capitalize"
-    />
+    <ButtonGroup selection="single" required value={view} aria-label="Calendar view" onChange={(event) => {
+      const value = event.detail.value
+      if (value === 'month' || value === 'week' || value === 'agenda') onViewChange(value)
+    }}>
+      <ButtonGroupItem value="month" label="Month" />
+      <ButtonGroupItem value="week" label="Week" />
+      <ButtonGroupItem value="agenda" label="Agenda" />
+    </ButtonGroup>
   )
 }
 
@@ -131,13 +118,13 @@ export function Calendar({
     const dateKey = pendingFocusDateRef.current
     if (!dateKey) return
     const focusFrame = requestAnimationFrame(() => {
-      gridRef.current?.querySelector<HTMLButtonElement>(`[data-calendar-date="${dateKey}"]`)?.focus()
+      gridRef.current?.querySelector(`[data-calendar-date="${dateKey}"]`)?.shadowRoot?.querySelector("button")?.focus()
       pendingFocusDateRef.current = null
     })
     return () => cancelAnimationFrame(focusFrame)
   }, [currentDate, focusDate, view])
 
-  const handleGridKeyDown = (event: KeyboardEvent<HTMLButtonElement>, day: Date) => {
+  const handleGridKeyDown = (event: KeyboardEvent<HTMLElement>, day: Date) => {
     const direction = getComputedStyle(event.currentTarget).direction === 'rtl' ? 'rtl' : 'ltr'
     const nextDate = getCalendarNavigationDate(day, event.key, event.shiftKey, direction)
     if (!nextDate) return
@@ -158,11 +145,22 @@ export function Calendar({
     const isSelected = Boolean(selectedDate && isSameDay(day, selectedDate))
     const isFocusTarget = isSameDay(day, focusDate)
     return (
-      <div key={day.toISOString()} role="gridcell" aria-selected={isSelected} className="m3-calendar-gridcell">
-        <CalendarDayButton
+      <div key={day.toISOString()} role="gridcell" aria-selected={isSelected} className="m3-calendar-gridcell home-calendar-day-content">
+        {kind === 'week' && <span className="m3-calendar-week-label m3-type-label-small">{format(day, 'EEE')}</span>}
+        <IconButton
           type="button"
           data-calendar-date={format(day, 'yyyy-MM-dd')}
-          tabIndex={isFocusTarget ? 0 : -1}
+          data-calendar-view={kind}
+          toggle
+          selected={isSelected}
+          data-selected={isSelected ? 'true' : 'false'}
+          ref={(element) => {
+            const control = element?.shadowRoot?.querySelector("button")
+            if (control) control.tabIndex = isFocusTarget ? 0 : -1
+          }}
+          size="s"
+          variant={isSelected ? "tonal" : isTodayDate ? "outlined" : "standard"}
+          icon={`<span aria-hidden="true">${format(day, 'd')}</span>`}
           onFocus={() => setFocusDate(day)}
           onClick={() => {
             setFocusDate(day)
@@ -170,18 +168,9 @@ export function Calendar({
           }}
           onKeyDown={(event) => handleGridKeyDown(event, day)}
           aria-label={`${format(day, 'EEEE, MMMM d, yyyy')}${isTodayDate ? ', today' : ''}, ${describeDayOccurrences(dayOccurrences)}`}
-          className={cn(
-            'm3-calendar-day m3-type-label-large',
-            kind === 'week' && 'm3-calendar-week-day',
-            kind === 'month' && !isCurrentMonth && 'm3-calendar-day-muted',
-            isTodayDate && 'm3-calendar-day-today',
-            isSelected && 'm3-calendar-day-selected',
-          )}
-        >
-          {kind === 'week' && <span className="m3-calendar-week-label m3-type-label-small">{format(day, 'EEE')}</span>}
-          <span>{format(day, 'd')}</span>
-          <DayDots dayOccurrences={dayOccurrences} />
-        </CalendarDayButton>
+          className={cn('home-calendar-day', kind === 'month' && !isCurrentMonth && 'home-calendar-day-muted')}
+        />
+        <DayDots dayOccurrences={dayOccurrences} />
       </div>
     )
   }
@@ -189,28 +178,30 @@ export function Calendar({
   const headerLabel = view === 'week'
     ? `${format(weekStart, 'MMM d')} – ${format(addDays(weekStart, 6), 'MMM d, yyyy')}`
     : format(currentDate, 'MMMM yyyy')
+  const compactHeaderLabel = view === 'week'
+    ? `${format(weekStart, 'MMM d')} – ${format(addDays(weekStart, 6), isSameMonth(weekStart, addDays(weekStart, 6)) ? 'd' : 'MMM d')}`
+    : format(currentDate, 'MMM yyyy')
 
   return (
-    <section className="rm-surface m3-calendar" aria-label="Reminder calendar">
-      <div className="m3-calendar-header">
-        <h2 className="m3-calendar-title m3-type-title-large-emphasized" aria-live="polite" aria-atomic="true">{headerLabel}</h2>
-        <div className={cn('m3-calendar-controls', onViewChange && 'm3-calendar-controls-with-view')}>
-          <ViewToggle view={view} onViewChange={onViewChange} />
-          <M3IconButton onClick={() => navigate(-1)} aria-label={view === 'week' ? 'Previous week' : 'Previous month'} className="m3-calendar-nav-button">
-            <ChevronLeft size={20} aria-hidden="true" />
-          </M3IconButton>
-          <M3IconButton onClick={() => navigate(1)} aria-label={view === 'week' ? 'Next week' : 'Next month'} className="m3-calendar-nav-button">
-            <ChevronRight size={20} aria-hidden="true" />
-          </M3IconButton>
+    <Card variant="filled" className="home-calendar" aria-label="Reminder calendar">
+      <div className="m3-calendar-header flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 basis-full items-center justify-between gap-2 sm:basis-auto">
+          <h2 className="m3-calendar-title m3-type-title-large-emphasized whitespace-nowrap" aria-live="polite" aria-atomic="true">
+            <span className="sm:hidden">{compactHeaderLabel}</span>
+            <span className="hidden sm:inline">{headerLabel}</span>
+          </h2>
+          <div className="flex shrink-0 items-center">
+            <IconButton onClick={() => navigate(-1)} aria-label={view === "week" ? "Previous week" : "Previous month"} icon={symbolMarkup("chevron_left")} />
+            <IconButton onClick={() => navigate(1)} aria-label={view === "week" ? "Next week" : "Next month"} icon={symbolMarkup("chevron_right")} />
+          </div>
         </div>
+        <ViewToggle view={view} onViewChange={onViewChange} />
       </div>
 
-      {(view === 'month' || view === 'week') && (
-        <p className="m3-calendar-scroll-hint m3-type-label-small">Swipe or scroll horizontally to see all days.</p>
-      )}
 
       {view === 'month' && (
         <>
+          <p className="m3-calendar-scroll-hint m3-type-body-small">Swipe horizontally to see every day.</p>
           <div className="m3-calendar-days-scroll">
             <div ref={gridRef} className="m3-calendar-grid" role="grid" aria-label={headerLabel} aria-colcount={7} aria-rowcount={calendarDays.length / 7 + 1}>
               <div className="m3-calendar-grid-row m3-calendar-weekdays" role="row">
@@ -229,6 +220,8 @@ export function Calendar({
       )}
 
       {view === 'week' && (
+        <>
+        <p className="m3-calendar-scroll-hint m3-type-body-small">Swipe horizontally to see every day.</p>
         <div className="m3-calendar-days-scroll">
           <div ref={gridRef} className="m3-calendar-grid m3-calendar-week-grid" role="grid" aria-label={headerLabel} aria-colcount={7} aria-rowcount={1}>
             <div className="m3-calendar-grid-row" role="row">
@@ -236,6 +229,7 @@ export function Calendar({
             </div>
           </div>
         </div>
+        </>
       )}
 
       {view === 'agenda' && (
@@ -246,7 +240,8 @@ export function Calendar({
             agendaDays.map(day => {
               const dayOccurrences = occurrences.filter(occ => isSameDay(occ.date, day))
               return (
-                <button
+                <Button
+                  variant="text"
                   key={day.toISOString()}
                   type="button"
                   onClick={() => {
@@ -266,12 +261,12 @@ export function Calendar({
                       <span className="m3-calendar-agenda-name">{occ.item.name}</span>
                     </div>
                   ))}
-                </button>
+                </Button>
               )
             })
           )}
         </div>
       )}
-    </section>
+    </Card>
   )
 }

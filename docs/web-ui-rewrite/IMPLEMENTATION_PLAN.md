@@ -1,16 +1,16 @@
-# Implementation Plan
+# Current Implementation Plan
 
-Baseline for this continuation: preview 46a4aad. Preserve auth/data contracts; keep current framework unless measured evidence requires migration.
+Updated 2026-12-18 to reflect the user's md3.io decision. This plan replaces the earlier custom React/CSS foundation plan.
 
-1. Baseline/safety: confirm clean branch, backend boundary and build/type/lint/test baseline.
-2. Inventory all pages/APIs/components/dialogs/forms/preferences/integrations/hidden states; trace interactions to persistence/feedback.
-3. Compare maintained M3E candidates for React/Next SSR, expressive coverage, accessibility, browser, license, maintenance and bundle. **Decision recorded:** custom native React/CSS foundation; the md3.io package stays a shape-geometry utility because of documented SSR/form risks. Gate: cross-browser/form validation remains open.
-4. Implement semantic roles, expressive type/emphasis, shape/morphs, spacing/dimensions, elevation/state/opacity, icons, sizes, springs, responsive layout/focus. Partial source implementation exists; gate: token/contrast/state checks remain open.
-5. Implement safe appearance modes/seed/contrast/density/motion/nav and persistence. Gate: theme/storage/system/no-flash tests.
-6. Rebuild shell and surfaces with adaptive layouts and all applicable states. Gate: route and viewport review.
-7. Verify each feature with authorized staging account; include errors/retry/realtime.
-8. Verify motion/accessibility: springs/reduced motion, keyboard/SR, WCAG, zoom, RTL, targets.
-9. Measure performance and test supported browsers/throttling.
-10. Run unit/component/integration/e2e/visual/a11y/responsive/theme/auth/API/realtime/error regression; reconcile docs.
+1. Keep the current worktree, Next.js routing, React, feature logic, data contracts, APIs and Supabase backend.
+2. Use `material/react` for each available control. Preserve narrowly scoped Next Link adapters, app-specific calendar behavior, semantic page layout and platform file/color controls only where the library has no matching API.
+3. Migrate every user-facing route and state without removing existing actions, validation, loading/error/empty paths or preferences.
+4. Retire obsolete custom controls and CSS after confirming there are no current references.
+5. Keep Android on stable Compose Material 3 and verify compilation.
+6. Run TypeScript and an isolated production build; do not run a broad test suite for visual migration.
+7. Present the existing `localhost:3020` preview for the user’s visual check. Do not create another server or perform manual production-data mutations.
+8. Update the feature matrix and document any component gaps or unverified runtime behavior honestly.
 
-Steps 1–2 partial. Foundation selected and first token/component slice implemented. Other gates are open; unavailable service flows remain explicitly unverified.
+## Current source status
+
+All route groups are being migrated in the current worktree: Home, People, Subscriptions, Tasks, Holidays, Templates, Search, Notifications, Settings/Appearance, authentication and shared route states. The source audit must still confirm no deleted component is referenced and no existing feature callback was removed. Build/type-check results and remaining manual review will be appended to `PROGRESS.md`.

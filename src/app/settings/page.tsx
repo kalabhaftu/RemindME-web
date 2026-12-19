@@ -1,22 +1,15 @@
 'use client'
 
-import { M3MenuSelectField } from '@/components/ui/M3MenuSelectField'
-import { CustomCheckbox } from '@/components/forms/CustomCheckbox'
+import { Button, Card, Checkbox, Dialog, LoadingIndicator, Select, SelectOption, Snackbar, TextField, Timepicker } from 'material/react'
 
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import type { User } from '@supabase/supabase-js'
-import { Save, Send, Trash2, ShieldAlert, Mail, Bell, LogOut, Download, CalendarDays, Copy, ExternalLink, Upload, Share2, MessageSquare, ShieldCheck, Users, RefreshCw, Palette, ChevronRight } from '@/components/ui/MaterialIcons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Modal } from '@/components/ui/Modal'
 import { AppShell } from '@/components/AppShell'
-import { M3TimeField } from '@/components/ui/M3TimeField'
-import { M3TextField } from '@/components/ui/M3TextField'
-import { M3Button } from '@/components/ui/Button'
-import { M3Disclosure } from '@/components/ui/M3Disclosure'
-import { M3Snackbar } from '@/components/ui/M3Snackbar'
-import { M3ButtonLink } from '@/components/ui/M3ButtonLink'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { symbolMarkup } from '@/components/dashboard-icons'
 
 type BulkContact = { name: string; birthdate?: string }
 const TELEGRAM_STATUS_CACHE = 'remindme.telegram.status.v1'
@@ -150,6 +143,7 @@ export default function SettingsPage() {
   });
   const [defaultLeadTime, setDefaultLeadTime] = useState('at_time');
   const [defaultCustomTime, setDefaultCustomTime] = useState('09:00');
+  const [customTimeOpen, setCustomTimeOpen] = useState(false);
   
   const supabaseRef = useRef(createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -304,6 +298,11 @@ export default function SettingsPage() {
       showToast('Saved settings could not be loaded. Reload before saving.', 'error')
       return
     }
+    const validatedNudgeDelay = Number(nudgeDelayHours)
+    if (!Number.isInteger(validatedNudgeDelay) || validatedNudgeDelay < 1 || validatedNudgeDelay > 72) {
+      showToast('Choose a nudge delay between 1 and 72 hours.', 'error')
+      return
+    }
     setLoading(true)
     const supabase = supabaseRef.current
     try {
@@ -339,7 +338,7 @@ export default function SettingsPage() {
       const { error: settingsError } = await supabase.from('user_settings').upsert({
         user_id: user.id,
         timezone,
-        nudge_delay_hours: nudgeDelayHours,
+        nudge_delay_hours: validatedNudgeDelay,
         default_channels: defaultChannels,
         default_lead_time: defaultLeadTime,
         default_custom_time: defaultCustomTime,
@@ -622,21 +621,23 @@ export default function SettingsPage() {
     <AppShell title="Settings">
       <div className="mx-auto grid w-full max-w-3xl gap-5">
         <header className="grid gap-2">
-          <h1 className="m3-page-title">Settings</h1>
-          <p className="m3-page-description">Manage reminders, notification channels, calendar connections, and your account.</p>
+          <h1 className="sr-only">Settings</h1>
         </header>
-        <Link className="m3-card m3-appearance-entry" href="/settings/appearance">
-          <span className="m3-appearance-entry-icon"><Palette size={21} aria-hidden="true" /></span>
-          <span className="min-w-0 flex-1">
-            <span className="m3-type-title-medium-emphasized block text-on-surface">Appearance</span>
-            <span className="m3-type-body-medium mt-1 block text-on-surface-variant">Theme, color, density, motion, and navigation</span>
-          </span>
-          <ChevronRight size={20} aria-hidden="true" />
-        </Link>
+        <Card variant="filled" fullWidth>
+          <Link className="m3-appearance-entry" href="/settings/appearance">
+            <span className="m3-appearance-entry-icon"><MaterialSymbol name="palette" size={21} ariaHidden /></span>
+            <span className="min-w-0 flex-1">
+              <span className="m3-type-title-medium-emphasized block text-on-surface">Appearance</span>
+              <span className="m3-type-body-medium mt-1 block text-on-surface-variant">Theme, color, density, motion, and navigation</span>
+            </span>
+            <MaterialSymbol name="chevron_right" size={20} ariaHidden />
+          </Link>
+        </Card>
 
         {/* Telegram Bot Setup */}
-        <section aria-labelledby="telegram-heading" className="m3-card grid gap-5 p-4 sm:p-6">
-          <h2 id="telegram-heading" className="m3-section-title">Telegram Bot Setup</h2>
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="telegram-heading" className="grid gap-5">
+            <h2 id="telegram-heading" className="m3-section-title">Telegram Bot Setup</h2>
           <ol className="m3-section-supporting list-decimal space-y-1 ps-5">
             <li>Message <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-4 hover:underline">@BotFather</a> on Telegram.</li>
             <li>Send <code className="rounded bg-surface-container-high px-1.5 py-0.5">/newbot</code> and follow the instructions to create your own bot.</li>
@@ -645,7 +646,7 @@ export default function SettingsPage() {
           
           {loadingTelegram ? (
             <div className="flex min-h-24 items-center justify-center gap-3 text-sm text-on-surface-variant" role="status" aria-live="polite">
-              <span className="size-7 animate-spin rounded-full border-2 border-outline border-t-primary motion-reduce:animate-none" aria-hidden="true" />
+              <LoadingIndicator ariaLabel="Loading settings" />
               Loading Telegram connection status…
             </div>
           ) : hasTelegramToken ? (
@@ -662,19 +663,20 @@ export default function SettingsPage() {
                       className="m3-type-label-large-emphasized inline-flex min-h-12 items-center gap-2 text-primary underline-offset-4 hover:underline"
                     >
                       <span>@{botUsername}</span>
-                      <ExternalLink size={15} aria-hidden="true" />
+                      <MaterialSymbol name="open_in_new" size={15} ariaHidden />
                       <span className="sr-only"> (opens in a new tab)</span>
                     </a>
                   )}
                 </div>
-                <M3Button
+                <Button
                   type="button"
                   onClick={deleteTelegramToken}
                   disabled={loading}
-                  className="m3-button m3-button-danger w-full sm:w-auto"
+                  icon={symbolMarkup('delete', 18)}
+                  className="m3-button-danger justify-self-start"
                 >
-                  <Trash2 size={18} aria-hidden="true" /> Delete token
-                </M3Button>
+                  Delete token
+                </Button>
               </div>
               <p className="text-sm text-on-surface-variant">To update your token, delete the existing one first.</p>
 
@@ -690,38 +692,38 @@ export default function SettingsPage() {
                       <div className="m3-type-label-large-emphasized text-on-surface-variant">Saved Chat ID</div>
                       <div className="mt-1 font-mono text-sm text-on-surface">{maskedChatId}</div>
                     </div>
-                    <M3Button type="button" onClick={detectChatId} disabled={detectingChatId}
-                      className="m3-button m3-button-outlined w-full sm:w-auto">
+                    <Button type="button" onClick={detectChatId} disabled={detectingChatId}
+                      variant="outlined">
                       {detectingChatId ? 'Detecting…' : 'Re-detect'}
-                    </M3Button>
+                    </Button>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <M3Button
+                    <Button
                       type="button" 
                       onClick={detectChatId} 
                       disabled={detectingChatId}
-                      className="m3-button m3-button-outlined w-full"
+                      variant="outlined"
                     >
                       {detectingChatId ? 'Detecting Chat ID…' : 'Detect Chat ID from /start message'}
-                    </M3Button>
+                    </Button>
                     <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                      <M3TextField
+                      <TextField
+                        variant="outlined"
                         id="telegram-chat-id"
                         label="Telegram Chat ID"
                         value={chatIdInput}
-                        onChange={e => setChatIdInput(e.target.value)}
+                        onInput={e => setChatIdInput(e.detail.value)}
                         placeholder="Or paste Chat ID manually"
-                        controlClassName="font-mono"
+                        className="w-full font-mono"
                       />
-                      <M3Button
+                      <Button
                         type="button" 
                         onClick={saveChatId} 
                         disabled={loading || !chatIdInput.trim()}
-                        className="m3-button w-full sm:w-auto"
                       >
                         Save
-                      </M3Button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -729,59 +731,74 @@ export default function SettingsPage() {
             </div>
           ) : (
             <form onSubmit={handleSave} className="space-y-6">
-              <M3TextField
+              <TextField
+                variant="outlined"
                 id="telegram-token"
                 label="Telegram Bot Token"
                 type="text"
                 value={telegramToken}
-                onChange={(e) => setTelegramToken(e.target.value)}
+                onInput={(e) => setTelegramToken(e.detail.value)}
                 placeholder="123456789:ABCdefGHIjklmNOPqrstUVwxyZ"
-                controlClassName="font-mono"
+                className="w-full font-mono"
               />
 
-              <M3Button
+              <Button
                 type="submit"
+                icon={symbolMarkup('save', 16)}
+                loading={loading}
                 disabled={loading || loadingAccountSettings || accountSettingsError || !telegramToken}
-                className="m3-button w-full sm:w-fit"
               >
-                <Save size={14} />
                 {loading ? 'Saving...' : 'Save Token'}
-              </M3Button>
+              </Button>
             </form>
           )}
-        </section>
+          </section>
+        </Card>
 
         {/* Timezone */}
-        <section aria-labelledby="timezone-heading" className="m3-card grid gap-4 p-4 sm:p-6">
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="timezone-heading" className="grid gap-4">
           <h2 id="timezone-heading" className="m3-section-title">Timezone</h2>
           <p className="m3-section-supporting">
             Used to resolve reminder times. Auto-detected from your browser.
           </p>
-          <M3MenuSelectField
+          <Select
             id="settings-timezone"
+            className="w-full"
+            variant="outlined"
+            popupSurface="expressive"
             label="Timezone"
             value={timezone}
-            onValueChange={setTimezone}
-            options={Intl.supportedValuesOf('timeZone').map(timezone => ({ value: timezone, label: timezone }))}
-          />
-          <M3Button
+            onChange={(event) => setTimezone(event.detail.value ?? timezone)}
+          >
+            {Intl.supportedValuesOf('timeZone').map(tz => (
+              <SelectOption key={tz} value={tz}>{tz}</SelectOption>
+            ))}
+          </Select>
+          <Button
             onClick={handleSave}
+            loading={loading}
             disabled={loading || loadingAccountSettings || accountSettingsError}
             type="button"
-            className="m3-button mt-2 w-full sm:w-fit"
+            className="mt-2"
           >
             {loading ? 'Saving...' : 'Save Timezone'}
-          </M3Button>
-        </section>
+          </Button>
+          </section>
+        </Card>
 
         {/* Global Notification Defaults */}
-        <section aria-labelledby="defaults-heading" className="m3-card grid gap-5 p-4 sm:p-6">
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="defaults-heading" className="grid gap-5">
           <h2 id="defaults-heading" className="m3-section-title">Global Notification Defaults</h2>
           <p className="m3-section-supporting">
             These settings will be inherited by new reminders unless you override them per-item.
           </p>
           {loadingAccountSettings ? (
-            <p role="status" className="m3-section-supporting">Loading your saved account settings…</p>
+            <div role="status" aria-live="polite" className="m3-loading-state">
+              <LoadingIndicator ariaLabel="Loading saved account settings" />
+              <span>Loading your saved account settings…</span>
+            </div>
           ) : accountSettingsError ? (
             <p role="alert" className="m3-section-supporting">Saved account settings could not be loaded. Reload before saving.</p>
           ) : null}
@@ -792,11 +809,11 @@ export default function SettingsPage() {
                 <legend className="m3-type-label-large-emphasized text-on-surface">Default channels</legend>
                 <div className="grid gap-2 sm:grid-cols-2">
                 {['email', 'push', 'telegram', 'in_app'].map(ch => (
-                  <CustomCheckbox
+                  <Checkbox
                     key={ch}
                     checked={defaultChannels[ch] || false}
                     label={ch.replace('_', '-').replace(/^./, (letter) => letter.toUpperCase())}
-                    onChange={(checked) => setDefaultChannels({ ...defaultChannels, [ch]: checked })}
+                    onChange={(event) => setDefaultChannels({ ...defaultChannels, [ch]: event.detail.checked })}
                     className="w-full rounded-xl border border-outline-variant bg-surface-container-low px-4 py-2 text-on-surface"
                   />
                 ))}
@@ -805,57 +822,75 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <M3MenuSelectField
+              <Select
                 id="default-lead-time"
+                className="w-full"
+                variant="outlined"
+                popupSurface="expressive"
                 label="Default timing"
                 value={defaultLeadTime}
-                onValueChange={setDefaultLeadTime}
-                options={[
-                  { value: 'at_time', label: 'At time of event' },
-                  { value: 'morning_of', label: 'Morning of' },
-                  { value: 'noon_of', label: 'Noon of' },
-                  { value: 'evening_of', label: 'Evening of' },
-                  { value: 'custom', label: 'Custom Time' },
-                ]}
-              />
+                onChange={(event) => setDefaultLeadTime(event.detail.value ?? 'at_time')}
+              >
+                <SelectOption value="at_time">At time of event</SelectOption>
+                <SelectOption value="morning_of">Morning of</SelectOption>
+                <SelectOption value="noon_of">Noon of</SelectOption>
+                <SelectOption value="evening_of">Evening of</SelectOption>
+                <SelectOption value="custom">Custom Time</SelectOption>
+              </Select>
               {defaultLeadTime === 'custom' && (
-                <div className="grid gap-2 m3-type-label-large text-on-surface">
-                  <M3TimeField
+                <div className="mt-3 grid gap-2 m3-type-label-large text-on-surface">
+                  <span className="m3-type-body-small text-on-surface-variant">Custom reminder time</span>
+                  <Button
                     id="default-custom-time"
+                    type="button"
+                    variant="outlined"
+                    icon={symbolMarkup('schedule', 18)}
+                    ariaLabel={`Custom reminder time: ${defaultCustomTime}`}
+                    onClick={() => setCustomTimeOpen(true)}
+                  >
+                    {defaultCustomTime}
+                  </Button>
+                  <Timepicker
+                    open={customTimeOpen}
                     label="Custom reminder time"
                     value={defaultCustomTime}
-                    onChange={setDefaultCustomTime}
+                    onConfirm={(event) => {
+                      setCustomTimeOpen(false)
+                      setDefaultCustomTime(event.detail.value)
+                    }}
+                    onClose={() => setCustomTimeOpen(false)}
                   />
                 </div>
               )}
             </div>
 
             <div>
-              <M3TextField
+              <TextField
+                className="w-full sm:max-w-xs"
+                variant="outlined"
                 id="settings-nudge-delay"
                 label="Escalation nudge delay (hours)"
                 type="number"
-                min="1"
-                max="72"
-                value={nudgeDelayHours}
-                onChange={(e) => setNudgeDelayHours(parseInt(e.target.value) || 4)}
-                controlClassName="sm:max-w-xs"
+                value={String(nudgeDelayHours)}
+                onInput={(e) => setNudgeDelayHours(parseInt(e.detail.value, 10) || 4)}
               />
-              <p className="text-sm text-on-surface-variant">Time to wait before sending a follow-up nudge if a task is not marked done.</p>
+              <p className="mt-1 text-sm text-on-surface-variant">Time to wait before sending a follow-up nudge if a task is not marked done.</p>
             </div>
             
-            <M3Button
+            <Button
               onClick={handleSave}
+              loading={loading}
               disabled={loading || loadingAccountSettings || accountSettingsError}
               type="button"
-              className="m3-button w-full sm:w-fit"
             >
               {loading ? 'Saving...' : 'Save Defaults'}
-            </M3Button>
+            </Button>
           </div>
-        </section>
+          </section>
+        </Card>
 
-        <section aria-labelledby="browser-push-heading" className="m3-card grid gap-4 p-4 sm:p-6">
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="browser-push-heading" className="grid gap-4">
           <div>
             <h2 id="browser-push-heading" className="m3-section-title">Browser push notifications</h2>
             <p role="status" className="mt-2 text-sm text-on-surface-variant">
@@ -869,14 +904,14 @@ export default function SettingsPage() {
             </p>
           </div>
           {pushPermission !== 'unsupported' && pushPermission !== 'denied' && (
-            <M3Button
+            <Button
               type="button"
-              className="m3-button m3-button-outlined w-full sm:w-fit"
+              variant="outlined"
+              icon={symbolMarkup('notifications', 18)}
               onClick={enablePushNotifications}
               disabled={registeringPush || pushPermission === 'checking'}
               aria-busy={registeringPush}
             >
-              <Bell size={18} aria-hidden="true" />
               {registeringPush
                 ? 'Enabling push…'
                 : pushRegisteredHere
@@ -884,40 +919,47 @@ export default function SettingsPage() {
                   : pushPermission === 'granted'
                     ? 'Register this browser'
                     : 'Enable push notifications'}
-            </M3Button>
+            </Button>
           )}
-        </section>
+          </section>
+        </Card>
 
         {/* Testing & Diagnostics */}
-        <section aria-labelledby="test-notifications-heading" className="m3-card grid gap-4 p-4 sm:p-6">
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="test-notifications-heading" className="grid gap-4">
           <h2 id="test-notifications-heading" className="m3-section-title">Test Notifications</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <M3Button
+          <div className="flex flex-wrap gap-3">
+            <Button
               type="button"
+              icon={symbolMarkup('mail', 18)}
               onClick={() => testChannel('email')}
-              className="m3-button m3-button-outlined w-full"
+              variant="outlined"
             >
-              <Mail size={18} aria-hidden="true" /> Email
-            </M3Button>
-            <M3Button
+              Email
+            </Button>
+            <Button
               type="button"
+              icon={symbolMarkup('notifications', 18)}
               onClick={() => testChannel('push')}
-              className="m3-button m3-button-outlined w-full"
+              variant="outlined"
             >
-              <Bell size={18} aria-hidden="true" /> Push
-            </M3Button>
-            <M3Button
+              Push
+            </Button>
+            <Button
               type="button"
+              icon={symbolMarkup('send', 18)}
               onClick={() => testChannel('telegram')}
-              className="m3-button m3-button-outlined w-full"
+              variant="outlined"
             >
-              <Send size={18} aria-hidden="true" /> Telegram
-            </M3Button>
+              Telegram
+            </Button>
           </div>
-        </section>
+          </section>
+        </Card>
 
         {/* Delivery Logs */}
-        <section aria-labelledby="delivery-logs-heading" className="m3-card grid gap-4 p-4 sm:p-6">
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="delivery-logs-heading" className="grid gap-4">
           <h2 id="delivery-logs-heading" className="m3-section-title">Recent Delivery Logs</h2>
           {logs.length === 0 ? (
             <p className="rounded-2xl bg-surface-container p-4 text-sm text-on-surface-variant" role="status">No logs available.</p>
@@ -937,58 +979,68 @@ export default function SettingsPage() {
               ))}
             </div>
           )}
-        </section>
+          </section>
+        </Card>
 
-        <section aria-labelledby="calendar-heading" className="m3-card grid gap-4 p-4 sm:p-6">
-          <h2 id="calendar-heading" className="m3-section-title flex items-center gap-2"><CalendarDays size={20} aria-hidden="true" /> Calendar subscription</h2>
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="calendar-heading" className="grid gap-4">
+          <h2 id="calendar-heading" className="m3-section-title flex items-center gap-2"><MaterialSymbol name="calendar_month" size={20} ariaHidden /> Calendar subscription</h2>
           <p className="m3-section-supporting">Subscribe once; calendar apps refresh this read-only feed with your reminder dates.</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <M3Button type="button" onClick={copyCalendarUrl} disabled={!calendarUrl} className="m3-button m3-button-outlined w-full"><Copy size={18} aria-hidden="true" /> Copy webcal link</M3Button>
-            {calendarUrl && <M3ButtonLink href={calendarUrl} variant="outlined" className="w-full"><ExternalLink size={18} aria-hidden="true" /> Open calendar app</M3ButtonLink>}
-            <M3Button type="button" onClick={rotateCalendarUrl} disabled={loadingCalendar} className="m3-button m3-button-tonal w-full"><RefreshCw size={18} aria-hidden="true" /> {loadingCalendar ? 'Regenerating…' : 'Regenerate link'}</M3Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" icon={symbolMarkup('content_copy', 18)} onClick={copyCalendarUrl} disabled={!calendarUrl} variant="outlined">Copy webcal link</Button>
+            {calendarUrl && <a href={calendarUrl} className="inline-flex items-center gap-2 text-primary hover:underline"><MaterialSymbol name="open_in_new" size={18} ariaHidden /> Open calendar app</a>}
+            <Button type="button" icon={symbolMarkup('refresh', 18)} onClick={rotateCalendarUrl} disabled={loadingCalendar} variant="tonal">{loadingCalendar ? 'Regenerating…' : 'Regenerate link'}</Button>
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <M3Disclosure summary="Google Calendar setup">
+            <details className="min-w-0">
+              <summary className="m3-type-label-large cursor-pointer">Google Calendar setup</summary>
               <ol className="list-decimal space-y-1 ps-5 m3-type-body-medium text-on-surface-variant">
                 <li>Open Google Calendar.</li>
                 <li>Open Other calendars and choose Add by URL.</li>
                 <li>Paste the copied webcal link and add the calendar.</li>
               </ol>
-            </M3Disclosure>
-            <M3Disclosure summary="Outlook Calendar setup">
+            </details>
+            <details className="min-w-0">
+              <summary className="m3-type-label-large cursor-pointer">Outlook Calendar setup</summary>
               <ol className="list-decimal space-y-1 ps-5 m3-type-body-medium text-on-surface-variant">
                 <li>Open Outlook Calendar.</li>
                 <li>Choose Add calendar and Subscribe from web.</li>
                 <li>Paste the copied webcal link and subscribe.</li>
               </ol>
-            </M3Disclosure>
+            </details>
           </div>
-        </section>
+          </section>
+        </Card>
 
-        <section aria-labelledby="contact-import-heading" className="m3-card grid gap-4 p-4 sm:p-6">
-          <h2 id="contact-import-heading" className="m3-section-title flex items-center gap-2"><Users size={20} aria-hidden="true" /> Import all contacts</h2>
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="contact-import-heading" className="grid gap-4">
+          <h2 id="contact-import-heading" className="m3-section-title flex items-center gap-2"><MaterialSymbol name="group" size={20} ariaHidden /> Import all contacts</h2>
           <p className="m3-section-supporting">Export your contacts once as a vCard file, then import the whole file here. RemindME checks every contact for a birthday, creates people with or without birthday data, and skips duplicate names.</p>
           <input ref={contactInputRef} type="file" accept=".vcf,.vcard,text/vcard" className="hidden" onChange={e => e.target.files?.[0] && importContacts(e.target.files[0])} />
-          <M3Button type="button" disabled={importingContacts} onClick={() => contactInputRef.current?.click()} className="m3-button m3-button-outlined w-full sm:w-fit">
-            <Upload size={18} aria-hidden="true" /> {importingContacts ? 'Importing contacts…' : 'Choose contact export'}
-          </M3Button>
+          <Button type="button" icon={symbolMarkup('upload', 18)} disabled={importingContacts} onClick={() => contactInputRef.current?.click()} variant="outlined">
+            {importingContacts ? 'Importing contacts…' : 'Choose contact export'}
+          </Button>
           <p className="text-sm leading-relaxed text-on-surface-variant">The web app accepts vCard files so your browser never grants RemindME access to your full address book.</p>
-        </section>
+          </section>
+        </Card>
 
-        <section aria-labelledby="support-heading" className="m3-card grid gap-4 p-4 sm:p-6">
-          <h2 id="support-heading" className="m3-section-title flex items-center gap-2"><ShieldCheck size={20} aria-hidden="true" /> About &amp; support</h2>
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="support-heading" className="grid gap-4">
+          <h2 id="support-heading" className="m3-section-title flex items-center gap-2"><MaterialSymbol name="verified_user" size={20} ariaHidden /> About &amp; support</h2>
           <p className="m3-section-supporting">RemindME keeps important dates close without making them noisy.</p>
           <p className="text-sm text-on-surface-variant">Version {process.env.NEXT_PUBLIC_APP_VERSION || 'web'}</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <M3Button type="button" onClick={shareApp} className="m3-button m3-button-outlined w-full"><Share2 size={18} aria-hidden="true" /> Share RemindME</M3Button>
-            <M3ButtonLink href="mailto:kalabhaftu1@gmail.com?subject=RemindME%20feedback" variant="outlined" className="w-full"><MessageSquare size={18} aria-hidden="true" /> Send feedback</M3ButtonLink>
-            <M3ButtonLink href="/terms" variant="outlined" className="w-full">Terms</M3ButtonLink>
-            <M3ButtonLink href="/privacy" variant="outlined" className="w-full">Privacy</M3ButtonLink>
+          <div className="flex flex-wrap items-center gap-4">
+            <Button type="button" icon={symbolMarkup('share', 18)} onClick={shareApp} variant="outlined">Share RemindME</Button>
+            <a href="mailto:kalabhaftu1@gmail.com?subject=RemindME%20feedback" className="inline-flex items-center gap-2 text-primary hover:underline"><MaterialSymbol name="chat" size={18} ariaHidden /> Send feedback</a>
+            <a href="/terms" className="text-primary hover:underline">Terms</a>
+            <a href="/privacy" className="text-primary hover:underline">Privacy</a>
           </div>
-        </section>
+          </section>
+        </Card>
 
         {/* Account & Sessions */}
-        <section aria-labelledby="account-heading" className="m3-card grid gap-5 p-4 sm:p-6">
+        <Card variant="filled" fullWidth>
+          <section aria-labelledby="account-heading" className="grid gap-5">
           <h2 id="account-heading" className="m3-section-title">Account &amp; Sessions</h2>
           <p className="m3-section-supporting">
             Manage your account data and active sessions.
@@ -1004,32 +1056,33 @@ export default function SettingsPage() {
                     Last signed in: {currentUser.last_sign_in_at ? new Date(currentUser.last_sign_in_at).toLocaleString() : 'Unknown'}
                   </div>
                 </div>
-                <div className="m3-type-label-small-emphasized inline-flex min-h-8 w-fit items-center rounded-full bg-secondary-container px-3 text-on-secondary-container" role="status">
+                <div className="m3-type-label-medium text-on-surface-variant" role="status">
                   Active now
                 </div>
               </div>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <M3Button type="button" onClick={exportData} className="m3-button m3-button-outlined w-full">
-                <Download size={18} aria-hidden="true" /> Export Data
-              </M3Button>
+            <div className="flex flex-wrap gap-3">
+              <Button type="button" icon={symbolMarkup('download', 18)} onClick={exportData} variant="outlined">
+                Export Data
+              </Button>
               <input ref={importInputRef} type="file" accept="application/json,.json" className="hidden" onChange={e => e.target.files?.[0] && importData(e.target.files[0])} />
-              <M3Button type="button" onClick={() => importInputRef.current?.click()} className="m3-button m3-button-outlined w-full">
-                <Upload size={18} aria-hidden="true" /> Import JSON
-              </M3Button>
-              <div className="sm:col-span-2">
-                <CustomCheckbox
+              <Button type="button" icon={symbolMarkup('upload', 18)} onClick={() => importInputRef.current?.click()} variant="outlined">
+                Import JSON
+              </Button>
+              <div className="w-full">
+                <Checkbox
                   checked={restoreImportedSettings}
-                  onChange={setRestoreImportedSettings}
+                  onChange={(event) => setRestoreImportedSettings(event.detail.checked)}
                   label="Also restore account settings from the backup"
                 />
                 <p className="m3-section-supporting">When enabled, importing a backup replaces your current timezone and reminder defaults with the saved values.</p>
               </div>
-              <M3Button type="button" onClick={logoutAllDevices} className="m3-button m3-button-tonal w-full">
-                <LogOut size={18} aria-hidden="true" /> Sign Out All Devices
-              </M3Button>
-              <M3Button type="button"
+              <Button type="button" icon={symbolMarkup('logout', 18)} onClick={logoutAllDevices} variant="tonal">
+                Sign Out All Devices
+              </Button>
+              <Button type="button"
+                icon={symbolMarkup('logout', 18)}
                 onClick={async () => {
                   try {
                     localStorage.removeItem('defaultPrefsMatrix')
@@ -1041,68 +1094,68 @@ export default function SettingsPage() {
                   router.refresh()
                   window.location.href = '/login'
                 }}
-                className="m3-button m3-button-outlined w-full">
-                <LogOut size={18} aria-hidden="true" /> Sign Out Current
-              </M3Button>
+                variant="outlined">
+                Sign Out Current
+              </Button>
             </div>
           </div>
-        </section>
+          </section>
+        </Card>
 
         {/* Danger Zone */}
         <section aria-labelledby="danger-zone-heading" className="grid gap-4 rounded-3xl border border-error bg-error-container p-4 sm:p-6">
           <h2 id="danger-zone-heading" className="m3-type-title-large-emphasized flex items-center gap-2 text-on-error-container">
-            <ShieldAlert size={20} aria-hidden="true" /> Danger Zone
+            <MaterialSymbol name="gpp_maybe" size={20} ariaHidden /> Danger Zone
           </h2>
           <p className="text-sm leading-relaxed text-on-error-container">
             Permanently delete your account, all reminders, and revoke all external tokens. This action cannot be undone.
           </p>
-          <M3Button
+          <Button
             onClick={deleteAccount}
             type="button"
-            className="m3-button m3-button-danger w-full sm:w-fit"
+            icon={symbolMarkup('delete', 18)}
+            className="m3-button-danger justify-self-start"
           >
-            <Trash2 size={18} aria-hidden="true" />
             Delete Account
-          </M3Button>
+          </Button>
         </section>
 
       </div>
 
-      <M3Snackbar
+      <Snackbar
         message={toast?.message ?? ''}
-        tone={toast?.type ?? 'info'}
-        durationMs={3000}
-        onDismiss={() => setToast(null)}
+        open={Boolean(toast?.message)}
+        onClose={() => setToast(null)}
       />
 
-      <Modal 
-        isOpen={confirmModal.isOpen} 
-        onClose={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))} 
-        title={confirmModal.title}
-        descriptionId="settings-confirm-description"
+      <Dialog
+        open={confirmModal.isOpen}
+        onClose={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+        headline={confirmModal.title}
+        size="medium"
+        closeButton
+        actions={(
+          <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
+            <Button
+              onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+              type="button"
+              variant="text"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={confirmModal.onConfirm}
+              type="button"
+              variant="filled"
+              className={confirmModal.isDestructive ? 'bg-error text-on-error' : undefined}
+            >
+              Confirm
+            </Button>
+          </div>
+        )}
       >
-        <p id="settings-confirm-description" className="mb-6 text-sm text-on-surface-variant">{confirmModal.message}</p>
-        <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
-          <M3Button
-            onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
-            type="button"
-            className="m3-button m3-button-text w-full sm:w-auto"
-          >
-            Cancel
-          </M3Button>
-          <M3Button
-            onClick={confirmModal.onConfirm}
-            type="button"
-            className={`m3-button w-full sm:w-auto ${
-              confirmModal.isDestructive 
-                ? 'm3-button-danger'
-                : ''
-            }`}
-          >
-            Confirm
-          </M3Button>
-        </div>
-      </Modal>
+        <p className="text-sm text-on-surface-variant">{confirmModal.message}</p>
+      </Dialog>
     </AppShell>
   )
 }

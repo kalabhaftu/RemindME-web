@@ -2,8 +2,8 @@
 
 import { useRef, useState } from 'react'
 import Image from 'next/image'
-import { Upload } from '@/components/ui/MaterialIcons'
-import { M3Button } from '@/components/ui/Button'
+import { Button } from 'material/react'
+import { symbolMarkup } from '@/components/dashboard-icons'
 
 const UPLOAD_ERROR = 'Image upload failed. Choose the image again to retry.'
 
@@ -46,6 +46,22 @@ export function M3AvatarPicker({ value, onChange, onError }: M3AvatarPickerProps
     }
   }
 
+  const fileInput = (
+    <input
+      ref={inputRef}
+      type="file"
+      accept="image/*"
+      hidden
+      aria-label="Choose avatar image"
+      onChange={(event) => {
+        const input = event.currentTarget
+        const file = input.files?.[0]
+        input.value = ''
+        if (file) void chooseImage(file)
+      }}
+    />
+  )
+
   return (
     <div className="flex min-w-0 items-center gap-4" aria-busy={uploading}>
       <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-outline-variant bg-surface-container-low">
@@ -57,28 +73,16 @@ export function M3AvatarPicker({ value, onChange, onError }: M3AvatarPickerProps
       </div>
       <div className="grid min-w-0 gap-2">
         <span className="m3-type-label-large text-on-surface-variant">Avatar</span>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          hidden
-          aria-label="Choose avatar image"
-          onChange={(event) => {
-            const input = event.currentTarget
-            const file = input.files?.[0]
-            input.value = ''
-            if (file) void chooseImage(file)
-          }}
-        />
-        <M3Button
+        {fileInput}
+        <Button
           type="button"
           variant="outlined"
-          leadingIcon={<Upload size={18} />}
+          icon={symbolMarkup('upload', 18)}
           disabled={uploading}
           onClick={() => inputRef.current?.click()}
         >
           {uploading ? 'Uploading image…' : value ? 'Change image' : 'Choose image'}
-        </M3Button>
+        </Button>
       </div>
     </div>
   )

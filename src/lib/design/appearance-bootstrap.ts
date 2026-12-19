@@ -22,7 +22,7 @@ function bootstrapAppearance() {
     const cachedThemeMatchesMode = preferences.mode !== 'system' || stored.themeIsDark === isDark
     const themeTokens = !isAmoled && cachedThemeMatchesMode && stored.themeTokens && typeof stored.themeTokens === 'object'
       ? stored.themeTokens as Record<string, unknown>
-      : createMaterialTheme(preferences.seed, isDark, preferences.contrast, isAmoled)
+      : createMaterialTheme(preferences.seed, isDark, preferences.contrast, isAmoled, preferences.variant)
 
     root.dataset.theme = isAmoled ? 'amoled' : isDark ? 'dark' : 'light'
     root.dataset.contrast = preferences.contrast

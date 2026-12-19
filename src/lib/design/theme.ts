@@ -1,6 +1,21 @@
-import { argbFromHex, hexFromArgb, Hct, SchemeExpressive, TonalPalette } from '@material/material-color-utilities'
+import {
+  argbFromHex,
+  hexFromArgb,
+  Hct,
+  SchemeContent,
+  SchemeExpressive,
+  SchemeFidelity,
+  SchemeFruitSalad,
+  SchemeMonochrome,
+  SchemeNeutral,
+  SchemeRainbow,
+  SchemeTonalSpot,
+  SchemeVibrant,
+  TonalPalette,
+} from '@material/material-color-utilities'
 
 export type ThemeMode = 'system' | 'light' | 'dark' | 'amoled'
+export type ThemeVariant = 'baseline' | 'neutral' | 'vibrant' | 'expressive' | 'fidelity' | 'content' | 'monochrome' | 'rainbow' | 'fruit-salad'
 export type ContrastMode = 'standard' | 'medium' | 'high'
 export type DensityMode = 'comfortable' | 'compact'
 export type MotionMode = 'system' | 'expressive' | 'standard' | 'reduced'
@@ -8,6 +23,7 @@ export type NavigationMode = 'system' | 'rail' | 'expanded'
 
 export type AppearancePreferences = {
   mode: ThemeMode
+  variant: ThemeVariant
   seed: string
   contrast: ContrastMode
   density: DensityMode
@@ -20,19 +36,45 @@ export const LEGACY_APPEARANCE_STORAGE_KEY = 'remindme-appearance-v1'
 
 export const DEFAULT_APPEARANCE: AppearancePreferences = {
   mode: 'system',
-  seed: '#5367d5',
+  variant: 'baseline',
+  seed: '#315fce',
   contrast: 'standard',
   density: 'comfortable',
   motion: 'system',
   navigation: 'system',
 }
 
+export const THEME_VARIANTS: readonly { value: ThemeVariant; label: string }[] = [
+  { value: 'baseline', label: 'Baseline' },
+  { value: 'neutral', label: 'Neutral' },
+  { value: 'vibrant', label: 'Vibrant' },
+  { value: 'expressive', label: 'Expressive' },
+  { value: 'fidelity', label: 'Fidelity' },
+  { value: 'content', label: 'Content' },
+  { value: 'monochrome', label: 'Monochrome' },
+  { value: 'rainbow', label: 'Rainbow' },
+  { value: 'fruit-salad', label: 'Fruit salad' },
+]
+
 export const CURATED_PALETTES = [
-  { name: 'Cobalt', seed: '#315fce' },
-  { name: 'Sage', seed: '#386a57' },
-  { name: 'Terracotta', seed: '#a34223' },
-  { name: 'Violet', seed: '#6750a4' },
-  { name: 'Ocean', seed: '#006a7a' },
+  { name: 'Blue', seed: '#315fce' },
+  { name: 'Purple', seed: '#6750a4' },
+  { name: 'Teal', seed: '#006a7a' },
+  { name: 'Green', seed: '#386a57' },
+  { name: 'Orange', seed: '#a34223' },
+  { name: 'Pink', seed: '#b33b6c' },
+  { name: 'Crimson', seed: '#a8223d' },
+  { name: 'Red', seed: '#b3261e' },
+  { name: 'Amber', seed: '#8a5a00' },
+  { name: 'Gold', seed: '#7e6300' },
+  { name: 'Lime', seed: '#566500' },
+  { name: 'Emerald', seed: '#006c4c' },
+  { name: 'Turquoise', seed: '#006a60' },
+  { name: 'Cyan', seed: '#00677f' },
+  { name: 'Sky', seed: '#006494' },
+  { name: 'Indigo', seed: '#4355b9' },
+  { name: 'Violet', seed: '#764ba2' },
+  { name: 'Magenta', seed: '#9a25ae' },
 ] as const
 
 const cssRoleNames = {
@@ -129,6 +171,7 @@ export function normalizeAppearance(value: unknown): AppearancePreferences {
   const candidate = value as Partial<AppearancePreferences>
   return {
     mode: ['system', 'light', 'dark', 'amoled'].includes(candidate.mode ?? '') ? candidate.mode! : DEFAULT_APPEARANCE.mode,
+    variant: THEME_VARIANTS.some((item) => item.value === candidate.variant) ? candidate.variant! : DEFAULT_APPEARANCE.variant,
     seed: normalizeSeed(candidate.seed ?? DEFAULT_APPEARANCE.seed),
     contrast: ['standard', 'medium', 'high'].includes(candidate.contrast ?? '') ? candidate.contrast! : DEFAULT_APPEARANCE.contrast,
     density: ['comfortable', 'compact'].includes(candidate.density ?? '') ? candidate.density! : DEFAULT_APPEARANCE.density,
@@ -147,13 +190,35 @@ export function migrateLegacyAppearance(value: unknown): AppearancePreferences {
   })
 }
 
-export function createMaterialTheme(seed: string, isDark: boolean, contrast: ContrastMode, amoled = false): Record<string, string> {
+function buildDynamicScheme(hct: Hct, isDark: boolean, contrastLevel: number, variant: ThemeVariant) {
+  switch (variant) {
+    case 'baseline': return new SchemeTonalSpot(hct, isDark, contrastLevel, '2025')
+    case 'neutral': return new SchemeNeutral(hct, isDark, contrastLevel, '2025')
+    case 'vibrant': return new SchemeVibrant(hct, isDark, contrastLevel, '2025')
+    case 'fidelity': return new SchemeFidelity(hct, isDark, contrastLevel, '2025')
+    case 'content': return new SchemeContent(hct, isDark, contrastLevel, '2025')
+    case 'monochrome': return new SchemeMonochrome(hct, isDark, contrastLevel, '2025')
+    case 'rainbow': return new SchemeRainbow(hct, isDark, contrastLevel, '2025')
+    case 'fruit-salad': return new SchemeFruitSalad(hct, isDark, contrastLevel, '2025')
+    case 'expressive':
+    default:
+      return new SchemeExpressive(hct, isDark, contrastLevel, '2025')
+  }
+}
+
+export function createMaterialTheme(
+  seed: string,
+  isDark: boolean,
+  contrast: ContrastMode,
+  amoled = false,
+  variant: ThemeVariant = DEFAULT_APPEARANCE.variant,
+): Record<string, string> {
   const contrastLevel = contrast === 'high' ? 1 : contrast === 'medium' ? 0.5 : 0
-  const scheme = new SchemeExpressive(
+  const scheme = buildDynamicScheme(
     Hct.fromInt(argbFromHex(normalizeSeed(seed))),
     isDark,
     contrastLevel,
-    '2025',
+    variant,
   )
 
   const colors = scheme.colors

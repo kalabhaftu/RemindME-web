@@ -13,9 +13,9 @@ import {
   type PrefsMatrix,
   type PrefsOverrides,
 } from '@/lib/notification-preferences'
-import { CustomSelect } from './CustomSelect'
-import { CustomCheckbox } from './CustomCheckbox'
-import { M3TimeField } from '@/components/ui/M3TimeField'
+import { Button, Card, Select, SelectOption, Switch, Timepicker } from 'material/react'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { symbolMarkup } from '@/components/dashboard-icons'
 
 export type { PrefsMatrix } from '@/lib/notification-preferences'
 
@@ -124,6 +124,13 @@ export function useEditableDefaultPrefs(defaults: PrefsMatrix): [PrefsMatrix, (n
   return [matrix, handleChange]
 }
 
+const channelIcons = {
+  email: 'mail',
+  push: 'notifications',
+  telegram: 'send',
+  in_app: 'inbox',
+} as const
+
 export function NotificationPrefsForm({
   matrix,
   onChange,
@@ -131,6 +138,7 @@ export function NotificationPrefsForm({
   matrix: PrefsMatrix
   onChange: (m: PrefsMatrix) => void
 }) {
+  const [openTimeChannel, setOpenTimeChannel] = useState<string | null>(null)
   const handleChange = (next: PrefsMatrix) => {
     onChange(next)
   }
@@ -145,74 +153,115 @@ export function NotificationPrefsForm({
         const timeId = `notification-${channel}-time`
         const offsetId = `notification-${channel}-offset`
 
-        return (
-          <section key={channel} className="m3-card grid gap-4 p-4 sm:p-5" aria-labelledby={`notification-${channel}-heading`}>
+        const setEnabled = (checked: boolean) => handleChange({
+          ...matrix,
+          [channel]: { ...matrix[channel], enabled: checked },
+        })
+
+        const channelControls = (
+          <section className="grid gap-4" aria-labelledby={`notification-${channel}-heading`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 id={`notification-${channel}-heading`} className="m3-section-title capitalize">{channelLabel}</h3>
-              <CustomCheckbox
+              <h3 id={`notification-${channel}-heading`} className="m3-section-title flex items-center gap-3 capitalize">
+                <MaterialSymbol name={channelIcons[channel]} size={20} />
+                {channelLabel}
+              </h3>
+              <Switch
                 id={`notification-${channel}-enabled`}
                 checked={enabled}
-                onChange={(checked) => handleChange({
-                  ...matrix,
-                  [channel]: { ...matrix[channel], enabled: checked },
-                })}
-                label={`Enable ${channelLabel}`}
+                ariaLabel={`Enable ${channelLabel}`}
+                onChange={(event) => setEnabled(event.detail.checked)}
               />
             </div>
 
-            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+            {enabled && <div className="grid min-w-0 gap-4 sm:grid-cols-2">
               <div className="grid min-w-0 gap-2">
-                <CustomSelect
+                <Select
                   id={whenId}
+                  className="w-full"
+                  variant="outlined"
+                  popupSurface="expressive"
                   label="When"
-                  className="m3-notification-control"
                   disabled={!enabled}
                   value={leadTime}
-                  onChange={(val) => handleChange({
-                    ...matrix,
-                    [channel]: {
-                      ...matrix[channel],
-                      lead_time: val,
-                      offset_days: val === 'at_time' || val === 'custom' ? 0 : matrix[channel].offset_days ?? 0,
-                    },
-                  })}
-                  options={LEAD_TIME_OPTIONS as unknown as { value: string; label: string }[]}
-                />
+                  onChange={(event) => {
+                    const val = event.detail.value ?? 'at_time'
+                    handleChange({
+                      ...matrix,
+                      [channel]: {
+                        ...matrix[channel],
+                        lead_time: val,
+                        offset_days: val === 'at_time' || val === 'custom' ? 0 : matrix[channel].offset_days ?? 0,
+                      },
+                    })
+                  }}
+                >
+                  {LEAD_TIME_OPTIONS.map((option) => (
+                    <SelectOption key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectOption>
+                  ))}
+                </Select>
               </div>
 
               {enabled && leadTime === 'custom' && (
                 <div className="grid min-w-0 gap-2 m3-type-label-large text-on-surface-variant">
-                  <M3TimeField
+                  <span id={`${timeId}-label`} className="m3-type-body-small text-on-surface-variant">Custom time</span>
+                  <Button
                     id={timeId}
+                    type="button"
+                    variant="outlined"
+                    icon={symbolMarkup('schedule', 18)}
+                    ariaLabel={`Custom time: ${matrix[channel]?.custom_time || '09:00'}`}
+                    onClick={() => setOpenTimeChannel(channel)}
+                  >
+                    {matrix[channel]?.custom_time || '09:00'}
+                  </Button>
+                  <Timepicker
+                    open={openTimeChannel === channel}
                     label="Custom time"
                     value={matrix[channel]?.custom_time || '09:00'}
-                    onChange={(custom_time) => handleChange({
-                      ...matrix,
-                      [channel]: { ...matrix[channel], custom_time },
-                    })}
+                    onConfirm={(event) => {
+                      setOpenTimeChannel(null)
+                      handleChange({
+                        ...matrix,
+                        [channel]: { ...matrix[channel], custom_time: event.detail.value },
+                      })
+                    }}
+                    onClose={() => setOpenTimeChannel((current) => (current === channel ? null : current))}
                   />
                 </div>
               )}
 
               {leadTime !== 'at_time' && leadTime !== 'custom' && (
                 <div className="grid min-w-0 gap-2">
-                  <CustomSelect
+                  <Select
                     id={offsetId}
+                    className="w-full"
+                    variant="outlined"
+                    popupSurface="expressive"
                     label="Advance notice"
-                    className="m3-notification-control"
                     disabled={!enabled}
                     value={String(matrix[channel]?.offset_days ?? 0)}
-                    onChange={(val) => handleChange({
-                      ...matrix,
-                      [channel]: { ...matrix[channel], offset_days: parseInt(val, 10) },
-                    })}
-                    options={OFFSET_DAY_OPTIONS}
-                  />
+                    onChange={(event) => {
+                      const val = event.detail.value ?? '0'
+                      handleChange({
+                        ...matrix,
+                        [channel]: { ...matrix[channel], offset_days: parseInt(val, 10) },
+                      })
+                    }}
+                  >
+                    {OFFSET_DAY_OPTIONS.map((option) => (
+                      <SelectOption key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectOption>
+                    ))}
+                  </Select>
                 </div>
               )}
-            </div>
+            </div>}
           </section>
         )
+        return <Card key={channel} variant="filled" fullWidth>{channelControls}</Card>
       })}
     </div>
   )

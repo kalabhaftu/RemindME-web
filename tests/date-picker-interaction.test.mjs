@@ -8,7 +8,6 @@ test("person birthdate pickers expose direct year selection in create and edit",
   const createPage = read("../src/app/people/new/page.tsx");
   const editPage = read("../src/app/people/[id]/edit/page.tsx");
   const dateTimeField = read("../src/components/ui/M3DateTimeField.tsx");
-  const dateField = read("../src/components/ui/M3DateField.tsx");
   const datepickerConfig = read("../node_modules/material/dist/components/datepicker/config.js");
   const materialDatepicker = read("../node_modules/material/dist/components/datepicker/render.js");
   const materialDatepickerElement = read("../node_modules/material/dist/elements/datepicker.js");
@@ -24,10 +23,9 @@ test("person birthdate pickers expose direct year selection in create and edit",
   assert.match(dateTimeField, /onChange\(joinLocalDateTime\(date, parts\.time\)\)/);
   assert.match(dateTimeField, /onChange\(joinLocalDateTime\(parts\.date, time\)\)/);
   assert.doesNotMatch(dateTimeField, /partsRef|previousValue/);
-  assert.match(dateField, /const pickerVariant = variant \?\? \(compactViewport \? 'modal' : 'docked'\)/);
-  assert.match(dateField, /onChange=\{\(event\) => onChange\(event\.detail\.value\)\}/);
+  assert.match(dateTimeField, /onChange=\{\(event\) => updateDate\(event\.detail\.value\)\}/);
   assert.match(materialDatepickerElement, /return \{ value: toValue\(value, rangeEndDate\), date \}/);
-  assert.doesNotMatch(dateField, /closeOnSelect/);
+  assert.doesNotMatch(dateTimeField, /closeOnSelect/);
   assert.match(datepickerConfig, /closeOnSelect: false/);
   assert.match(materialDatepicker, /footer\.append\(button\("cancel", "Cancel", "cancel"\), confirm\)/);
   assert.match(datepickerSurface, /if \(\(!modal \|\| accept\) && whole\)\s*commitDraft\(\)/);
@@ -38,11 +36,15 @@ test("person birthdate pickers expose direct year selection in create and edit",
 
 test("required date-time groups propagate required state to both Material pickers", () => {
   const dateTimeField = read("../src/components/ui/M3DateTimeField.tsx");
-  const timeField = read("../src/components/ui/M3TimeField.tsx");
   const timepickerTypes = read("../node_modules/material/dist/elements/index.d.ts");
 
-  assert.match(dateTimeField, /<M3DateField[^>]*required=\{required\}/);
-  assert.match(dateTimeField, /<M3TimeField[^>]*required=\{required\}/);
-  assert.match(timeField, /required=\{required\}/g);
+  assert.match(dateTimeField, /<Datepicker[\s\S]*?required=\{required\}/);
+  assert.match(dateTimeField, /<Timepicker[\s\S]*?required=\{required\}/);
   assert.match(timepickerTypes, /required:\s*\{\s*type:\s*"boolean"/);
+});
+
+test("date-time forms keep the scroll wheel out of the page and open a Material time dialog", () => {
+  const dateTimeField = read("../src/components/ui/M3DateTimeField.tsx");
+
+  assert.match(dateTimeField, /<Timepicker[\s\S]*?open=\{timeOpen\}/);
 });

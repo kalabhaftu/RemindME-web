@@ -20,19 +20,19 @@ test("brand logos are resolved from a live selected domain, without a built-in b
     else process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID = previousClientId;
   }
 
-  assert.match(pickerSource, /api\.brandfetch\.io\/v2\/search\/\$\{encodeURIComponent\(query\)\}/);
+  assert.match(pickerSource, /api\.brandfetch\.io\/v2\/search\/\$\{encodeURIComponent\(submittedQuery\)\}\?c=\$\{encodeURIComponent\(clientId\)\}/);
   assert.match(pickerSource, /onSelect\(\{ domain: brand\.domain, icon: brand\.icon \}\)/);
-  assert.match(pickerSource, /<M3List[^>]*aria-label="Matching brands"/);
-  assert.match(pickerSource, /<M3ListItemButton[\s\S]*?selected=\{logoDomain === brand\.domain\}/);
-  assert.match(pickerSource, /<M3Button[\s\S]*?variant="tonal"/);
+  assert.match(pickerSource, /<List[^>]*aria-label="Matching brands"/);
+  assert.match(pickerSource, /<ListItem[\s\S]*?selected=\{logoDomain === brand\.domain\}/);
+  assert.match(pickerSource, /<Button[\s\S]*?variant="tonal"/);
   assert.doesNotMatch(pickerSource, /\b(?:Netflix|Spotify|ChatGPT|OpenAI|Claude)\b/);
 });
 
 test("logo search can use an exact website without changing the subscription name", () => {
   assert.match(pickerSource, /const \[searchTerm, setSearchTerm\] = useState\(name\)/);
-  assert.match(pickerSource, /id="subscription-logo-search"[\s\S]*?label="Search logo by name or website"/);
-  assert.match(pickerSource, /value=\{searchTerm\}[\s\S]*?setSearchTerm\(event\.target\.value\)/);
-  assert.match(pickerSource, /Search with a service name or its exact domain; the service name above stays unchanged/);
+  assert.match(pickerSource, /id="subscription-logo-search"[\s\S]*?ariaLabel="Search logo by name or website"/);
+  assert.match(pickerSource, /value=\{searchTerm\}[\s\S]*?setSearchTerm\(event\.detail\.value\)/);
+  assert.match(pickerSource, /Search by brand name or exact website domain\. Confirm the domain before choosing\. Your subscription name stays the same\./);
   assert.match(pickerSource, /const query = searchTerm\.trim\(\)/);
   assert.match(pickerSource, /onSelect\(\{ domain: brand\.domain, icon: brand\.icon \}\)/);
 });

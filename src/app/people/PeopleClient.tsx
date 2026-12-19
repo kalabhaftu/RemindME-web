@@ -37,8 +37,7 @@ export function PeopleClient({ initialItems, initialNow }: { initialItems: Remin
       title="People"
       action={<AddButton href="/people/new" label="Add Person" />}
     >
-      <h1 className="m3-page-title">People</h1>
-      <p className="m3-page-description">Keep birthdays, relationships, and the people you care about together. Sort the list by what is coming up next.</p>
+      <h1 className="sr-only">People</h1>
       <PeopleTable items={people} now={now} />
     </AppShell>
   )

@@ -1,8 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CreditCard } from '@/components/ui/MaterialIcons'
-import { ExpressiveShape } from '@/components/ui/ExpressiveShape'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
 import { getBrandfetchLogoUrl } from '@/lib/brandfetch'
 import { getNameInitials } from '@/lib/name-initials'
 
@@ -20,18 +19,18 @@ export function ResilientBrandImage({ name, src, brandDomain, size = 'md', fallb
       </>
     : fallback === 'initials'
       ? <span className="text-xs font-medium">{initials}</span>
-      : <CreditCard size={size === 'sm' ? 14 : 17} aria-hidden="true" />
+      : <MaterialSymbol name="credit_card" size={size === 'sm' ? 14 : 17} ariaHidden />
 
   if (fallback === 'initials') {
     return (
-      <ExpressiveShape name="circle" morphTo="softBurst" className={`m3-avatar-mark ${dimensions}`} title={name}>
+      <span className={`${dimensions} inline-grid shrink-0 place-items-center overflow-hidden rounded-full bg-primary-container text-on-primary-container`} aria-hidden="true">
         {imageContent}
-      </ExpressiveShape>
+      </span>
     )
   }
 
   return (
-    <span className={`${dimensions} inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[var(--m3-shape-corner-small)] bg-surface-container-high text-on-surface-variant`} aria-hidden="true" title={name}>
+    <span className={`${dimensions} inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[var(--m3-shape-corner-small)] bg-surface-container-high text-on-surface-variant`} aria-hidden="true">
       {imageContent}
     </span>
   )

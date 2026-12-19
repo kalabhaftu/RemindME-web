@@ -29,8 +29,7 @@ export function SubscriptionsClient({ initialItems, initialNow }: { initialItems
 
   return (
     <AppShell title="Subscriptions" action={<AddButton href="/subscriptions/new" label="Add" />}>
-      <h1 className="m3-page-title">Subscriptions</h1>
-      <p className="m3-page-description">Keep renewal dates, billing cycles, and per-service notification preferences in view.</p>
+      <h1 className="sr-only">Subscriptions</h1>
       <SubscriptionsTable items={initialItems} now={now} />
     </AppShell>
   )

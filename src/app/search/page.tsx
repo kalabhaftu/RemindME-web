@@ -1,16 +1,15 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
 import { createBrowserClient } from '@supabase/ssr'
-import { Search as SearchIcon, User, RefreshCw, CheckSquare, Gift, ArrowUpRight } from '@/components/ui/MaterialIcons'
 import { format } from 'date-fns'
 import { AppShell } from '@/components/AppShell'
-import { M3TextField } from '@/components/ui/M3TextField'
 import { getEditHref } from '@/lib/edit-links'
 import { ReminderItemWithDetails } from '@/app/actions/reminders'
-import { M3Button } from '@/components/ui/Button'
-import { M3List, M3ListItemLink } from '@/components/ui/List'
-import { M3WavyProgressIndicator } from '@/components/ui/ProgressIndicator'
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol'
+import { Button, Card, List, ListItem, LoadingIndicator, Search } from 'material/react'
+import type { SearchElement } from 'material/elements'
 
 type SearchResult = {
   id: string
@@ -21,6 +20,7 @@ type SearchResult = {
 }
 
 export default function SearchPage() {
+  const router = useRouter()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResult[]>([])
   const [loading, setLoading] = useState(false)
@@ -30,7 +30,7 @@ export default function SearchPage() {
       ? `No reminders found for ${query}.`
       : `${results.length} results loaded for ${query}.`
     : ''
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<SearchElement>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const requestIdRef = useRef(0)
 
@@ -94,23 +94,13 @@ export default function SearchPage() {
     debounceRef.current = setTimeout(() => doSearch(value), 200)
   }
 
-  const categoryIcon = (cat: string) => {
+  const categoryIconName = (cat: string) => {
     switch (cat) {
-      case 'person': return <User size={14} />
-      case 'subscription': return <RefreshCw size={14} />
-      case 'task': return <CheckSquare size={14} />
-      case 'custom_holiday': return <Gift size={14} />
-      default: return null
-    }
-  }
-
-  const categoryColor = (cat: string) => {
-    switch (cat) {
-      case 'person': return 'text-primary'
-      case 'subscription': return 'text-secondary'
-      case 'task': return 'text-tertiary'
-      case 'custom_holiday': return 'text-primary'
-      default: return 'text-on-surface-variant'
+      case 'person': return 'person'
+      case 'subscription': return 'autorenew'
+      case 'task': return 'check_box'
+      case 'custom_holiday': return 'featured_seasonal_and_gifts'
+      default: return 'event'
     }
   }
 
@@ -118,21 +108,18 @@ export default function SearchPage() {
     <AppShell title="Search">
       <div className="mx-auto grid w-full max-w-3xl gap-5">
         <header>
-          <h1 className="m3-page-title">Search</h1>
-          <p className="m3-page-description">Find reminders by name or notes.</p>
+          <h1 className="sr-only">Search</h1>
         </header>
         <div className="relative">
-          <M3TextField
-            inputRef={inputRef}
+          <Search
+            ref={inputRef}
             id="reminder-search"
-            label="Search reminders, notes, and people"
-            type="search"
+            ariaLabel="Search reminders, notes, and people"
+            fullWidth
+            noExpandOnFocus
             value={query}
-            onChange={(e) => handleChange(e.target.value)}
+            onInput={(e) => handleChange(e.detail.value)}
             placeholder="Search reminders, notes, people..."
-            leadingIcon={<SearchIcon size={19} className="text-on-surface-variant" />}
-            wrapperClassName="gap-2"
-            controlClassName="placeholder:text-on-surface-variant"
           />
         </div>
 
@@ -143,56 +130,50 @@ export default function SearchPage() {
         <div className="grid gap-2">
         {loading && (
           <div className="m3-loading-state" role="status">
-            <M3WavyProgressIndicator label="Searching reminders" />
+            <LoadingIndicator ariaLabel="Searching reminders" />
             <span>Searching reminders…</span>
           </div>
         )}
 
         {!loading && query.trim() && results.length === 0 && (
           error ? (
-            <div className="m3-card m3-empty-state">
-              <p role="alert">{error}</p>
-              <M3Button variant="tonal" onClick={() => doSearch(query)}>
-                Try again
-              </M3Button>
-            </div>
+            <Card variant="filled" fullWidth>
+              <div className="m3-empty-state -m-4">
+                <p role="alert">{error}</p>
+                <Button variant="tonal" onClick={() => doSearch(query)}>
+                  Try again
+                </Button>
+              </div>
+            </Card>
           ) : (
-          <div className="m3-card m3-empty-state">
-            <SearchIcon size={28} aria-hidden="true" />
-          <h2 className="m3-type-title-large-emphasized">No matching reminders</h2>
-            <p>No results for “{query}”. Try a shorter name or a word from the notes.</p>
-          </div>
+            <Card variant="filled" fullWidth>
+              <div className="m3-empty-state -m-4">
+                <MaterialSymbol name="search" size={28} ariaHidden />
+                <h2 className="m3-type-title-large-emphasized">No matching reminders</h2>
+                <p>No results for “{query}”. Try a shorter name or a word from the notes.</p>
+              </div>
+            </Card>
           )
         )}
 
         </div>
 
         {!loading && results.length > 0 && (
-          <M3List className="grid gap-2" aria-label="Search results">
+          <List className="grid gap-2" aria-label="Search results">
             {results.map((item) => (
-              <M3ListItemLink
+              <ListItem
                 key={item.id}
-                href={getEditHref(item as ReminderItemWithDetails)}
-                variant="card"
-                className="m3-card m3-interactive-card flex min-w-0 items-center gap-3 p-4"
-              >
-              <span className={`grid h-11 w-11 flex-none place-items-center rounded-2xl bg-surface-container-high ${categoryColor(item.category)}`} aria-hidden="true">{categoryIcon(item.category)}</span>
-              <div className="flex-1 min-w-0">
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="m3-type-title-medium-emphasized truncate text-on-surface">{item.name}</span>
-                  <span className="m3-chip capitalize">{item.category.replace('_', ' ')}</span>
-                </div>
-                {item.notes && (
-                  <p className="m3-type-body-medium mt-1 truncate text-on-surface-variant">{item.notes}</p>
-                )}
-              </div>
-              <time className="hidden shrink-0 text-xs text-on-surface-variant sm:block">
-                {format(new Date(item.created_at), 'MMM d')}
-              </time>
-              <ArrowUpRight size={18} className="shrink-0 text-on-surface-variant" aria-hidden="true" />
-              </M3ListItemLink>
+                kind="button"
+                headline={item.name}
+                overline={item.category.replace('_', ' ')}
+                supportingText={item.notes ?? undefined}
+                trailingText={format(new Date(item.created_at), 'MMM d')}
+                leadingIcon={`<span aria-hidden="true" style="font:20px/1 'Material Symbols Rounded Variable'">${categoryIconName(item.category)}</span>`}
+                trailingIcon={`<span aria-hidden="true" style="font:18px/1 'Material Symbols Rounded Variable'">arrow_outward</span>`}
+                onClick={() => router.push(getEditHref(item as ReminderItemWithDetails))}
+              />
             ))}
-          </M3List>
+          </List>
         )}
       </div>
     </AppShell>

@@ -11,15 +11,9 @@ import {
 } from "../src/lib/design/motion.ts";
 
 const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
-const expressiveShape = readFileSync(new URL("../src/components/ui/ExpressiveShape.tsx", import.meta.url), "utf8");
-const buttonSource = readFileSync(new URL("../src/components/ui/Button.tsx", import.meta.url), "utf8");
-const fabMenuSource = readFileSync(new URL("../src/components/ui/M3FabMenu.tsx", import.meta.url), "utf8");
-const fabMenuCss = readFileSync(new URL("../src/components/ui/M3FabMenu.module.css", import.meta.url), "utf8");
-const splitButtonSource = readFileSync(new URL("../src/components/ui/SplitButton.tsx", import.meta.url), "utf8");
-const splitButtonCss = readFileSync(new URL("../src/components/ui/SplitButton.module.css", import.meta.url), "utf8");
-const interactiveSpringSource = readFileSync(new URL("../src/components/ui/useInteractiveSpringValue.ts", import.meta.url), "utf8");
-const buttonLinkSource = readFileSync(new URL("../src/components/ui/M3ButtonLink.tsx", import.meta.url), "utf8");
-const disclosureSource = readFileSync(new URL("../src/components/ui/M3Disclosure.tsx", import.meta.url), "utf8");
+const appShellSource = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
+const loginSource = readFileSync(new URL("../src/app/login/page.tsx", import.meta.url), "utf8");
+const settingsSource = readFileSync(new URL("../src/app/settings/page.tsx", import.meta.url), "utf8");
 const dashboardSource = readFileSync(new URL("../src/app/DashboardClient.tsx", import.meta.url), "utf8");
 const calendarSource = readFileSync(new URL("../src/components/Calendar.tsx", import.meta.url), "utf8");
 const appearanceSource = readFileSync(new URL("../src/app/settings/appearance/page.tsx", import.meta.url), "utf8");
@@ -139,105 +133,48 @@ test("physics spring accepts an explicit initial velocity", () => {
   assert.ok(moving.state.velocity[0] > resting.state.velocity[0]);
 });
 
-test("expressive shapes use the interactive spring and honor motion preferences", () => {
-  assert.match(expressiveShape, /new PhysicsSpring\(initial, getDefaultSpatialSpring\(scheme\)\)/);
-  assert.match(expressiveShape, /spring\.retarget\(target\)/);
-  assert.match(expressiveShape, /if \(reduced\)[\s\S]*?spring\.finish\(\)/);
-  assert.match(expressiveShape, /useMotionPreference\(\)/);
+test("shared buttons delegate control behavior and motion to md3.io", () => {
+  assert.match(loginSource, /from 'material\/react'/);
+  assert.match(loginSource, /<Button[\s\S]*?variant="filled"/);
+  assert.match(calendarSource, /<ButtonGroup selection="single"/);
 });
 
-test("M3 buttons and both icon-button layers use spring-driven shape radii", () => {
-  assert.equal((buttonSource.match(/useInteractiveSpringValue\(/g) ?? []).length, 2);
-  assert.match(buttonSource, /variable: '--m3-button-press-scale'[\s\S]*?targetValue: buttonPressScale/);
-  assert.match(buttonSource, /variable: '--m3-icon-button-press-scale'[\s\S]*?targetValue: iconButtonPressScale/);
-  assert.match(buttonSource, /useButtonShapeSpring\(elementRef, 'button', scheme, reduced\)/);
-  assert.match(buttonSource, /useButtonShapeSpring\(elementRef, 'icon-button', scheme, reduced\)/);
-  assert.match(buttonSource, /spring\.retarget\(\[buttonTargetRadius\(element, kind\)\]\)/);
-  assert.match(buttonSource, /element\.offsetWidth/);
-  assert.match(buttonSource, /element\.offsetHeight/);
-  assert.match(buttonSource, /element\.addEventListener\('pointerdown', scheduleOnPointerDown\)/);
-  assert.match(buttonSource, /activePointerId !== event\.pointerId/);
-  assert.match(buttonSource, /document\.addEventListener\('pointerup', scheduleOnPointerEnd\)/);
-  assert.match(buttonSource, /document\.addEventListener\('pointercancel', scheduleOnPointerEnd\)/);
-  assert.match(css, /border-radius:\s*var\(--m3-button-spring-radius,/);
-  assert.match(css, /border-radius:\s*var\(--m3-icon-button-spring-radius,/);
-  assert.match(css, /transform:\s*scale\(var\(--m3-button-press-scale, 1\)\)/);
-  assert.match(css, /transform:\s*scale\(var\(--m3-icon-button-press-scale, 1\)\)/);
-  assert.doesNotMatch(css, /\.m3-button:active\s*\{[^}]*transform:/);
-  assert.doesNotMatch(css, /\.m3-icon-button:active(?:[^\{]*)\{[^}]*transform:/);
-  assert.doesNotMatch(css.match(/\.m3-button\s*\{([\s\S]*?)\n\}/)?.[1] ?? '', /border-radius\s+var\(/);
+test("dashboard and route create menus use md3.io menu components", () => {
+  assert.match(dashboardSource, /import \{[^}]*FabMenu[^}]*\} from 'material\/react'/);
+  assert.match(dashboardSource, /<FabMenu[\s\S]*?<FabMenuItem/);
+  assert.match(appShellSource, /import \{ MenuItem, SplitButton \} from 'material\/react'/);
+  assert.match(appShellSource, /<SplitButton[\s\S]*?onSelect=/);
 });
 
-test("FAB hover and expanded shape morphs retarget an interactive spring", () => {
-  assert.match(fabMenuSource, /useInteractiveSpringValue\(/);
-  assert.match(fabMenuSource, /element\.getAttribute\('aria-expanded'\) === 'true' \|\| isHovered/);
-  assert.match(fabMenuCss, /border-radius:\s*var\(--m3-fab-trigger-spring-radius,/);
-  assert.doesNotMatch(fabMenuCss.match(/\.trigger\s*\{([\s\S]*?)\n\}/)?.[1] ?? '', /border-radius\s+var\(/);
-  assert.match(interactiveSpringSource, /new PhysicsSpring\(/);
-  assert.match(interactiveSpringSource, /spring\.retarget\(\[targetValueRef\.current\(element\)\]\)/);
-  assert.match(interactiveSpringSource, /spring\.advance\(deltaSeconds\)/);
-  assert.match(interactiveSpringSource, /spring\.finish\(\)/);
-  assert.match(interactiveSpringSource, /preferences\.reduced/);
+test("calendar setup uses native disclosure semantics without custom disclosure motion", () => {
+  const disclosureBlocks = [...settingsSource.matchAll(/<details\b[\s\S]*?<\/details>/g)].map(([block]) => block);
+
+  assert.equal(disclosureBlocks.length, 2);
+  assert.match(disclosureBlocks[0], /<details[^>]*>[\s\S]*?<summary[^>]*>Google Calendar setup<\/summary>/);
+  assert.match(disclosureBlocks[1], /<details[^>]*>[\s\S]*?<summary[^>]*>Outlook Calendar setup<\/summary>/);
+  assert.doesNotMatch(settingsSource, /M3Disclosure|m3-disclosure/);
+  assert.doesNotMatch(css, /m3-disclosure|--m3-disclosure-chevron-rotation/);
 });
 
-test("split-button menu trigger uses the reusable retargetable spring value", () => {
-  assert.equal((splitButtonSource.match(/useInteractiveSpringValue\(/g) ?? []).length, 2);
-  assert.match(splitButtonSource, /element\.getAttribute\('aria-expanded'\) === 'true'/);
-  assert.match(splitButtonSource, /variable: '--m3-split-trigger-rotation'[\s\S]*?unit: 'deg'/);
-  assert.match(splitButtonCss, /border-start-start-radius:\s*var\(--m3-split-trigger-leading-radius,/);
-  assert.match(splitButtonCss, /transform:\s*rotate\(var\(--m3-split-trigger-rotation,/);
-  assert.doesNotMatch(splitButtonCss.match(/\.root \.menuTrigger\s*\{([\s\S]*?)\n\}/)?.[1] ?? '', /border-radius\s+var\(/);
+test("dashboard metric cards delegate surfaces and interaction to md3.io Card", () => {
+  assert.match(dashboardSource, /import \{[^}]*Card[^}]*\} from 'material\/react'/);
+  assert.match(dashboardSource, /<Card[^>]*variant="filled"[^>]*className=\{styles\.stat\}/);
+  assert.match(dashboardSource, /<Link href=\{href\} className=\{styles\.statLink\}/);
+  assert.doesNotMatch(dashboardSource, /useInteractiveSpringValue/);
 });
 
-test("disclosure chevrons retarget from native details state and honor motion preferences", () => {
-  assert.match(disclosureSource, /useInteractiveSpringValue\(/);
-  assert.match(disclosureSource, /variable: '--m3-disclosure-chevron-rotation'/);
-  assert.match(disclosureSource, /initialValue: \(element\) => element\.open \? 180 : 0/);
-  assert.match(disclosureSource, /targetValue: \(element\) => element\.open \? 180 : 0/);
-  assert.match(disclosureSource, /observeAttributes: \['open'\]/);
-  assert.match(css, /transform:\s*rotate\(var\(--m3-disclosure-chevron-rotation,\s*0deg\)\)/);
-  assert.doesNotMatch(css.match(/\.m3-disclosure-chevron\s*\{([\s\S]*?)\n\}/)?.[1] ?? '', /transition:\s*transform/);
+test("calendar day actions use md3.io IconButton and preserve keyboard navigation", () => {
+  assert.match(calendarSource, /import \{[^}]*IconButton[^}]*\} from 'material\/react'/);
+  assert.match(calendarSource, /<IconButton[\s\S]*?data-calendar-date=\{format\(day, 'yyyy-MM-dd'\)\}[\s\S]*?onKeyDown=\{\(event\) => handleGridKeyDown\(event, day\)\}/);
+  assert.match(calendarSource, /pendingFocusDateRef\.current = format\(nextDate, 'yyyy-MM-dd'\)/);
+  assert.doesNotMatch(calendarSource, /useInteractiveSpringValue/);
 });
 
-test("dashboard metric cards use a reduced-motion-aware spring for hover lift", () => {
-  assert.match(dashboardSource, /function DashboardStatLink/);
-  assert.match(dashboardSource, /useInteractiveSpringValue\(/);
-  assert.match(dashboardSource, /variable: '--m3-stat-card-lift'/);
-  assert.match(dashboardSource, /targetValue: \(element\) => element\.matches\(':hover'\) \? -2 : 0/);
-  assert.match(css, /transform:\s*translateY\(var\(--m3-stat-card-lift, 0px\)\)/);
-  assert.doesNotMatch(css.match(/\.m3-stat-card\s*\{([\s\S]*?)\n\}/)?.[1] ?? '', /transition:[^;]*transform/);
-});
-
-test("calendar day press scale uses the shared spring and follows native active state", () => {
-  assert.match(calendarSource, /function CalendarDayButton/);
-  assert.match(calendarSource, /useInteractiveSpringValue\(/);
-  assert.match(calendarSource, /variable: '--m3-calendar-day-press-scale'/);
-  assert.match(calendarSource, /targetValue: \(element\) => element\.matches\(':active'\) \? 0\.94 : 1/);
-  assert.match(calendarSource, /<CalendarDayButton[\s\S]*?onKeyDown=/);
-  assert.match(css, /transform:\s*scale\(var\(--m3-calendar-day-press-scale, 1\)\)/);
-  assert.doesNotMatch(css.match(/\.m3-calendar-day\s*\{([\s\S]*?)\n\}/)?.[1] ?? '', /transition:[^;]*transform/);
-});
-
-test("Appearance choice cards use the shared spring for their pressed scale", () => {
-  assert.match(appearanceSource, /function SpringChoiceLabel[\s\S]*?useInteractiveSpringValue\(/);
-  assert.match(appearanceSource, /variable: '--m3-appearance-choice-press-scale'/);
-  assert.match(appearanceSource, /targetValue: targetChoiceScale/);
-  assert.match(appearanceSource, /function targetChoiceScale\(element: HTMLElement\)[\s\S]*?element\.matches\(':active'\) \? 0\.99 : 1/);
-  assert.match(appearanceSource, /<SpringChoiceLabel[\s\S]*?m3-choice[\s\S]*?<\/SpringChoiceLabel>/);
-  assert.match(appearanceSource, /<SpringChoiceLabel[\s\S]*?m3-palette-choice[\s\S]*?<\/SpringChoiceLabel>/);
-  assert.match(css, /\.m3-choice\s*\{[^}]*transform:\s*scale\(var\(--m3-appearance-choice-press-scale, 1\)\)/s);
-  assert.match(css, /\.m3-palette-choice\s*\{[^}]*transform:\s*scale\(var\(--m3-appearance-choice-press-scale, 1\)\)/s);
-  assert.doesNotMatch(css, /\.m3-choice:active\s*\{[^}]*transform:/);
-});
-
-test("button and icon-button links spring their pressed shape without replacing anchor semantics", () => {
-  assert.equal((buttonLinkSource.match(/useInteractiveSpringValue\(/g) ?? []).length, 4);
-  assert.match(buttonLinkSource, /variable: '--m3-button-press-scale'/);
-  assert.match(buttonLinkSource, /variable: '--m3-icon-button-press-scale'/);
-  assert.match(buttonLinkSource, /variable: '--m3-button-spring-radius'/);
-  assert.match(buttonLinkSource, /variable: '--m3-icon-button-spring-radius'/);
-  assert.match(buttonLinkSource, /element\.matches\(':active'\)/);
-  assert.match(buttonLinkSource, /<Link[\s\S]*?ref=\{elementRef\}/);
+test("Appearance choices use md3.io Button and Radio components", () => {
+  assert.match(appearanceSource, /import \{[^}]*Button[^}]*Radio[^}]*Radios[^}]*\} from 'material\/react'/);
+  assert.match(appearanceSource, /<Button[\s\S]*?toggle[\s\S]*?selected=\{selected\}[\s\S]*?onChange=/);
+  assert.match(appearanceSource, /<Radios[\s\S]*?<Radio key=\{option\.value\} value=\{option\.value\} label=\{option\.label\}/);
+  assert.doesNotMatch(appearanceSource, /useInteractiveSpringValue/);
 });
 
 test("active motion selectors do not override supported spring curves", () => {
@@ -281,37 +218,17 @@ test("active motion selectors do not override supported spring curves", () => {
   assert.ok(expressiveFallback?.nodes?.some((node) => node.prop === "--m3-motion-default-spatial" && node.value.includes("cubic-bezier")));
 });
 
-test("the in-app reduced motion setting removes staggered animation delays", () => {
+test("reduced motion disables global animation delays while menus use md3.io", () => {
   const stylesheet = postcss.parse(css);
   const reducedMotionRule = stylesheet.nodes.find((node) =>
     node.type === "rule" && node.selector.includes('[data-motion="reduced"] *') && node.selector.includes("*::after"),
   );
-  const fabMenuCss = readFileSync(new URL("../src/components/ui/M3FabMenu.module.css", import.meta.url), "utf8");
   const animationDelay = reducedMotionRule?.nodes?.find((node) => node.type === "decl" && node.prop === "animation-delay");
 
   assert.equal(animationDelay?.value, "0ms");
   assert.equal(animationDelay?.important, true);
-  assert.doesNotMatch(fabMenuCss, /animation-delay|@keyframes m3-fab-menu-enter/);
-  assert.match(interactiveSpringSource, /export function useSpringPresence/);
-});
-
-test("FAB and split menus spring through presence while exits are inert", () => {
-  for (const source of [fabMenuSource, splitButtonSource]) {
-    assert.match(source, /useSpringPresence\(open, menuRef, '--m3-menu-presence-progress'(?:, -1)?\)/);
-    assert.match(source, /aria-hidden=\{!open\}/);
-    assert.match(source, /inert=\{!open\}/);
-    assert.match(source, /data-present=\{menuPresent\}/);
-  }
-  assert.match(interactiveSpringSource, /spring\.retarget\(\[nextOpen \? 1 : 0\]\)/);
-  assert.match(interactiveSpringSource, /--m3-menu-presence-offset/);
-  assert.match(interactiveSpringSource, /--m3-menu-presence-scale/);
-  assert.match(interactiveSpringSource, /if \(!openRef\.current\) setPresent\(false\)/);
-  assert.match(interactiveSpringSource, /if \(preferences\.reduced\)[\s\S]*?spring\.finish\(\)[\s\S]*?setPresent\(nextOpen\)/);
-  for (const stylesheet of [fabMenuCss, splitButtonCss]) {
-    assert.match(stylesheet, /opacity:\s*var\(--m3-menu-presence-progress/);
-    assert.match(stylesheet, /transform: translateY\(var\(--m3-menu-presence-offset/);
-    assert.match(stylesheet, /data-present='false'\]\s*\{\s*visibility:\s*hidden/);
-  }
+  assert.match(dashboardSource, /<FabMenu/);
+  assert.match(appShellSource, /<SplitButton/);
 });
 
 test("connected button group selection changes shape and color without relayout", () => {
